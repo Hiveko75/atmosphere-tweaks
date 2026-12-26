@@ -450,9 +450,23 @@ first time since build 12.
 | `TestSky`, the game's classes | `sampleBiomes` loads 0.25 and its cell function calls `QuartPos.toBlock` three times, each followed by plus two; `ClientLevel.hasChunk(int, int)` is `return true`; `ChunkSource.hasChunk(int, int)` exists |
 | All six test programs | pass |
 
+**The Nether, checked on request ("check nether biome detection as well").**
+- The haze: every lookup is `level.getBiome` at a block position with its real height (the Nether's biomes change
+  with height), for the block a puff starts from and for the place it is put, so the right biome is found. Its two
+  "has the chunk arrived" checks asked the always-yes `hasChunk` too and now ask the chunk source. The second one
+  mattered a little: a puff placed into a chunk that was not there was dropped (the game names plains, which has no
+  haze) where the comment said it stays.
+- Sky, fog and colours: the Nether went through the same wrong lookup, so its five biomes never got the table's
+  fog. Until build 11 they got the plains row (not seen in the game as far as known), since build 12 the game's
+  own fog. With the fix they get the pack's: nether wastes 112, 16, 7 (the game's 51, 8, 8), crimson forest 135,
+  18, 7 (51, 3, 3), warped forest 41, 20, 47 (26, 5, 26), soul sand valley 14, 94, 90 (27, 71, 69), basalt deltas
+  131, 115, 99 (104, 95, 112), fog from -50 to 325 blocks where the game's is 10 to 96, the same at every time of
+  day. The End's: 44, 32, 43 from -50 to 350 (the game's 24, 19, 24).
+- The haze ring and the rain's colours look up the biome at a block position and were right.
+
 **Not checked:** anything in the game. **Found and not changed:** the same always-yes `hasChunk` is asked in
-`GroundEmitter` (once), `Haze` (twice) and `AirDust` (four times), where it was meant to skip chunks that have not
-arrived; those checks do nothing today.
+`GroundEmitter` (once) and `AirDust` (four times), where it was meant to skip chunks that have not arrived; those
+checks do nothing today.
 
 ## RTX 5090, Minecraft 26.4.1
 

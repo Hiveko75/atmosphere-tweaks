@@ -247,7 +247,7 @@ final class Haze {
             for (int dx = -32; dx <= 32; dx += 16) {
                 for (int dz = -32; dz <= 32; dz += 16) {
                     pos.set(px + dx, py + dy, pz + dz);
-                    if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+                    if (!Sky.arrived(level, pos.getX() >> 4, pos.getZ() >> 4)) continue;
                     Kind kind = kind(level.getBiome(pos));
                     if (kind != null && kind.on(settings)) return true;
                 }
@@ -283,7 +283,9 @@ final class Haze {
         // The puff is the haze of the biome it stands in, not of the one it was started from: flying from the
         // warped forest into the crimson forest, no blue puff is put into the red. (The pack keeps the colour of
         // the block it started from.) Where the chunk has not arrived, the biome is not known and the puff stays.
-        if (level.hasChunk(probe.getX() >> 4, probe.getZ() >> 4)) {
+        // (Asked of the chunk source: the client world's own hasChunk says yes to every chunk, and for a chunk
+        // that is not there the game names plains, which has no haze, so such a puff was dropped.)
+        if (Sky.arrived(level, probe.getX() >> 4, probe.getZ() >> 4)) {
             kind = placed(kind, kind(level.getBiome(probe)));
             if (kind == null) return;
         }
