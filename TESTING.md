@@ -228,8 +228,8 @@ and nothing here ran in the game.
 - The haze ring at dusk and dawn (above) and the End flash behind the veil: asked for on 26 December. The flash was
   changed again the same afternoon, and a second nebula added below the horizon (section "No resource packs; End
   Veil's lower nebula and flash").
-- The pack's band of fog colour at the horizon (its sky shader) is not in the mod.
-- The number and size of the stars are the game's, not the pack's.
+- The pack's band of fog colour at the horizon and its number and size of stars were missing here; they are in the
+  mod since the afternoon (section "Horizon band, stars, fade over time, tumbleweed").
 - End Veil's star tables are tiled 32 by 32 where the pack's are 64 by 64; the picture is the same.
 - End Veil's pillars of light are the mod's own since 26 December (next section).
 - A haze puff is the haze of the biome it stands in; the pack's keeps the colour of the block it started from, up
@@ -467,6 +467,41 @@ first time since build 12.
 **Not checked:** anything in the game. **Found and not changed:** the same always-yes `hasChunk` is asked in
 `GroundEmitter` (once) and `AirDust` (four times), where it was meant to skip chunks that have not arrived; those
 checks do nothing today.
+
+## Horizon band, stars, fade over time, tumbleweed (26 December 2026, after test build 17)
+
+Every number of the resource pack was compared with the mod once more on request. Four differences nobody had asked
+for were then brought in line. **Nothing of this has run in the game yet.**
+
+1. **Horizon band** (`SkyBand`, `sky_band.vsh/.fsh`). The game's sky disc is drawn with a pipeline of the mod: flat
+   sky colour, fog colour only in the lowest 10 degrees, up to 28 in the red dusk and dawn, the disc's edge 0.2
+   degrees above the horizon where the game's is at 1.8. The game's shader mixes the fog colour in over the whole sky
+   (at 12 chunks still 31 % at 20 degrees). The time of day's share of the red dusk travels in the draw's model
+   offset, which the game leaves empty there. Drawn while "Sky, fog and colours" is on, not with an Iris shader pack.
+2. **Stars** (`Stars`). A star field of the mod's own, 2,996 rolls and 70 % of the size, handed to the game's star
+   draw while the same setting is on. The game's field is not touched.
+3. **Fade over time** (`Sky.Fade`). The seven values the camera sees go 63 % of the way to a new value in 0.65
+   seconds, 95 % in two. The first values in a world, and a changed setting, show at once; the lightning flash is
+   added by the game after this and stays sharp. **The length is not the pack's:** Polytone has a setting for it whose
+   value is not known here, so the one from Vanilla Finest's settings for Atmospherics is used (0.649). It also means
+   that `/time set` now sweeps over instead of jumping.
+4. **Tumbleweed**. The pack uses the game's model `block/cross`, whose planes are 1.27 times as wide as high; the mod
+   drew squares. A particle can only be drawn as squares, so each plane is now two of them, overlapping in the middle
+   with the same part of the texture: 8 squares a bush, at most 8 bushes.
+
+| Check | Result |
+| --- | --- |
+| New `tools/compare_sky_band.py`: the pack's sky shader and the mod's, drawn by a software renderer from four camera angles, with three fog colours, at 15 times of day | 180 pictures, largest difference 0.0001 of 255 |
+| `TestSky`: the band's pipeline against the game's for the sky disc | equal in everything but the shaders and the name; the game's shader compiler accepts it in both depth modes |
+| `TestSky`: the star field | with the game's numbers byte for byte the one the game's own method builds; with the pack's 1,553 stars (the game: 780, all kept), sides 0.21 to 0.35 |
+| `TestSky`: the fade | 63 % after 0.65 s in 1, 7, 13 or 60 steps; never past the target; arrives; a slowly moving target is followed |
+| `TestSky`: the four new hooks | each target is in `SkyRenderer` as often as the hook expects |
+| `TestDust`: the tumbleweed | width, height and texture places equal those of the game's `block/cross` file |
+| All six test programs, the haze, flash and light curtain checks | pass |
+
+Still different from the pack, known and not changed: puffs beyond 32 blocks and the game's Particles setting (the
+pack's haze follows both), the player's speed on the ground (the mod measures the way really moved: more haze and
+dust while sprinting), a puff's rise and the smoothing of its picture.
 
 ## RTX 5090, Minecraft 26.4.1
 

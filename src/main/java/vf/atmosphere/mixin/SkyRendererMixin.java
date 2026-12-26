@@ -1,25 +1,33 @@
 package vf.atmosphere.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.world.level.dimension.DimensionType;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import vf.atmosphere.HazeRing;
 import vf.atmosphere.EndVeilRenderer;
+import vf.atmosphere.SkyBand;
+import vf.atmosphere.Stars;
 
 @Mixin(SkyRenderer.class)
 abstract class SkyRendererMixin {
@@ -108,5 +116,45 @@ abstract class SkyRendererMixin {
     private void vfAtmosphere$hazeRing(SkyRenderState state, RenderPass pass, Vector4f fogColor, CallbackInfo info) {
         if (state.skybox != DimensionType.Skybox.OVERWORLD) return;
         HazeRing.draw(pass, state.sunAngle, fogColor);
+    }
+
+    /**
+     * The band of fog colour at the horizon, part one: the sky disc's own values with the time of day's share of the
+     * red dusk and dawn in the model offset, which the game leaves at nothing and its sky shader does not read.
+     */
+    @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"))
+    private GpuBufferSlice vfAtmosphere$skyBandValues(DynamicGpuData data, Matrix4f modelView, Vector4f color,
+                                                      Operation<GpuBufferSlice> original) {
+        Vector3f offset = SkyBand.offset();
+        return offset == null ? original.call(data, modelView, color)
+            : data.writeTransform(modelView, color, offset, new Matrix4f());
+    }
+
+    /** Part two: the sky disc's draw with the band's pipeline. Mesh, bindings and draw call remain the game's. */
+    @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout$Subpass;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"))
+    private CompiledRenderPipeline vfAtmosphere$skyBand(RenderPipeline vanilla, RenderPassLayout.Subpass subpass,
+                                                        Operation<CompiledRenderPipeline> original) {
+        try {
+            RenderPipeline chosen = SkyBand.select(vanilla);
+            if (chosen != vanilla) return original.call(chosen, subpass);
+        } catch (RuntimeException | LinkageError e) {
+            SkyBand.fail(e);
+        }
+        return original.call(vanilla, subpass);
+    }
+
+    /** The mod's star field in place of the game's: the vertices, and the number of indices (read twice). */
+    @ModifyExpressionValue(method = "renderStars", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
+        target = "Lnet/minecraft/client/renderer/SkyRenderer;starBuffer:Lcom/mojang/renderpearl/api/buffers/GpuBuffer;"))
+    private GpuBuffer vfAtmosphere$stars(GpuBuffer game) {
+        return Stars.buffer(game);
+    }
+
+    @ModifyExpressionValue(method = "renderStars", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
+        target = "Lnet/minecraft/client/renderer/SkyRenderer;starIndexCount:I"), require = 2)
+    private int vfAtmosphere$starIndices(int game) {
+        return Stars.indexCount(game);
     }
 }

@@ -13,7 +13,46 @@ public final class TestDust {
         stormGrain();
         groundGrain();
         rainRingLight();
+        tumbleweed();
         System.out.println("Dust checks passed");
+    }
+
+    /** The tumbleweed's planes against the game's model block/cross, which the resource pack's tumbleweed uses. */
+    private static void tumbleweed() throws Exception {
+        com.google.gson.JsonObject model;
+        try (var in = TestDust.class.getClassLoader().getResourceAsStream("assets/minecraft/models/block/cross.json")) {
+            assert in != null;
+            model = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+        var planes = model.getAsJsonArray("elements");
+        assert planes.size() == 2;
+        for (int i = 0; i < 2; i++) {
+            var plane = planes.get(i).getAsJsonObject();
+            var from = plane.getAsJsonArray("from");
+            var to = plane.getAsJsonArray("to");
+            var turn = plane.getAsJsonObject("rotation");
+            assert turn.get("axis").getAsString().equals("y") && turn.get("angle").getAsDouble() == 45 && turn.get("rescale").getAsBoolean();
+            int along = i == 0 ? 0 : 2;
+            double width = (to.get(along).getAsDouble() - from.get(along).getAsDouble()) / 16 / Math.cos(Math.toRadians(45));
+            double height = (to.get(1).getAsDouble() - from.get(1).getAsDouble()) / 16;
+            assert height == 1 && Math.abs(width - Tumbleweed.WIDTH) < 1e-6 : width + " x " + height;
+            for (var face : plane.getAsJsonObject("faces").entrySet()) {
+                assert face.getValue().getAsJsonObject().getAsJsonArray("uv").toString().equals("[0,0,16,16]") : face;
+            }
+        }
+        // Two squares as high as the plane: together they reach from edge to edge, and each point of the plane shows
+        // the same place of the texture in both, the one the model puts there. In halves of the height.
+        float half = Tumbleweed.WIDTH, left = Tumbleweed.middle(-1), right = Tumbleweed.middle(1);
+        assert Math.abs(left - 1 + half) < 1e-6 && Math.abs(right + 1 - half) < 1e-6 && left + 1 > right - 1;
+        assert Tumbleweed.textureAt(left - 1) < 1e-6 && Tumbleweed.textureAt(right + 1) > 1 - 1e-6;
+        for (float middle : new float[]{left, right}) {
+            for (float part = 0; part <= 1; part += 0.125f) {
+                float at = middle - 1 + 2 * part;
+                float shown = Tumbleweed.textureAt(middle - 1) + part * (Tumbleweed.textureAt(middle + 1) - Tumbleweed.textureAt(middle - 1));
+                assert Math.abs(shown - (at + half) / (2 * half)) < 1e-6 : at + ": " + shown;
+            }
+        }
+        System.out.println("Tumbleweed: planes " + Tumbleweed.WIDTH + " times as wide as high, as the game's cross model");
     }
 
     private static void wind() {

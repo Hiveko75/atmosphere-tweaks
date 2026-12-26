@@ -223,7 +223,10 @@ public final class Atmosphere implements ClientModInitializer {
             // Sky, fog and colours: not where the resource pack sets them through Polytone, and not beside Atmospherics.
             // The clouds: not where the resource pack replaces the game's cloud shaders for Polytone.
             Clouds.set(settings.softClouds && !packDraws, settings.cloudLight && !packDraws);
-            Sky.choose(settings.skyAndFog && !packDraws && !atmosphericsInstalled(), Clouds.inUse(), settings.cloudLight && !packDraws);
+            boolean sky = settings.skyAndFog && !packDraws && !atmosphericsInstalled();
+            Sky.choose(sky, Clouds.inUse(), settings.cloudLight && !packDraws);
+            SkyBand.set(sky);
+            Stars.set(sky);
         }
         // In a world only: before the first resource load has finished there is no particle atlas to ask.
         if (level != null) Water.tick(client);

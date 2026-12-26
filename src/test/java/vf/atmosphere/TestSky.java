@@ -144,6 +144,10 @@ public final class TestSky {
         Sky.unpack(0x80FF9B00, colour);
         assert Sky.pack(colour, colour[3]) == 0x80FF9B00;
         biomeCells();
+        fade();
+        band(args);
+        hooks();
+        stars();
         System.out.println("Sky checks passed");
     }
 
@@ -340,5 +344,214 @@ public final class TestSky {
             : "ClientLevel.hasChunk is no longer a plain yes: " + body;
         assert net.minecraft.world.level.chunk.ChunkSource.class.getMethod("hasChunk", int.class, int.class) != null;
         System.out.println("The game divides the place by four for its biome blend; the client world's own hasChunk says yes to every chunk");
+    }
+
+    /** A value on its way to a new one: 63 % after 0.65 seconds however many steps it takes, and it arrives. */
+    private static void fade() {
+        long second = 1_000_000_000L;
+        for (int steps : new int[]{1, 7, 13, 60}) {
+            Sky.Fade fade = new Sky.Fade();
+            double[] value = {100, 0, 0, 1};
+            assert !fade.follow(value, 5 * second, 0.01) && value[0] == 100 : "the first value shows at once";
+            for (int i = 1; i <= steps; i++) {
+                value = new double[]{200, 0, 0, 1};
+                assert fade.follow(value, 5 * second + Math.round(Sky.FADE_SECONDS * second * i / steps), 0.01);
+            }
+            assert Math.abs(value[0] - (100 + 100 * (1 - Math.exp(-1)))) < 1e-4 : steps + " steps: " + value[0];
+            // Never past the target, always nearer, and there within ten seconds.
+            double last = value[0];
+            boolean moving = true;
+            int ticks = 0;
+            for (; moving && ticks < 200; ticks++) {
+                value = new double[]{200, 0, 0, 1};
+                moving = fade.follow(value, 5 * second + Math.round(Sky.FADE_SECONDS * second) + (ticks + 1) * second / 20, 0.01);
+                assert value[0] > last && value[0] <= 200 : last + " to " + value[0];
+                last = value[0];
+            }
+            assert !moving && value[0] == 200 : value[0];
+            // A target that creeps (the time of day) is followed without a visible gap.
+            for (int i = 0; i < 100; i++) {
+                value = new double[]{200 + i * 0.002, 0, 0, 1};
+                fade.follow(value, 30 * second + i * second / 20, 0.01);
+                assert Math.abs(value[0] - (200 + i * 0.002)) <= 0.03 : i + ": " + value[0];
+            }
+            fade.forget();
+            value = new double[]{-50, 0, 0, 0};
+            assert !fade.follow(value, 40 * second, 0.01) && value[0] == -50;
+        }
+        System.out.println("The fade over time: 63 % after " + Sky.FADE_SECONDS + " s, whatever the number of steps");
+    }
+
+    /**
+     * The horizon band's pipeline is the game's for the sky disc in everything but the shaders and the name; with
+     * --shaders the game's shader compiler also has to accept it. The pictures are compared by tools/compare_sky_band.py.
+     */
+    private static void band(String[] args) throws Exception {
+        var game = net.minecraft.client.renderer.pipeline.RenderPipelines.sky(
+            new net.minecraft.client.renderer.pipeline.RenderPipelines.SkyParameters(
+                net.minecraft.client.renderer.SkyRenderer.SkyElement.SKY_DISC));
+        var own = SkyBand.pipeline();
+        for (var id : game.getShaders().values()) assert id.toString().equals("minecraft:core/sky") : id;
+        for (var id : own.getShaders().values()) assert id.toString().equals("vf_atmosphere:core/sky_band") : id;
+        assert own.getPrimitiveTopology() == game.getPrimitiveTopology();
+        assert own.getShaderDefines().equals(game.getShaderDefines());
+        assert own.getBindGroupLayouts().equals(game.getBindGroupLayouts());
+        assert own.getVertexFormatBindings().equals(game.getVertexFormatBindings());
+        assert own.getColorTargetStates().equals(game.getColorTargetStates());
+        assert java.util.Objects.equals(own.getDepthStencilState(), game.getDepthStencilState());
+        assert own.isCull() == game.isCull() && own.getPolygonMode() == game.getPolygonMode();
+        assert own.wantsDepthTexture() == game.wantsDepthTexture() && own.pushConstantSize() == game.pushConstantSize();
+        // Switched off, or not switched on yet: the game's.
+        assert SkyBand.select(game) == game && SkyBand.offset() == null;
+        if (java.util.Arrays.asList(args).contains("--shaders")) {
+            for (boolean zeroToOne : new boolean[]{false, true}) {
+                TestEndVeil.compile(own, Path.of("src/main/resources"), zeroToOne, java.util.Set.of("DynamicTransforms", "Projection", "Fog"));
+            }
+        }
+        // The hours of the red band, by hand from the pack's atmosphere_horizon.glsl.
+        for (float t : new float[]{0, 6000, 11999, 12000, 13500, 13501, 18000, 22000, 23500, 23999}) assert SkyBand.redTime(t) == 0 : t;
+        for (float t : new float[]{12375, 12700, 13125, 22375, 22700, 23125}) assert SkyBand.redTime(t) == 1 : t;
+        assert Math.abs(SkyBand.redTime(12187.5f) - 0.675f) < 1e-6 && Math.abs(SkyBand.redTime(23312.5f) - 0.675f) < 1e-6;
+        System.out.println("The horizon band's pipeline equals the game's sky disc pipeline but for its shaders");
+    }
+
+    /** What the hooks in SkyRendererMixin hold on to, counted in the game's class. */
+    private static void hooks() throws Exception {
+        Map<String, Integer> found = new java.util.TreeMap<>();
+        try (var in = TestSky.class.getClassLoader().getResourceAsStream("net/minecraft/client/renderer/SkyRenderer.class")) {
+            assert in != null;
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String descriptor, String signature, String[] exceptions) {
+                    if (!method.equals("renderSkyDisc") && !method.equals("renderStars")) return null;
+                    return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                        @Override public void visitMethodInsn(int opcode, String owner, String name, String d, boolean itf) {
+                            found.merge(method + " L" + owner + ";" + name + d, 1, Integer::sum);
+                        }
+
+                        @Override public void visitFieldInsn(int opcode, String owner, String name, String d) {
+                            if (opcode == org.objectweb.asm.Opcodes.GETFIELD) found.merge(method + " L" + owner + ";" + name + ":" + d, 1, Integer::sum);
+                        }
+                    };
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        }
+        // The hooks' own targets, read from the compiled mixin: method, target, and how often it must be there.
+        int[] checked = {0};
+        try (var in = TestSky.class.getClassLoader().getResourceAsStream("vf/atmosphere/mixin/SkyRendererMixin.class")) {
+            assert in != null;
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override public org.objectweb.asm.MethodVisitor visitMethod(int access, String handler, String descriptor, String signature, String[] exceptions) {
+                    return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                        @Override public org.objectweb.asm.AnnotationVisitor visitAnnotation(String type, boolean visible) {
+                            String[] method = {null}, target = {null};
+                            return new org.objectweb.asm.AnnotationVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                                @Override public org.objectweb.asm.AnnotationVisitor visitArray(String name) {
+                                    var outer = this;
+                                    return new org.objectweb.asm.AnnotationVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                                        @Override public void visit(String n, Object value) {
+                                            if (name.equals("method")) method[0] = (String) value;
+                                        }
+
+                                        @Override public org.objectweb.asm.AnnotationVisitor visitAnnotation(String n, String d) {
+                                            return outer.visitAnnotation(n, d);
+                                        }
+                                    };
+                                }
+
+                                @Override public org.objectweb.asm.AnnotationVisitor visitAnnotation(String n, String d) {
+                                    return new org.objectweb.asm.AnnotationVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                                        @Override public void visit(String name, Object value) {
+                                            if (name.equals("target")) target[0] = (String) value;
+                                        }
+                                    };
+                                }
+
+                                @Override public void visitEnd() {
+                                    if (!"renderSkyDisc".equals(method[0]) && !"renderStars".equals(method[0])) return;
+                                    Integer times = found.get(method[0] + " " + target[0]);
+                                    int expected = target[0].contains("starIndexCount") ? 2 : 1;
+                                    assert times != null && times == expected : handler + ": " + method[0] + " " + target[0] + " is there " + times + " times";
+                                    checked[0]++;
+                                }
+                            };
+                        }
+                    };
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        }
+        assert checked[0] == 4 : checked[0] + " hooks checked, 4 expected";
+        System.out.println("The four hooks on the sky disc and the stars find their places in the game's class");
+    }
+
+    /**
+     * The star field: with the game's number of rolls and size it is, byte for byte, the one the game builds itself
+     * (its own method, run with a stand-in for the graphics card). With the pack's numbers the game's stars are all
+     * there at 70 % of their size, and the rest come after them.
+     */
+    private static void stars() throws Exception {
+        java.nio.ByteBuffer[] game = {null};
+        var device = (com.mojang.renderpearl.api.device.GpuDevice) java.lang.reflect.Proxy.newProxyInstance(TestSky.class.getClassLoader(),
+            new Class<?>[]{com.mojang.renderpearl.api.device.GpuDevice.class}, (proxy, method, parameters) -> {
+                if (method.getName().equals("createBuffer") && parameters[2] instanceof java.nio.ByteBuffer data) {
+                    game[0] = java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip();
+                    return null;
+                }
+                throw new UnsupportedOperationException(method.getName());
+            });
+        var field = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("DEVICE");
+        field.setAccessible(true);
+        Object before = field.get(null);
+        field.set(null, device);
+        int gameIndices;
+        try {
+            var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            unsafeField.setAccessible(true);
+            Object renderer = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(net.minecraft.client.renderer.SkyRenderer.class);
+            var build = net.minecraft.client.renderer.SkyRenderer.class.getDeclaredMethod("buildStars");
+            build.setAccessible(true);
+            build.invoke(renderer);
+            var count = net.minecraft.client.renderer.SkyRenderer.class.getDeclaredField("starIndexCount");
+            count.setAccessible(true);
+            gameIndices = count.getInt(renderer);
+        } finally {
+            field.set(null, before);
+        }
+        assert game[0] != null && gameIndices > 0;
+        java.nio.ByteBuffer same = field(1500, 1f), own = field(Stars.ROLLS, Stars.SIZE);
+        assert same.equals(game[0]) : "the game's star field is built another way than the mod's";
+        int stars = own.remaining() / 48, gameStars = game[0].remaining() / 48;
+        assert gameIndices == gameStars * 6 : gameIndices + " indices for " + gameStars + " stars";
+        assert stars > 1.9 * gameStars && stars < 2.1 * gameStars : stars + " and " + gameStars;
+        java.nio.FloatBuffer a = game[0].order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(), b = own.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+        for (int star = 0; star < stars; star++) {
+            double[] middle = new double[3];
+            double size = size(b, star, middle);
+            assert size > 2 * 0.15 * 0.7 - 1e-4 && size < 2 * 0.25 * 0.7 + 1e-4 : size;
+            assert Math.abs(Math.sqrt(middle[0] * middle[0] + middle[1] * middle[1] + middle[2] * middle[2]) - 100) < 1e-3;
+            if (star >= gameStars) continue;
+            double[] there = new double[3];
+            assert Math.abs(size(a, star, there) * 0.7 - size) < 1e-4;
+            for (int i = 0; i < 3; i++) assert Math.abs(there[i] - middle[i]) < 1e-4;
+        }
+        System.out.println("Stars: " + stars + " (the game: " + gameStars + ", all of them kept), each at 70 % of its size; the way they are built is the game's");
+    }
+
+    private static java.nio.ByteBuffer field(int rolls, float size) {
+        try (var bytes = com.mojang.blaze3d.vertex.ByteBufferBuilder.exactlySized(rolls * 48); var mesh = Stars.mesh(bytes, rolls, size)) {
+            java.nio.ByteBuffer data = mesh.vertexBuffer();
+            assert mesh.drawState().indexCount() == data.remaining() / 48 * 6;
+            return java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip();
+        }
+    }
+
+    /** The length of a star's side; its middle goes to middle. */
+    private static double size(java.nio.FloatBuffer vertices, int star, double[] middle) {
+        double length = 0;
+        for (int i = 0; i < 3; i++) {
+            for (int corner = 0; corner < 4; corner++) middle[i] += vertices.get(star * 12 + corner * 3 + i) / 4.0;
+            double side = vertices.get(star * 12 + 3 + i) - vertices.get(star * 12 + i);
+            length += side * side;
+        }
+        return Math.sqrt(length);
     }
 }

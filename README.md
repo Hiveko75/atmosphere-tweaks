@@ -29,7 +29,8 @@ See the [project roadmap](ROADMAP.md) for what comes next.
   wooded badlands, savanna) with a little variation. All of them are lit by the game's light and fade into its fog.
 
 - **Tumbleweeds.** In a thunderstorm, dead bushes roll with the wind over sand and red sand in deserts and
-  badlands: at most eight at a time, never two close together. They use the game's dead bush texture.
+  badlands: at most eight at a time, never two close together. They have the shape and the texture of the game's
+  dead bush.
 - **Wind.** A soft wind sounds in rain, a strong one in thunder; in clear weather dry grass rustles now and then.
 
 - **Rain rings.** Where rain lands on still water under open sky, rings grow on the surface in place of the game's
@@ -52,8 +53,11 @@ See the [project roadmap](ROADMAP.md) for what comes next.
   and the three switches are not shown.
 
 - **Sky, fog and colours.** Sky, fog and cloud colours for every biome by time of day, rain and thunder, the fog
-  distances, the brightness of the stars (also a few by day) and an orange sunrise. The game blends between biomes
-  and over time as it does with its own values. Left to the mod Atmospherics while that is installed.
+  distances, the brightness of the stars (also a few by day) and an orange sunrise. The sky keeps its colour down to
+  about 10 degrees above the horizon and turns into the fog colour below that; in the red dusk and dawn the band
+  reaches up to 28 degrees. There are about twice as many stars as in the plain game, each a little smaller. Colours
+  and distances blend between biomes as the game's own do and follow a change over about two seconds. Left to the mod
+  Atmospherics while that is installed; an Iris shader pack draws its own sky.
 - **Haze ring.** A soft band of colour around the horizon, per biome, with a violet tint at dusk and dawn and the
   twilight colour on the sun's side. It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to
   Atmospherics while that is installed. At dusk and dawn the ring is higher and lasts longer than in the resource
@@ -67,8 +71,7 @@ See the [project roadmap](ROADMAP.md) for what comes next.
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 
-Not in this version: the pack's band of fog colour at the horizon (its sky shader) and its number and size of
-stars; the game's own are used. The pack's cloud blur exists only for Minecraft 26.1.2 and 26.2.
+Not in this version: the pack's cloud blur, which exists only for Minecraft 26.1.2 and 26.2.
 
 ## Settings
 

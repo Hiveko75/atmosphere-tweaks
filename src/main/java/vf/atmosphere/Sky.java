@@ -34,7 +34,8 @@ import java.util.Map;
  * Sky, fog and cloud colours, fog distances and star brightness per biome, by time of day and weather: the
  * resource pack's formulas, one per biome and value, read from assets/vf_atmosphere/atmosphere/sky.json (made by
  * tools/make_sky_table.py from the pack's biome files). The mod adds one last layer per value to the game's own
- * environment attributes, so the game blends between biomes and over time as it does with its own values.
+ * environment attributes and blends between biomes as the game does with its own values. On top of that, what the
+ * camera sees follows a new value over a moment ({@link Fade}).
  */
 public final class Sky {
     private static final Identifier TABLE = Identifier.parse("vf_atmosphere:atmosphere/sky.json");
@@ -194,6 +195,57 @@ public final class Sky {
     private static Program[][] sources = new Program[8][];
     private static double[] weights = new double[8];
     private static int sourceCount;
+    /** Whether every chunk of that look had arrived. */
+    private static boolean sampledWhole;
+
+    /**
+     * Seconds after which a value that the camera sees has gone 63 % of the way to its new one (95 % after three
+     * times that). Polytone fades its values over time as well, by a setting of its own whose length is not known
+     * here; this is the length Vanilla Finest's settings for the mod Atmospherics use for the same change
+     * (transitionColorTau and transitionDistanceTau, 0.649).
+     */
+    static final double FADE_SECONDS = 0.65;
+
+    /** A value on its way to the one it should have: a number, or a colour's four parts. */
+    static final class Fade {
+        private final double[] now = new double[4];
+        private boolean started;
+        private long at;
+
+        void forget() {
+            started = false;
+        }
+
+        /**
+         * Moves towards the target and writes the place reached into it. The first target is taken at once. Where
+         * the rest of the way is too small to see ({@code close}), the target itself is reached.
+         *
+         * @return true while the value is still on its way
+         */
+        boolean follow(double[] target, long nanos, double close) {
+            double share = started ? 1 - Math.exp(-Math.max(0, nanos - at) / 1.0e9 / FADE_SECONDS) : 1;
+            started = true;
+            at = nanos;
+            boolean moving = false;
+            for (int i = 0; i < 4; i++) {
+                double left = (target[i] - now[i]) * (1 - share);
+                if (Math.abs(left) > close) moving = true;
+                now[i] = target[i] - left;
+            }
+            if (!moving) System.arraycopy(target, 0, now, 0, 4);
+            else System.arraycopy(now, 0, target, 0, 4);
+            return moving;
+        }
+    }
+
+    private static final Fade[] fades = new Fade[VALUES];
+    /** Only while "Sky, fog and colours" is on; without it the colours are the game's and change as the game does it. */
+    private static volatile boolean fading;
+    private static Level fadeLevel;
+
+    static {
+        for (int i = 0; i < VALUES; i++) fades[i] = new Fade();
+    }
 
     private Sky() {}
 
@@ -254,6 +306,7 @@ public final class Sky {
      */
     static void choose(boolean sky, boolean clouds, boolean light) {
         Table next = sky ? tables.get(clouds ? "sky" : "sky_plain_clouds") : light && clouds ? tables.get("cloud_rain") : null;
+        fading = sky;
         if (next != active) {
             active = next;
             forget();
@@ -268,6 +321,8 @@ public final class Sky {
         known.clear();
         sampledLevel = null;
         sampledAt = null;
+        // A setting or a resource pack changed: the new values show at once.
+        for (Fade fade : fades) fade.forget();
     }
 
     /** Called by the mixin when the game has put together a client world's own layers. */
@@ -294,12 +349,15 @@ public final class Sky {
     private static synchronized <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
         Table table = active;
         if (table == null || base == null) return base;
-        if (value == CLOUDS && noClouds(base)) return base;
+        if (value == CLOUDS && noClouds(base)) {
+            if (blended) fades[CLOUDS].forget();
+            return base;
+        }
         try {
             look(level, table, place, blended);
             boolean any = false;
             for (int i = 0; i < sourceCount; i++) any |= sources[i][value] != null;
-            if (!any) return base;
+            if (!any && !blended) return base;
 
             double[] v = new double[4], one = new double[4], sum = new double[4];
             if (base instanceof Float number) {
@@ -322,6 +380,9 @@ public final class Sky {
                 total += weights[i];
             }
             for (int c = 0; c < 4; c++) sum[c] /= total;
+            // Only what the camera sees is blended (it is the one that hands over the game's biome blend).
+            boolean moving = blended && fading && fade(level, value, sum);
+            if (!any && !moving) return base;
             if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
             // A colour of the sky or the fog has no alpha of its own.
             if (base instanceof Vector4fc) return (T) ARGB.vector4fFromARGB32(pack(sum, sum[3]));
@@ -331,6 +392,19 @@ public final class Sky {
             Atmosphere.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
             return base;
         }
+    }
+
+    /** Lets a value follow its target over time; false when it is there. A world's first values show at once. */
+    private static boolean fade(Level level, int value, double[] target) {
+        if (level != fadeLevel) {
+            fadeLevel = level;
+            for (Fade fade : fades) fade.forget();
+        }
+        // While the first chunks are still on their way there is nothing to start from.
+        if (!fades[value].started && !sampledWhole) return false;
+        // Too small to see: a hundredth of a block of fog distance, a quarter of a step of an 8-bit colour.
+        double close = value == FOG_START || value == FOG_END ? 0.01 : 0.25 / 255;
+        return fades[value].follow(target, System.nanoTime(), close);
     }
 
     /**
@@ -368,6 +442,7 @@ public final class Sky {
         sampledBlended = blended;
         sampledAt = place;
         sourceCount = 0;
+        sampledWhole = true;
         boolean overworldSky = level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         if (!blended) {
@@ -425,6 +500,7 @@ public final class Sky {
         // A chunk that has not arrived yet has no biome of its own (the game says plains): the game's values stay.
         if (!arrived(level, at.getX() >> 4, at.getZ() >> 4)) {
             row = NONE;
+            sampledWhole = false;
         } else {
             Holder<Biome> biome = level.getBiome(at);
             row = known.get(biome.value());

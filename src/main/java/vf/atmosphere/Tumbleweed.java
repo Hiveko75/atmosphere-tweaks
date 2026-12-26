@@ -13,6 +13,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,19 +21,26 @@ import java.util.Optional;
 
 /**
  * A dead bush that rolls with the wind in a thunderstorm: it bounces, hops, climbs over what is in
- * its way, and gives up when it is stuck. Drawn with the game's dead bush texture as two crossed squares, so texture packs change it too. An
- * ordinary particle of the game. It does its own collisions, because the game never moves a particle again once
- * the ground has stopped it.
+ * its way, and gives up when it is stuck. Drawn like the game's dead bush, as two crossed planes with its texture,
+ * so texture packs change it too. An ordinary particle of the game. It does its own collisions, because the game
+ * never moves a particle again once the ground has stopped it.
  */
 final class Tumbleweed extends SingleQuadParticle {
     static final ParticleLimit LIMIT = new ParticleLimit(8);
     /** The middle of the bush above the bottom of its box. */
     private static final float MIDDLE = 0.38f;
+    /**
+     * The width of a plane for a height of 1, as in the game's model block/cross: 14.4 of 16 wide, turned by 45
+     * degrees and stretched ("rescale") by the square root of two.
+     */
+    static final float WIDTH = (float) (0.9 * Math.sqrt(2));
     private static final List<Tumbleweed> ROLLING = new ArrayList<>();
 
     private final Layer layer;
     private final float seed, scale;
     private float size, fade = 1;
+    /** Which part of the texture's width the square being drawn shows. */
+    private float textureFrom, textureTo = 1;
     private boolean grounded;
     private int climb, stuck;
     private double lastX, lastY, lastZ, sentX, sentY, sentZ;
@@ -154,8 +162,11 @@ final class Tumbleweed extends SingleQuadParticle {
     }
 
     /**
-     * Two crossed squares, each drawn from both sides, turned to the way the bush rolls. Overriding this method
-     * also keeps AsyncParticles from drawing the bush with its fast path, which only knows squares facing the camera.
+     * Two crossed planes, each drawn from both sides, turned to the way the bush rolls. A particle can only be drawn
+     * as squares, and a plane is wider than high, so a plane is two squares side by side: one from its left edge, one
+     * from its right edge, each with its part of the texture. In the middle they overlap and show the same there.
+     * Overriding this method also keeps AsyncParticles from drawing the bush with its fast path, which only knows
+     * squares facing the camera.
      */
     @Override
     public void extract(QuadParticleRenderState state, Camera camera, float partial) {
@@ -169,8 +180,33 @@ final class Tumbleweed extends SingleQuadParticle {
         for (int face = 0; face < 4; face++) {
             Quaternionf rotation = new Quaternionf().rotateY(heading).rotateZ(turned)
                 .rotateY((float) (Math.PI / 4 + face * Math.PI / 2));
-            extractRotatedQuad(state, rotation, px, py, pz, partial);
+            for (int side = -1; side <= 1; side += 2) {
+                Vector3f shift = new Vector3f(middle(side) * quadSize, 0, 0).rotate(rotation);
+                textureFrom = textureAt(middle(side) - 1);
+                textureTo = textureAt(middle(side) + 1);
+                extractRotatedQuad(state, rotation, px + shift.x, py + shift.y, pz + shift.z, partial);
+            }
         }
+    }
+
+    /** Where the middle of the left (-1) or right (1) square lies on its plane, in halves of the plane's height. */
+    static float middle(int side) {
+        return side * (WIDTH - 1);
+    }
+
+    /** Which part of the texture's width lies there: 0 at the plane's left edge, 1 at its right edge. */
+    static float textureAt(float along) {
+        return Math.clamp(0.5f + along / (2 * WIDTH), 0f, 1f);
+    }
+
+    @Override
+    protected float getU0() {
+        return Mth.lerp(textureFrom, super.getU0(), super.getU1());
+    }
+
+    @Override
+    protected float getU1() {
+        return Mth.lerp(textureTo, super.getU0(), super.getU1());
     }
 
     @Override
