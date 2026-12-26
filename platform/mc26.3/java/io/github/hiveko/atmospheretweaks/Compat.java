@@ -27,11 +27,13 @@ import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
@@ -265,6 +267,15 @@ final class Compat {
     /** The time this world's sky goes by. */
     static long skyTime(Level level) {
         return level.getDefaultClockTime();
+    }
+
+    static RandomSource random() {
+        return RandomSource.createThreadLocalInstance();
+    }
+
+    /** How the game draws a particle with a picture of a block. */
+    static SingleQuadParticle.Layer layer(TextureAtlasSprite picture) {
+        return SingleQuadParticle.Layer.bySprite(picture);
     }
 
     /** The random numbers the game places its stars with. */

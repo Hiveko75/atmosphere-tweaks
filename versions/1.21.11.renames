@@ -1,0 +1,17 @@
+com.mojang.renderpearl.api.buffers.GpuBuffer=com.mojang.blaze3d.buffers.GpuBuffer
+com.mojang.renderpearl.api.buffers.GpuBufferSlice=com.mojang.blaze3d.buffers.GpuBufferSlice
+com.mojang.renderpearl.api.commands.CommandEncoder=com.mojang.blaze3d.systems.CommandEncoder
+com.mojang.renderpearl.api.commands.RenderPass=com.mojang.blaze3d.systems.RenderPass
+com.mojang.renderpearl.api.device.GpuDevice=com.mojang.blaze3d.systems.GpuDevice
+com.mojang.renderpearl.api.pipeline.BlendFunction=com.mojang.blaze3d.pipeline.BlendFunction
+com.mojang.renderpearl.api.pipeline.UniformType=com.mojang.blaze3d.shaders.UniformType
+com.mojang.renderpearl.api.textures.FilterMode=com.mojang.blaze3d.textures.FilterMode
+com.mojang.renderpearl.api.textures.GpuSampler=com.mojang.blaze3d.textures.GpuSampler
+com.mojang.renderpearl.api.textures.GpuTexture=com.mojang.blaze3d.textures.GpuTexture
+com.mojang.renderpearl.api.textures.GpuTextureView=com.mojang.blaze3d.textures.GpuTextureView
+net.fabricmc.fabric.api.client.command.v2.ClientCommands=net.fabricmc.fabric.api.client.command.v2.ClientCommandManager
+net.minecraft.client.renderer.state.level.CameraRenderState=net.minecraft.client.renderer.state.CameraRenderState
+net.minecraft.client.renderer.state.level.QuadParticleRenderState=net.minecraft.client.renderer.state.QuadParticleRenderState
+net.minecraft.util.LightCoordsUtil=net.minecraft.client.renderer.LightTexture
+getLightCoords=getLightColor
+getLightDampening=getLightBlock

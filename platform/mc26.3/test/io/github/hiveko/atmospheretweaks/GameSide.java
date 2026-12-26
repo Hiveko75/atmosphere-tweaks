@@ -28,8 +28,12 @@ final class GameSide {
     /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
     static final boolean READS_HOOKS = false;
 
-    /** The method that asks for the rain picture, and what the game calls a texture there. */
-    static final String[] RAIN = {"prepare", "AbstractTexture"};
+    /** The method that draws the rain, and the call in it that takes the name of the rain's picture: owner, name, form. */
+    static final String[] RAIN = {"prepare", "net/minecraft/client/renderer/texture/TextureManager", "getTexture",
+        "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;"};
+
+    /** The method the mod's own drawing follows. */
+    static final String MAIN_STAGE = "lambda$addMainPass$0";
 
     /** How many steps of 255 a mixed colour may be off. */
     static final double ROUNDING = 2;
@@ -96,6 +100,13 @@ final class GameSide {
         // The fields of a world that was never constructed are empty, so the game's way to a biome is made here.
         @Override public net.minecraft.world.level.biome.BiomeManager getBiomeManager() {
             return new net.minecraft.world.level.biome.BiomeManager(this, 0L);
+        }
+
+        /** The time of this world, in ticks. */
+        abstract long clock();
+
+        @Override public long getDefaultClockTime() {
+            return clock();
         }
 
         /** The biome where no chunk is. */

@@ -79,11 +79,10 @@ public final class TestWater {
         }
         System.out.println("Rain and bubble pictures lie under the mod's own name; one resource pack is left, for Atmospherics");
 
-        // The game's code at the places the hooks name (26.4.1).
+        // The game's code at the places the hooks name.
         List<String> asked = new ArrayList<>();
         calls("net/minecraft/client/renderer/WeatherEffectRenderer", GameSide.RAIN[0],
-            "net/minecraft/client/renderer/texture/TextureManager", "getTexture",
-            "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/" + GameSide.RAIN[1] + ";", asked);
+            GameSide.RAIN[1], GameSide.RAIN[2], GameSide.RAIN[3], asked);
         assert asked.equals(List.of("RAIN_LOCATION", "SNOW_LOCATION")) : asked;
         String pops = "(Lnet/minecraft/client/particle/SpriteSet;)V";
         assert calls("net/minecraft/client/particle/BubblePopParticle", "<init>",

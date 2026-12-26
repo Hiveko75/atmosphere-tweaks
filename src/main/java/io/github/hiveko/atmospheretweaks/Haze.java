@@ -124,7 +124,7 @@ final class Haze {
         return biome.unwrapKey().map(BIOMES::get).orElse(null);
     }
 
-    private final RandomSource random = RandomSource.createThreadLocalInstance();
+    private final RandomSource random = Compat.random();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private boolean near;

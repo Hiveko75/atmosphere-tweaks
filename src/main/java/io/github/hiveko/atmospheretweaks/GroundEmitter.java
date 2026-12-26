@@ -35,7 +35,7 @@ final class GroundEmitter {
     /** How far a look can land from the player. */
     private static final int REACH = 32;
 
-    private final RandomSource random = RandomSource.createThreadLocalInstance();
+    private final RandomSource random = Compat.random();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private boolean near;

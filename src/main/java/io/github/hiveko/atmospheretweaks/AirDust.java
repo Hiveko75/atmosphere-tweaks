@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Runs in {@link SpawnWork}'s search, not on the client thread.
  */
 final class AirDust {
-    private final RandomSource random = RandomSource.createThreadLocalInstance();
+    private final RandomSource random = Compat.random();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
 

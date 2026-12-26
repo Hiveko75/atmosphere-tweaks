@@ -461,7 +461,7 @@ public final class TestStorm {
         try (var in = net.minecraft.client.renderer.LevelRenderer.class.getResourceAsStream("LevelRenderer.class")) {
             new org.objectweb.asm.ClassReader(in).accept(node, 0);
         }
-        var methods = node.methods.stream().filter(m -> m.name.equals("lambda$addMainPass$0")).toList();
+        var methods = node.methods.stream().filter(m -> m.name.equals(GameSide.MAIN_STAGE)).toList();
         assert methods.size() == 1 && (methods.getFirst().access & org.objectweb.asm.Opcodes.ACC_STATIC) == 0;
         int returns = 0, classic = -1, improved = -1, end = -1, at = 0;
         for (var insn : methods.getFirst().instructions) {

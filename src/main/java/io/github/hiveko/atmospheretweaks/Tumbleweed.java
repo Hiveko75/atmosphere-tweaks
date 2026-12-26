@@ -46,7 +46,7 @@ final class Tumbleweed extends SingleQuadParticle {
 
     Tumbleweed(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite) {
         super(level, x, y, z, sprite);
-        layer = Layer.bySprite(sprite);
+        layer = Compat.layer(sprite);
         seed = random.nextFloat();
         scale = 0.68f + 0.16f * random.nextFloat();
         lifetime = 300;
