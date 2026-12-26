@@ -59,7 +59,7 @@ over on the first start.
 - **Sky, fog and colours.** Sky, fog and cloud colours for every biome by time of day, rain and thunder, the fog
   distances, the brightness of the stars (also a few by day) and an orange sunrise. The sky keeps its colour down to
   about 10 degrees above the horizon and turns into the fog colour below that; in the red dusk and dawn the band
-  reaches up to 28 degrees. There are about twice as many stars as in the plain game, each a little smaller. Colours
+  reaches up to 28 degrees towards the sun and sinks to about 15 opposite it. There are about twice as many stars as in the plain game, each a little smaller. Colours
   and distances blend between biomes as the game's own do and follow a change over about two seconds. Left to the mod
   Atmospherics while that is installed; an Iris shader pack draws its own sky.
 - **Haze ring.** A soft band of colour around the horizon, per biome. At dusk and dawn it turns red, and orange towards

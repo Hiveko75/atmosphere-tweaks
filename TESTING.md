@@ -3,32 +3,6 @@
 Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
 settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
-## A longer change from orange to red, and a red side that sinks (26 December 2026, 19:21)
-
-Asked for by Hiveko after comparing drawn pictures of his desert sunset: "can you produce a longer transition from orange
-to to red, and lower the red haze height gradually", then "lets do the 2nd one with my colors". Not tried in the game yet.
-
-| Direction at sunset | Ring's top before | Now | Orange before | Now |
-| --- | --- | --- | --- | --- |
-| West, the sun | 45 degrees | 45 | all | all |
-| Northwest | 45 | 39 | 71 % | 82 % |
-| North and south | 45 | 26 | none | 42 % |
-| Northeast | 45 | 18 | none | 9 % |
-| East | 45 | 16 | none | none |
-
-At sunrise the same, turned round. The red band of fog colour in the sky behind the ring keeps a quarter of its rise
-opposite the sun, by the same curve; without that a dull red strip would stay above the low side. Colours, strength
-and times are unchanged. By day, at night and in rain nothing changes, apart from the orange of the early morning
-(until tick 1100), which reaches round further too.
-
-| Check | Result |
-| --- | --- |
-| `tools/haze_ring_test.py`, new: the mod's shaders drawn all the way round, against a calculation of its own | at most 2.3 of 255 off, 0.09 on average; no seam; sunrise is the sunset turned round |
-| `tools/compare_sky_band.py`: the band without a direction against the resource pack's | 180 pictures, equal |
-| `TestSky`: both heights at three strengths of the red, in two biomes, in rain and for a file without `top_away`; the sun's side; the mesh; both pipelines through the game's shader compiler | pass |
-
-The meshes have 48 pieces around in place of 16, so that the curved top edge shows no corners: 288 triangles a band.
-
 ## Rewrite of 25 December 2026
 
 The sandstorm was rewritten to follow the reference pack's storm (see [README.md](README.md)). **It has not run in the game.** What was checked without the game, on Linux with JDK 25:
@@ -637,6 +611,32 @@ opacity as clear weather"; asked about the badlands: "yes, like the desert. wood
 | All seven test programs | pass |
 
 **Not tried in the game yet.**
+
+## A longer change from orange to red, and a red side that sinks (26 December 2026, 19:21)
+
+Asked for by Hiveko after comparing drawn pictures of his desert sunset: "can you produce a longer transition from orange
+to to red, and lower the red haze height gradually", then "lets do the 2nd one with my colors". Not tried in the game yet.
+
+| Direction at sunset | Ring's top before | Now | Orange before | Now |
+| --- | --- | --- | --- | --- |
+| West, the sun | 45 degrees | 45 | all | all |
+| Northwest | 45 | 39 | 71 % | 82 % |
+| North and south | 45 | 26 | none | 42 % |
+| Northeast | 45 | 18 | none | 9 % |
+| East | 45 | 16 | none | none |
+
+At sunrise the same, turned round. The red band of fog colour in the sky behind the ring keeps a quarter of its rise
+opposite the sun, by the same curve; without that a dull red strip would stay above the low side. Colours, strength
+and times are unchanged. By day, at night and in rain nothing changes, apart from the orange of the early morning
+(until tick 1100), which reaches round further too.
+
+| Check | Result |
+| --- | --- |
+| `tools/haze_ring_test.py`, new: the mod's shaders drawn all the way round, against a calculation of its own | at most 2.3 of 255 off, 0.09 on average; no seam; sunrise is the sunset turned round |
+| `tools/compare_sky_band.py`: the band without a direction against the resource pack's | 180 pictures, equal |
+| `TestSky`: both heights at three strengths of the red, in two biomes, in rain and for a file without `top_away`; the sun's side; the mesh; both pipelines through the game's shader compiler | pass |
+
+The meshes have 48 pieces around in place of 16, so that the curved top edge shows no corners: 288 triangles a band.
 
 ## RTX 5090, Minecraft 26.4.1
 
