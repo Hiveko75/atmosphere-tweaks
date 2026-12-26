@@ -149,15 +149,16 @@ vec3 evVeil(vec3 r, float time, out float cloud, out float cover) {
     cloud = veil;
     cover = strength*rim;
 #ifndef END_VEIL_PACK_LOOK
-    // The mod's second nebula (26 December 2026), below the horizon. Not a band along a wavy line as the one
-    // above, but patches spread over the lower half of the sky, down to straight below: a slow noise of its own
-    // says where nebula stands, and the dust fields worked out above anyway (which are different down there)
-    // give it its fine structure. Its colour swings between the same two tints, by the noise and not by the
-    // direction around the sky, which has no meaning straight below. It starts 1 degree below the horizon and is
-    // at full strength from 24 degrees below; above the horizon nothing changes, and nothing is worked out.
-    if (y < 0.0) {
+    // The mod's second nebula (26 December 2026), at the bottom of the sky. Not a band along a wavy line as the
+    // one above, but a thin, fairly even scatter of nebula around the point straight below: a slow noise of its
+    // own says where it is a little denser, and the dust fields worked out above anyway (which are different
+    // down there) give it its fine structure. Its colour swings between the same two tints, by the noise and not
+    // by the direction around the sky, which has no meaning straight below. It is much fainter than the nebula
+    // above (its outline value reaches 0.28, the upper one's about 1), begins 20 degrees below the horizon and
+    // is at full strength from 50 degrees below; from 20 degrees below the horizon upwards nothing changes.
+    if (y < -0.34) {
         float field = evFractal(r*vec3(1.7,2.3,1.7)+vec3(11.3,-4.1,7.9),2) + 0.25*warp;
-        float coverLow = 0.55*smoothstep(0.02,0.40,-y)*smoothstep(-0.25,0.35,field);
+        float coverLow = 0.28*smoothstep(0.34,0.77,-y)*smoothstep(-0.45,0.45,field);
         float veilLow = coverLow*dust*dust;
         float tintLow = 0.5+0.5*sin(6.0*field+2.0*warp+4.3);
         sky += veilLow*vec3(46.0+59.0*tintLow,24.0+41.0*(1.0-tintLow),104.0)
