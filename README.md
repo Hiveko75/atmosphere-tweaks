@@ -247,6 +247,8 @@ Only the mod's code, shaders, textures, sounds, texts, its one resource pack (th
 ## Tables and shaders taken from the resource pack
 
 Two tools bring the pack's own files into the mod; both need the pack's repository beside this one.
+They and the comparisons read the pack as it was at its commit edcde6b (`git worktree add <folder> edcde6b` in its
+repository): since then the pack follows the mod in its sunset and its clouds, so its newer files don't fit them.
 `python3 tools/make_sky_table.py <pack>` turns the pack's sky, fog and cloud formulas into
 `assets/atmosphere-tweaks/atmosphere/sky.json` and writes the expected values `TestSky` compares with.
 `python3 tools/make_cloud_shaders.py <pack>` copies the pack's cloud shaders for Minecraft 26.4.1 under the mod's own
