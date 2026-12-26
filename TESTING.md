@@ -417,6 +417,43 @@ swamp, mangrove swamp, sulfur caves, ice caves) were not named and are unchanged
 
 **Not checked:** the look in the game.
 
+### Sky, fog and clouds of plains in every biome (26 December 2026, found after test build 16)
+
+Reported with a screenshot from a pale garden (blue sky, where the game and the mod's table both give grey) and one
+from the desert: "sky an (potentiall haze ring) colors dont work at all. Also, cloud opacity does not change in
+desert." Measured in the two pictures: clear sky 99, 163, 238 and 107, 175, 253. The table's row for plains is 101,
+171, 252; for the pale garden 169, 169, 169; for the desert 174, 208, 235. So the table was applied, with the row
+of plains, in both.
+
+**Cause, in the mod since the sky first went in (8add112, test build 5).** Biomes lie on a grid of four blocks. The
+game's own blend between biomes (`SpatialAttributeInterpolator.sampleBiomes`, read in 26.4.1) divides the place by
+four, lets `GaussianSampler` name grid cells around it, and asks each cell at four times its number plus two. The
+mod handed the sampler the place undivided and then multiplied the cells by four, so it asked for the biomes at four
+times the player's coordinates. Away from the world's middle no chunk is loaded there, the game answers plains for
+such a place, and the mod took the plains row. Where a value is not blended (the lookup at a single block) the place
+was right.
+
+**What this explains from earlier the same day.** Clouds and the Overworld's dusk fog in the End (plains at four
+times 943, -352), and why no cause was found for "an Overworld biome in the End". The fix of test build 12 (no
+Overworld row in a dimension without the Overworld's sky) then hid the plains colours in the End, so the End's fog
+since build 12 was the game's own, not the pack's. Its second half, "a chunk that has not arrived counts for
+nothing", never did anything: it asked the client world's `hasChunk`, which answers yes for every chunk
+(`ClientLevel.hasChunk` is a plain `return true` in 26.4.1).
+
+**Now.** `Sky.cells` does what the game does (the place times 0.25, each cell's middle block). `Sky.arrived` asks the
+chunk source, which knows. With this the End's biomes get the pack's fog (`#2c202b`, start -50, end 350) for the
+first time since build 12.
+
+| Check | Result |
+| --- | --- |
+| `TestSky`, new: the blocks asked for five places, among them the two of the screenshots and one 54,000 blocks out | 216 blocks each, every one within 14 blocks of the place along each axis and the middle block of a grid cell; the weights' middle lies within half a block of the place |
+| `TestSky`, the game's classes | `sampleBiomes` loads 0.25 and its cell function calls `QuartPos.toBlock` three times, each followed by plus two; `ClientLevel.hasChunk(int, int)` is `return true`; `ChunkSource.hasChunk(int, int)` exists |
+| All six test programs | pass |
+
+**Not checked:** anything in the game. **Found and not changed:** the same always-yes `hasChunk` is asked in
+`GroundEmitter` (once), `Haze` (twice) and `AirDust` (four times), where it was meant to skip chunks that have not
+arrived; those checks do nothing today.
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.

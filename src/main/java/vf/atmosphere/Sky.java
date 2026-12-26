@@ -375,10 +375,39 @@ public final class Sky {
             count(table, level, at, overworldSky, 1);
             return;
         }
-        GaussianSampler.sample(place, (x, y, z, weight) -> {
-            at.set(QuartPos.toBlock(x), QuartPos.toBlock(y), QuartPos.toBlock(z));
+        cells(place, (x, y, z, weight) -> {
+            at.set(x, y, z);
             count(table, level, at, overworldSky, weight);
         });
+    }
+
+    /** A block the blend between biomes looks at, and how much it counts. */
+    interface Cell {
+        void accept(int x, int y, int z, double weight);
+    }
+
+    /**
+     * The blocks the game looks at when it blends a value between the biomes around a place, as
+     * SpatialAttributeInterpolator.sampleBiomes does it (read in 26.4.1): biomes lie on a grid of four blocks, so
+     * the place is first divided by four, the sampler then names grid cells around it, and each cell is asked at
+     * its middle block (four times its number, plus two).
+     *
+     * <p>Until 26 December 2026 the place went to the sampler undivided. The cells it named were then taken for
+     * grid cells all the same and multiplied by four, so the mod asked for the biomes at four times the player's
+     * coordinates. Away from the world's middle no chunk is loaded there, the game answers plains for such a
+     * place, and the mod drew the sky, fog and clouds of plains in every biome.
+     */
+    static void cells(Vec3 place, Cell cell) {
+        GaussianSampler.sample(place.scale(0.25), (x, y, z, weight) ->
+            cell.accept(QuartPos.toBlock(x) + 2, QuartPos.toBlock(y) + 2, QuartPos.toBlock(z) + 2, weight));
+    }
+
+    /**
+     * True when the chunk has arrived. Asked of the chunk source: the client world's own hasChunk answers yes
+     * for every chunk (ClientLevel.hasChunk, read in 26.4.1), so it cannot tell.
+     */
+    static boolean arrived(Level level, int chunkX, int chunkZ) {
+        return level.getChunkSource().hasChunk(chunkX, chunkZ);
     }
 
     /**
@@ -394,7 +423,7 @@ public final class Sky {
     private static void count(Table table, Level level, BlockPos at, boolean overworldSky, double weight) {
         Program[] row;
         // A chunk that has not arrived yet has no biome of its own (the game says plains): the game's values stay.
-        if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) {
+        if (!arrived(level, at.getX() >> 4, at.getZ() >> 4)) {
             row = NONE;
         } else {
             Holder<Biome> biome = level.getBiome(at);

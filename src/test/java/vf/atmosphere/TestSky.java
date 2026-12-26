@@ -143,6 +143,7 @@ public final class TestSky {
         double[] colour = new double[4];
         Sky.unpack(0x80FF9B00, colour);
         assert Sky.pack(colour, colour[3]) == 0x80FF9B00;
+        biomeCells();
         System.out.println("Sky checks passed");
     }
 
@@ -253,5 +254,91 @@ public final class TestSky {
             }
         }
         System.out.println("The haze ring's pipeline equals the game's sunrise pipeline but for triangles in place of fans");
+    }
+
+    /**
+     * The blocks the mod asks for a biome when it blends between biomes lie around the place itself. (Until
+     * 26 December 2026 they lay around four times the place's coordinates.) And the two facts of the game the
+     * lookup rests on, read from its classes.
+     */
+    private static void biomeCells() throws Exception {
+        double[][] places = {{-774.3, 121.0, 429.6}, {943.5, 57.2, -352.5}, {0.4, 64.0, 0.4}, {-2069.0, 65.0, 347.0}, {12345.9, 200.5, -54321.1}};
+        for (double[] p : places) {
+            double[] sum = new double[4];
+            int[] count = {0};
+            Sky.cells(new net.minecraft.world.phys.Vec3(p[0], p[1], p[2]), (x, y, z, weight) -> {
+                assert weight >= 0;
+                // Six grid cells of four blocks each way, around the place: never further than 14 blocks along an axis.
+                assert Math.abs(x - p[0]) <= 14 && Math.abs(y - p[1]) <= 14 && Math.abs(z - p[2]) <= 14
+                    : "a biome is asked " + x + " " + y + " " + z + " for the place " + p[0] + " " + p[1] + " " + p[2];
+                // The middle block of a grid cell.
+                assert Math.floorMod(x, 4) == 2 && Math.floorMod(y, 4) == 2 && Math.floorMod(z, 4) == 2;
+                sum[0] += weight * x;
+                sum[1] += weight * y;
+                sum[2] += weight * z;
+                sum[3] += weight;
+                count[0]++;
+            });
+            assert count[0] == 216 : count[0];
+            assert sum[3] > 0;
+            // The weights are centred on the place: their middle lies within half a block of it.
+            for (int i = 0; i < 3; i++) assert Math.abs(sum[i] / sum[3] - p[i]) < 0.5 : "axis " + i + ": " + sum[i] / sum[3] + " for " + p[i];
+        }
+        System.out.println("The blend between biomes looks at 216 blocks within 14 blocks of the place, centred on it");
+
+        // The game's own blend divides the place by four before it asks the sampler, and asks each cell's middle block.
+        boolean[] quarter = {false};
+        int[] toBlock = {0}, plusTwo = {0};
+        try (var in = TestSky.class.getClassLoader().getResourceAsStream("net/minecraft/world/attribute/SpatialAttributeInterpolator.class")) {
+            assert in != null;
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    boolean sample = name.equals("sampleBiomes"), cell = name.startsWith("lambda$sampleBiomes$");
+                    if (!sample && !cell) return null;
+                    return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                        private boolean afterToBlock;
+
+                        @Override public void visitLdcInsn(Object value) {
+                            if (sample && Double.valueOf(0.25).equals(value)) quarter[0] = true;
+                        }
+
+                        @Override public void visitMethodInsn(int opcode, String owner, String called, String d, boolean itf) {
+                            afterToBlock = cell && owner.equals("net/minecraft/core/QuartPos") && called.equals("toBlock");
+                            if (afterToBlock) toBlock[0]++;
+                        }
+
+                        @Override public void visitInsn(int opcode) {
+                            if (afterToBlock && opcode == org.objectweb.asm.Opcodes.ICONST_2) plusTwo[0]++;
+                            if (opcode != org.objectweb.asm.Opcodes.ICONST_2) afterToBlock = false;
+                        }
+                    };
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        }
+        assert quarter[0] && toBlock[0] == 3 && plusTwo[0] == 3 : quarter[0] + " " + toBlock[0] + " " + plusTwo[0];
+
+        // The client world answers yes for every chunk, so the mod asks the chunk source.
+        java.util.List<Integer> body = new java.util.ArrayList<>();
+        try (var in = TestSky.class.getClassLoader().getResourceAsStream("net/minecraft/client/multiplayer/ClientLevel.class")) {
+            assert in != null;
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (!name.equals("hasChunk") || !descriptor.equals("(II)Z")) return null;
+                    return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                        @Override public void visitInsn(int opcode) {
+                            body.add(opcode);
+                        }
+
+                        @Override public void visitMethodInsn(int opcode, String owner, String called, String d, boolean itf) {
+                            body.add(-1);
+                        }
+                    };
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        }
+        assert body.equals(java.util.List.of(org.objectweb.asm.Opcodes.ICONST_1, org.objectweb.asm.Opcodes.IRETURN))
+            : "ClientLevel.hasChunk is no longer a plain yes: " + body;
+        assert net.minecraft.world.level.chunk.ChunkSource.class.getMethod("hasChunk", int.class, int.class) != null;
+        System.out.println("The game divides the place by four for its biome blend; the client world's own hasChunk says yes to every chunk");
     }
 }
