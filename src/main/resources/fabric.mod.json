@@ -10,6 +10,7 @@
   "authors": [
     "Hiveko75"
   ],
+  "icon": "assets/atmosphere-tweaks/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
