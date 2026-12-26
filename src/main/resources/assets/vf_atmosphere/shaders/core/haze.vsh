@@ -7,7 +7,8 @@
 // - it fades in over the first 10 ticks and out over the last 40 of its life;
 // - it fades out close to you (by the distance along x plus the distance along z) and far away (by the square of
 //   the flat distance, up to a limit per biome);
-// - it is not drawn when the height difference to you reaches the biome's limit, or closer than 3 blocks.
+// - it is not drawn when the height difference to you reaches the biome's limit, or closer than 3 blocks;
+// - the Nether's and the End's puffs (numbers 0 to 5) are then drawn at 85 % of that.
 // Biome numbers: 0 nether wastes, 1 crimson forest, 2 warped forest, 3 soul sand valley, 4 basalt deltas,
 // 5 the End, 6 pale garden, 7 swamp, 8 mangrove swamp, 9 sulfur caves, 10 ice caves.
 
@@ -45,6 +46,9 @@ const float NEAR_FULL = 6.0;   // from here on it is fully visible
 // a block under open sky goes from the End's dim grey to a strong magenta, about four times as bright, and a puff
 // that took all of it glowed far too strongly over the ground (seen 26 December 2026).
 const float END_FLASH_SHARE = 0.3;
+// The Nether's and the End's puffs are drawn at 85 % of the resource pack's opacity: at the pack's they were a
+// bit strong (26 December 2026). The pack's own numbers below are left as they are; the Overworld's hazes too.
+const float NETHER_END_OPACITY = 0.85;
 // The part of haze.png (512 x 512) that has any alpha: columns 49 to 451, rows 63 to 450. Only that part is drawn.
 const vec2 UV_MIN = vec2(49.0, 63.0) / 512.0;
 const vec2 UV_MAX = vec2(452.0, 451.0) / 512.0;
@@ -98,6 +102,9 @@ void main() {
     float envelope = smoothstep(0.0, RISE, age) * clamp((life - age) / FALL, 0.0, 1.0);
     float strength = clamp((1.0 - close) / (1.0 + close) * away * base * envelope * factor, 0.0, 1.0)
             * smoothstep(NEAR_GONE, NEAR_FULL, range);
+    if (biome <= 5) {
+        strength *= NETHER_END_OPACITY;
+    }
     // The picture's strongest alpha is 49 of 255: below this strength no pixel would pass the test in haze.fsh.
     if (strength < 0.01) {
         return;

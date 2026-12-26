@@ -56,6 +56,7 @@ def strength(p,age,k,life=120):
     fd=(far-f2)/(far-1) if f2<=far else 0
     def ss(a,b,t): t=min(max((t-a)/(b-a),0),1); return t*t*(3-2*t)
     s=min(max((1-q)/(1+q)*fd*BASE[k]*ss(0,10,age)*min(max((life-age)/40,0),1)*FACT[k],0),1)*ss(3,6,d)
+    if k<=5: s*=0.85   # the Nether's and the End's puffs: 85 % of the pack's opacity
     return 0 if s<0.01 else s
 def alpha(img):
     b=box(img); return 0 if b is None else float(img[(b[2]+b[3])//2,(b[0]+b[1])//2,3])

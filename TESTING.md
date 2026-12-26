@@ -236,6 +236,7 @@ and nothing here ran in the game.
   to 30 blocks back along the flight. Asked for on 26 December after blue puffs in the Nether's red biomes
   (`Haze.placed`, checked in `TestHaze`). A puff whose place has no haze, or a haze of another family, is not
   started.
+- The Nether's and the End's haze puffs are drawn at 85 % of the pack's opacity (26 December, next sections).
 - The End's haze puffs take three tenths of an End flash's light, not all of it (26 December, next sections).
   Whether the pack's puffs flare in a flash was not looked at.
 - The pack's cloud blur exists only for Minecraft 26.1.2 and 26.2 and is not in the mod.
@@ -399,6 +400,22 @@ brightness setting. Other hazes are untouched.
 | `TestHaze --shaders` | the game's shader compiler accepts the haze shader in both forms and both depth modes |
 
 **Not checked:** the look in the game; whether 0.3 is the right share is for the eye.
+
+### Nether and End haze at 85 % opacity (26 December 2026)
+
+"the puffs are a bit stong overall. This is true for end and nether puffs as well. Can you reduce the opacity a
+bit, like 15%?" In `haze.vsh` the strength of a puff of the five Nether biomes and of the End is multiplied by
+`NETHER_END_OPACITY` 0.85 after it has been worked out from the pack's numbers, which stay as they are (so
+`tools/compare_haze_table.py` still finds all 126 values equal to the pack's). The Overworld's hazes (pale garden,
+swamp, mangrove swamp, sulfur caves, ice caves) were not named and are unchanged.
+
+| Check | Result |
+| --- | --- |
+| `tools/haze_shader_test.py`, its expected strength with the same factor for hazes 0 to 5 | 116 of 116; a Nether wastes puff that had opacity 0.434 has 0.368, an End puff 0.287 where it had 0.338; pale garden and ice caves as before |
+| `tools/resident_buffer_test.py`, `tools/compare_haze_table.py` | 12 of 12; 126 values, 0 different |
+| `TestHaze --shaders` | the game's shader compiler accepts the shader |
+
+**Not checked:** the look in the game.
 
 ## RTX 5090, Minecraft 26.4.1
 

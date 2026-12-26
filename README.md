@@ -45,6 +45,8 @@ See the [project roadmap](ROADMAP.md) for what comes next.
   with all of it they glowed far too strongly over the ground.
 - **Overworld haze.** A light haze a few blocks above the ground in swamps, sulfur caves and ice caves, and a low
   mist on the ground in the pale garden and in mangrove swamps.
+- The Nether's and the End's puffs are drawn at 85 % of the resource pack's opacity; the Overworld's hazes at the
+  pack's.
 - Haze puffs fade in and out, fade near you and far away, are lit by the game's light and fade into its fog. More
   of them start ahead of you while you move fast. While the mod Atmospherics is installed, the haze is left to it
   and the three switches are not shown.
