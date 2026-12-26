@@ -41,7 +41,8 @@ See the [project roadmap](ROADMAP.md) for what comes next.
 - **Nether haze.** Coloured puffs in the air of the five Nether biomes, each in its own colour and strength. A
   puff has the colour of the biome it stands in, so flying from one biome into the next brings none of the old
   colour along (in the resource pack a puff keeps the colour of the place it was started from).
-- **End haze.** Pink puffs two and a half blocks above end stone.
+- **End haze.** Pink puffs two and a half blocks above end stone. They take three tenths of an End flash's light;
+  with all of it they glowed far too strongly over the ground.
 - **Overworld haze.** A light haze a few blocks above the ground in swamps, sulfur caves and ice caves, and a low
   mist on the ground in the pale garden and in mangrove swamps.
 - Haze puffs fade in and out, fade near you and far away, are lit by the game's light and fade into its fog. More

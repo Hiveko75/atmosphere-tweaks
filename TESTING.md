@@ -236,6 +236,8 @@ and nothing here ran in the game.
   to 30 blocks back along the flight. Asked for on 26 December after blue puffs in the Nether's red biomes
   (`Haze.placed`, checked in `TestHaze`). A puff whose place has no haze, or a haze of another family, is not
   started.
+- The End's haze puffs take three tenths of an End flash's light, not all of it (26 December, next sections).
+  Whether the pack's puffs flare in a flash was not looked at.
 - The pack's cloud blur exists only for Minecraft 26.1.2 and 26.2 and is not in the mod.
 
 ### End Veil's beams: soft curtains of light (26 December 2026)
@@ -373,6 +375,30 @@ way and were seen in the game), the hooks loading beside the pack's other mods, 
 flash (software-rendered pictures were looked at and sent). The tooltip of Sky, fog and colours still says the haze
 ring needs Presentation Tweaks, which has not been true since 25 December; not changed, since a changed text needs
 all 17 languages.
+
+### End haze in an End flash (26 December 2026, after test build 15)
+
+Seen in the game, with a screenshot of a bright magenta bank over the end stone: "The end gound puffs can besome too
+strong during flashes."
+
+Why, read in the game's files (26.4.1): the End has sky light (`has_skylight` in its dimension type) with a sky
+light factor of 0, and a flash adds its strength to that factor (`LightmapRenderStateExtractor`). In the light map
+shader a block under open sky then goes from the End's ambient colour (0.25, 0.28, 0.25) to that plus the End's sky
+light colour (0.67, 0.38, 0.80) at a full flash: about four times as bright, and magenta. A puff multiplies its pink
+by the light at its place, so it took all of that.
+
+Now (`haze.vsh`, `END_FLASH_SHARE` 0.3): an End puff's light is three tenths of the way from the light at its place
+without sky light to the light with it. Outside a flash the two are the same, so nothing changes then; at a full
+flash under open sky the puff's light is about (0.45, 0.39, 0.48) where it was (0.92, 0.66, 1.0), before the
+brightness setting. Other hazes are untouched.
+
+| Check | Result |
+| --- | --- |
+| `tools/haze_shader_test.py` | 116 of 116: an End puff shows 0.3 of the sky's part of a test light and all of the block's; without sky light it is unchanged; the hazes numbered 0, 4, 6 and 10 show all of the sky's part |
+| `tools/resident_buffer_test.py` | 12 of 12 |
+| `TestHaze --shaders` | the game's shader compiler accepts the haze shader in both forms and both depth modes |
+
+**Not checked:** the look in the game; whether 0.3 is the right share is for the eye.
 
 ## RTX 5090, Minecraft 26.4.1
 

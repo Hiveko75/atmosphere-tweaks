@@ -90,10 +90,19 @@ check('partial tick in the fade-in',abs(a-e)<2e-4,(round(a,4),round(e,4)))
 # colour and light
 img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),0,9,3)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
 check('colour times light',abs(cpx[0]-0.8*9/15)<0.02 and abs(cpx[1]-0.6*3/15)<0.02 and abs(cpx[2]-0.4)<0.01,[round(float(v),3) for v in cpx])
+# the End's puffs take three tenths of the sky's part of the light (an End flash), every other puff all of it
+img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),5,9,15)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
+check('End puff: 0.3 of the sky light',abs(cpx[0]-0.8*9/15)<0.02 and abs(cpx[1]-0.6*0.3)<0.02 and abs(cpx[2]-0.4)<0.01,[round(float(v),3) for v in cpx])
+img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),5,9,0)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
+check('End puff without sky light: unchanged',abs(cpx[0]-0.8*9/15)<0.02 and abs(cpx[1])<0.02 and abs(cpx[2]-0.4)<0.01,[round(float(v),3) for v in cpx])
+for other in (0,4,6,10):
+    img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),other,9,15)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
+    check('haze %d: all of the sky light'%other,abs(cpx[1]-0.6)<0.02,[round(float(v),3) for v in cpx])
 # fog: half way between start and end, the colour is half fog colour; the strength is kept
 img=draw([puff(place,60.0,(0,0,0),3,(1,1,1),0,15,15)],fogb=fog((0.2,0.4,0.6,1),10,30,1e6,2e6)); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
 check('fog',abs(cpx[0]-0.6)<0.02 and abs(cpx[1]-0.7)<0.02 and abs(cpx[2]-0.8)<0.02 and abs(cpx[3]-strength(place,60,0))<2e-4,[round(float(v),3) for v in cpx])
 # several puffs in one call
 img=draw([puff((-8,0,-20),60,(0,0,0),1,(1,0,0),5,15,15),puff((8,0,-20),60,(0,0,0),1,(0,1,0),5,15,15),puff((0,6,-20),60,(0,0,0),1,(0,0,1),5,15,15)])
-check('three puffs, three colours',(img[...,0]>0.5).any() and (img[...,1]>0.5).any() and (img[...,2]>0.5).any())
+# these are End puffs: the middle one's green is the sky's part of the test light, of which they take 0.3
+check('three puffs, three colours',(img[...,0]>0.5).any() and (img[...,1]>0.25).any() and (img[...,2]>0.5).any())
 print(('ALL PASS' if ok else 'SOME FAILED'),n,'checks')

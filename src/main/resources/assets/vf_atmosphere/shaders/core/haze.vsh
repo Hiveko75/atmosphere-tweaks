@@ -41,6 +41,10 @@ const float RISE = 10.0;       // ticks to full strength
 const float FALL = 40.0;       // last ticks of the life, fading out
 const float NEAR_GONE = 3.0;   // closer to the camera than this, a puff is not drawn
 const float NEAR_FULL = 6.0;   // from here on it is fully visible
+// How much of an End flash's light the End's puffs take. The game lights the End's flash through the sky light:
+// a block under open sky goes from the End's dim grey to a strong magenta, about four times as bright, and a puff
+// that took all of it glowed far too strongly over the ground (seen 26 December 2026).
+const float END_FLASH_SHARE = 0.3;
 // The part of haze.png (512 x 512) that has any alpha: columns 49 to 451, rows 63 to 450. Only that part is drawn.
 const vec2 UV_MIN = vec2(49.0, 63.0) / 512.0;
 const vec2 UV_MAX = vec2(452.0, 451.0) / 512.0;
@@ -117,5 +121,12 @@ void main() {
     sphericalDistance = length(corner3);
     cylindricalDistance = max(length(corner3.xz), abs(corner3.y));
     texCoord = uv;
-    puffColor = vec4(tint.rgb * sample_lightmap(Sampler2, ivec2(shape.xy)).rgb, strength);
+    vec3 light = sample_lightmap(Sampler2, ivec2(shape.xy)).rgb;
+    if (biome == 5) {
+        // The light at the same place without its sky light is the End without a flash: outside a flash the End's
+        // sky light adds nothing, so the two are the same and this changes nothing.
+        vec3 calm = sample_lightmap(Sampler2, ivec2(int(shape.x), 0)).rgb;
+        light = mix(calm, light, END_FLASH_SHARE);
+    }
+    puffColor = vec4(tint.rgb * light, strength);
 }
