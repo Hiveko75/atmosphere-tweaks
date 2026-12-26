@@ -44,8 +44,8 @@ import java.util.Set;
 
 /**
  * A piece of desert to test in, without a running game: real chunks of the game with real blocks, biomes and height
- * maps, in a client world of which only the parts the mod reads work. Light is simplified: full sky light above a
- * column's height map, none below.
+ * maps, in a client world of which only the parts the mod reads work. Light is simplified: a column has full sky light
+ * from the top down through everything that lets light pass (glass, fences), and none below.
  */
 final class TestWorld {
     /** Chunks from -RADIUS to RADIUS exist. */
@@ -138,7 +138,14 @@ final class TestWorld {
 
     private record Layer(Level level, boolean sky) implements LayerLightEventListener {
         @Override public DataLayer getDataLayerData(SectionPos pos) { return null; }
-        @Override public int getLightValue(BlockPos pos) { return sky && pos.getY() >= level.top(pos.getX(), pos.getZ()) ? 15 : 0; }
+        @Override public int getLightValue(BlockPos pos) {
+            if (!sky) return 0;
+            for (int y = level.top(pos.getX(), pos.getZ()) - 1; y >= pos.getY(); y--) {
+                BlockState state = level.getBlockState(new BlockPos(pos.getX(), y, pos.getZ()));
+                if (state.getLightDampening() > 0 || state.useShapeForLightOcclusion()) return 0;
+            }
+            return 15;
+        }
         @Override public void checkBlock(BlockPos pos) {}
         @Override public boolean hasLightWork() { return false; }
         @Override public int runLightUpdates() { return 0; }
@@ -187,7 +194,8 @@ final class TestWorld {
             blockTags();
             var lookup = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.BIOME);
             registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
-            for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA, Biomes.OCEAN)) {
+            for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA,
+                    Biomes.OCEAN, Biomes.PALE_GARDEN, Biomes.THE_END)) {
                 registry.register(key, lookup.getOrThrow(key).value(), RegistrationInfo.BUILT_IN);
             }
             registry.freeze();
@@ -247,6 +255,11 @@ final class TestWorld {
         if (Math.floorMod(x, 64) >= 40 && Math.floorMod(x, 64) < 52 && Math.floorMod(z, 64) >= 8 && Math.floorMod(z, 64) < 24 && y == 78) {
             return Blocks.CUT_SANDSTONE.defaultBlockState();
         }
+        // A glass roof, and a ladder up a pillar.
+        if (Math.floorMod(x, 64) >= 8 && Math.floorMod(x, 64) < 18 && Math.floorMod(z, 64) >= 30 && Math.floorMod(z, 64) < 40 && y == 84) {
+            return Blocks.GLASS.defaultBlockState();
+        }
+        if (px == 2 && pz == 0 && y > ground && y < ground + 9) return Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, net.minecraft.core.Direction.EAST);
         return Blocks.AIR.defaultBlockState();
     }
 

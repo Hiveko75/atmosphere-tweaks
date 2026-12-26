@@ -22,10 +22,9 @@ import java.util.Optional;
  * ticks it on its own threads. The grain only reads the world and the wind of the current tick, and changes nothing
  * but itself.
  *
- * <p>Up to 3,280 grains are ticked 20 times a second, so a tick does as little as it can. A grain well above the
- * ground asks the height map whether anything can be in its way; only one near a block looks at the blocks it would
- * touch. Its box is worked out from its place when it is needed. Its light is looked up when its speed is, every two
- * or four ticks, and not once for every picture.
+ * <p>Up to 3,280 grains are ticked 20 times a second, so a tick does as little as it can: a grain looks only at the
+ * blocks its way touches, its box is worked out from its place when it is needed, and its light is looked up once a
+ * tick and not once for every picture.
  */
 abstract class Grain extends SingleQuadParticle {
     /** Half the edge of the square: one pixel of a block texture. */
@@ -35,10 +34,8 @@ abstract class Grain extends SingleQuadParticle {
     /** What the game takes off the sideways speed of a particle on the ground, each tick. */
     private static final float GROUND_DRAG = 0.7f;
     /**
-     * So far above a column's first free height nothing is in a grain's way. A fence reaches half a block above its
-     * own block, and small things the height map leaves out (a carpet, a flower pot, snow) take up to one. Of those
-     * only a few can hang higher, on a wall or on each other: ladders, heads, end rods, scaffolding. A grain flies
-     * through them there.
+     * A fence reaches half a block above its own block, so the blocks below a grain's way count as well. So far above
+     * a column's first free height no fence can be there: the height map counts all of them.
      */
     private static final double CLEAR = 1.5;
     /** The game's allowance in its collisions, and how near counts as touching a block. */
@@ -48,7 +45,7 @@ abstract class Grain extends SingleQuadParticle {
 
     private final Optional<ParticleLimit> limit;
     private final int interval;
-    /** The game's light value at the grain's place, as it was looked up last. */
+    /** The game's light value at the grain's place, looked up once a tick. */
     private int light;
 
     Grain(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
@@ -60,12 +57,12 @@ abstract class Grain extends SingleQuadParticle {
         this.zd = zd == 0 ? 0.000001 : zd;
         this.limit = limit;
         this.interval = interval;
-        this.light = light;
         this.quadSize = SIZE;
         this.alpha = 0;
         this.gravity = 0;
         this.y += LIFT;
         this.yo = this.y;
+        this.light = light;
     }
 
     /** The game sets the speed along an axis to exactly 0 when a block stops the grain on that axis. */
@@ -97,8 +94,8 @@ abstract class Grain extends SingleQuadParticle {
             xd *= GROUND_DRAG;
             zd *= GROUND_DRAG;
         }
+        light = lookUpLight();
         if (age % interval == 0) {
-            light = lookUpLight();
             steer(Atmosphere.air());
             if (removed) return;
         }
@@ -140,7 +137,7 @@ abstract class Grain extends SingleQuadParticle {
         double minX = x - half, minZ = z - half, maxX = x + half, maxZ = z + half, top = bottom + bbHeight;
         int x0 = Mth.floor(minX + Math.min(xa, 0) - SLACK), x1 = Mth.floor(maxX + Math.max(xa, 0) + SLACK);
         int z0 = Mth.floor(minZ + Math.min(za, 0) - SLACK), z1 = Mth.floor(maxZ + Math.max(za, 0) + SLACK);
-        if (Heights.clear(x0, x1, z0, z1, bottom + Math.min(ya, 0), CLEAR)) return null;
+        boolean high = Heights.clear(x0, x1, z0, z1, bottom + Math.min(ya, 0), CLEAR);
         int y0 = Mth.floor(bottom + Math.min(ya, 0) - SLACK), y1 = Mth.floor(top + Math.max(ya, 0) + SLACK);
         if (x1 - x0 >= CELLS || y1 - y0 >= CELLS || z1 - z0 >= CELLS) return byTheGame(xa, ya, za);
 
@@ -149,7 +146,7 @@ abstract class Grain extends SingleQuadParticle {
         long full = 0;
         for (int bz = z0; bz <= z1; bz++) {
             for (int bx = x0; bx <= x1; bx++) {
-                if (level.getBlockState(pos.set(bx, y0 - 1, bz)).hasLargeCollisionShape()) return byTheGame(xa, ya, za);
+                if (!high && level.getBlockState(pos.set(bx, y0 - 1, bz)).hasLargeCollisionShape()) return byTheGame(xa, ya, za);
                 for (int by = y0; by <= y1; by++) {
                     BlockState state = level.getBlockState(pos.set(bx, by, bz));
                     if (state.isAir()) continue;

@@ -16,7 +16,8 @@
     "BlackRainSplashMixin",
     "RainLookMixin",
     "QuadColorAccessor",
-    "SunInRainMixin"
+    "SunInRainMixin",
+    "MainStageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

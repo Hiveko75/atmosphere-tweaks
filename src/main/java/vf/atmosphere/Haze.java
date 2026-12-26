@@ -1,8 +1,6 @@
 package vf.atmosphere;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
@@ -14,7 +12,6 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.Arrays;
 import java.util.Map;
 
 /**
@@ -22,13 +19,9 @@ import java.util.Map;
  * a low mist in the pale garden, swamps, mangrove swamps, sulfur caves and ice caves. A puff never touches a
  * block, so nothing is simulated: it is written down once and the vertex shader works out its place and strength
  * for every frame. Puffs start from random blocks around the player, as often and as far as the game looks at
- * blocks for its own effects. Client tick only; the drawing sees finished packets.
+ * blocks for its own effects. Runs in {@link SpawnWork}'s search, not on the client thread.
  */
 final class Haze {
-    /** Floats per puff in a packet: place and age, speed and size, colour and biome number, light and shape. */
-    static final int RECORD = 16;
-    /** The most puffs of each of the pack's three kinds of particle, and of all together in a packet. */
-    static final int DEEP_LIMIT = 4000, HAZE_LIMIT = 2000, MIST_LIMIT = 3000, LIMIT = DEEP_LIMIT + HAZE_LIMIT + MIST_LIMIT;
     /** Every puff lives this many ticks. */
     static final float LIFE = 120;
     private static final int TRIES = 667;
@@ -93,12 +86,13 @@ final class Haze {
             return where == Where.MIST ? 0.4f : 1f;
         }
 
-        boolean on(Settings settings) {
-            return where == Where.NETHER ? settings.netherHaze : where == Where.END ? settings.endHaze : settings.overworldHaze;
+        boolean on(SpawnWork.HazeKinds kinds) {
+            return where == Where.NETHER ? kinds.nether() : where == Where.END ? kinds.end() : kinds.overworld();
         }
 
-        int limit() {
-            return where == Where.MIST ? MIST_LIMIT : where == Where.HAZE ? HAZE_LIMIT : DEEP_LIMIT;
+        /** Where new puffs of this kind go: the resource pack has three kinds of particle for them. */
+        SpawnStore.Batch batch(SpawnWork.Result result) {
+            return where == Where.MIST ? result.mist : where == Where.HAZE ? result.haze : result.deep;
         }
     }
 
@@ -123,163 +117,76 @@ final class Haze {
         return biome.unwrapKey().map(BIOMES::get).orElse(null);
     }
 
-    /** What the drawing needs for one tick. Places are relative to the block (x, y, z). Never changed after it is made. */
-    record Packet(int x, int y, int z, float[] puffs, int count) {}
-
-    /** The puffs of one kind of particle of the pack. When full, the oldest gives way. */
-    static final class Ring {
-        private static final int REST = 12;
-        final double[] place;
-        final float[] rest;
-        final long[] born;
-        int next;
-
-        Ring(int limit) {
-            place = new double[limit * 3];
-            rest = new float[limit * REST];
-            born = new long[limit];
-            clear();
-        }
-
-        void clear() {
-            Arrays.fill(born, Long.MIN_VALUE);
-            next = 0;
-        }
-
-        void add(long tick, double x, double y, double z, double vx, double vy, double vz, Kind kind, int light) {
-            int i = next;
-            next = (next + 1) % born.length;
-            born[i] = tick;
-            place[i * 3] = x;
-            place[i * 3 + 1] = y;
-            place[i * 3 + 2] = z;
-            int r = i * REST;
-            rest[r] = (float) vx;
-            rest[r + 1] = (float) vy;
-            rest[r + 2] = (float) vz;
-            rest[r + 3] = kind.size;
-            rest[r + 4] = kind.red;
-            rest[r + 5] = kind.green;
-            rest[r + 6] = kind.blue;
-            rest[r + 7] = kind.number;
-            // The game's light value: block light in the low half, sky light in the high half, each 0 to 240.
-            rest[r + 8] = light & 0xFFFF;
-            rest[r + 9] = light >>> 16 & 0xFFFF;
-            rest[r + 10] = kind.aspect();
-            rest[r + 11] = LIFE;
-        }
-
-        /** Adds the puffs that are still alive to out, from slot n on; returns the new count. */
-        int alive(long tick, int ox, int oy, int oz, float[] out, int n) {
-            for (int i = 0; i < born.length; i++) {
-                long age = tick - born[i];
-                if (born[i] == Long.MIN_VALUE || age < 0 || age >= LIFE) continue;
-                int o = n++ * RECORD;
-                out[o] = (float) (place[i * 3] - ox);
-                out[o + 1] = (float) (place[i * 3 + 1] - oy);
-                out[o + 2] = (float) (place[i * 3 + 2] - oz);
-                out[o + 3] = age;
-                System.arraycopy(rest, i * REST, out, o + 4, REST);
-            }
-            return n;
-        }
-    }
-
-    // As in the pack: Nether and End puffs 4,000 each (only one of the two can be in use), haze 2,000, mist 3,000.
-    private final Ring deep = new Ring(DEEP_LIMIT), haze = new Ring(HAZE_LIMIT), mist = new Ring(MIST_LIMIT);
-    private final float[] out = new float[LIMIT * RECORD];
-    private final RandomSource random = RandomSource.create();
+    private final RandomSource random = RandomSource.createThreadLocalInstance();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-    private double lastX, lastY, lastZ;
-    private boolean moved;
     private boolean near;
-    private int untilLook;
-    private long tick, lastStart = -1000;
+    private long nextLook;
+    private SpawnWork.HazeKinds lookedFor;
 
-    void reset() {
-        deep.clear();
-        haze.clear();
-        mist.clear();
-        moved = false;
-        near = false;
-        untilLook = 0;
+    /** Is a biome near whose haze is on? Looked up once a second. */
+    boolean near(SpawnWork.Look look) {
+        if (look.tick() >= nextLook || !look.haze().equals(lookedFor)) {
+            near = hazeBiomeNear(look.level(), look.haze(), look.blockX(), look.blockY(), look.blockZ());
+            nextLook = look.tick() + SpawnWork.REST_TICKS;
+            lookedFor = look.haze();
+        }
+        return near;
     }
 
-    /** Starts this tick's puffs and returns the packet to draw, or null when there is no puff. */
-    Packet tick(Minecraft client, ClientLevel level, Settings settings) {
-        tick++;
-        LocalPlayer player = client.player;
-        double px = player.getX(), py = player.getY(), pz = player.getZ();
-        double mx = px - lastX, my = py - lastY, mz = pz - lastZ;
-        if (!moved || mx * mx + my * my + mz * mz > 4096) mx = my = mz = 0;   // first tick, or a teleport
-        moved = true;
-        lastX = px;
-        lastY = py;
-        lastZ = pz;
-
-        int bx = player.getBlockX(), by = player.getBlockY(), bz = player.getBlockZ();
-        boolean any = settings.netherHaze || settings.endHaze || settings.overworldHaze;
-        if (--untilLook <= 0) {
-            untilLook = 20;
-            near = any && hazeBiomeNear(level, settings, bx, by, bz);
+    /** This tick's new puffs. */
+    void tick(SpawnWork.Look look, SpawnWork.Result result) {
+        // The player's speed as the game keeps it, not the way really gone: the resource pack's rules go by it.
+        double speed = look.motion().length();
+        for (int i = 0; i < TRIES; i++) {
+            look(look, result, 16, speed);
+            look(look, result, 32, speed);
         }
-        if (near && any) {
-            double speed = Math.sqrt(mx * mx + my * my + mz * mz);
-            double rise = player.onGround() ? 0 : my;
-            for (int i = 0; i < TRIES; i++) {
-                look(level, settings, px, pz, bx, by, bz, 16, mx, rise, mz, speed);
-                look(level, settings, px, pz, bx, by, bz, 32, mx, rise, mz, speed);
-            }
-        }
-        if (tick - lastStart >= LIFE) return null;   // the last puff is over
-        int count = deep.alive(tick, bx, by, bz, out, 0);
-        count = haze.alive(tick, bx, by, bz, out, count);
-        count = mist.alive(tick, bx, by, bz, out, count);
-        return count == 0 ? null : new Packet(bx, by, bz, Arrays.copyOf(out, count * RECORD), count);
     }
 
     /**
      * Is a biome with haze within reach? Checked once a second on a grid of 25 points at three heights, because
      * the cave biomes lie under other biomes.
      */
-    private boolean hazeBiomeNear(ClientLevel level, Settings settings, int px, int py, int pz) {
+    private boolean hazeBiomeNear(ClientLevel level, SpawnWork.HazeKinds kinds, int px, int py, int pz) {
         for (int dy = -24; dy <= 24; dy += 24) {
             for (int dx = -32; dx <= 32; dx += 16) {
                 for (int dz = -32; dz <= 32; dz += 16) {
                     pos.set(px + dx, py + dy, pz + dz);
                     if (!Sky.arrived(level, pos.getX() >> 4, pos.getZ() >> 4)) continue;
                     Kind kind = kind(level.getBiome(pos));
-                    if (kind != null && kind.on(settings)) return true;
+                    if (kind != null && kind.on(kinds)) return true;
                 }
             }
         }
         return false;
     }
 
-    private void look(ClientLevel level, Settings settings, double playerX, double playerZ, int px, int py, int pz,
-                      int reach, double mx, double rise, double mz, double speed) {
-        pos.set(px + random.nextInt(reach) - random.nextInt(reach),
-            py + random.nextInt(reach) - random.nextInt(reach),
-            pz + random.nextInt(reach) - random.nextInt(reach));
+    private void look(SpawnWork.Look look, SpawnWork.Result result, int reach, double speed) {
+        ClientLevel level = look.level();
+        pos.set(look.blockX() + random.nextInt(reach) - random.nextInt(reach),
+            look.blockY() + random.nextInt(reach) - random.nextInt(reach),
+            look.blockZ() + random.nextInt(reach) - random.nextInt(reach));
         BlockState state = level.getBlockState(pos);
         boolean air = state.is(Blocks.AIR), caveAir = state.is(Blocks.CAVE_AIR), endStone = state.is(Blocks.END_STONE);
         if (!air && !caveAir && !endStone) return;
         Kind kind = kind(level.getBiome(pos));
-        if (kind == null || !kind.on(settings)) return;
+        if (kind == null || !kind.on(look.haze())) return;
         // The End's puffs start from end stone, the Nether's from air, the Overworld's from air and cave air.
         if (kind.where == Where.END ? !endStone : kind.where == Where.NETHER ? !air : endStone) return;
 
-        double cx = pos.getX() + 0.5, cz = pos.getZ() + 0.5;
-        double chance = kind.rate((cx - playerX) * (cx - playerX) + (cz - playerZ) * (cz - playerZ), speed, pos.getY());
+        double dx = pos.getX() + 0.5 - look.player().x, dz = pos.getZ() + 0.5 - look.player().z;
+        double chance = kind.rate(dx * dx + dz * dz, speed, pos.getY());
         if (chance <= 0 || random.nextDouble() >= chance || !fits(level, kind)) return;
 
         // Started ahead of a moving player, 10 to 25 ticks of the way and at most 30 blocks, so the haze is there
         // on arrival. The pack draws a number of its own for each direction.
         double ahead = 30 / (speed + 0.01);
-        double x = pos.getX() + mx * Math.min(between(10, 25), ahead);
+        double rise = look.onGround() ? 0 : look.motion().y;
+        double x = pos.getX() + look.motion().x * Math.min(between(10, 25), ahead);
         double y = pos.getY() + 0.5 + kind.lift() + rise * Math.min(between(10, 25), ahead);
-        double z = pos.getZ() + mz * Math.min(between(10, 25), ahead);
+        double z = pos.getZ() + look.motion().z * Math.min(between(10, 25), ahead);
+        if (!look.allows(random, x, y, z)) return;
         probe.set((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
         // The puff is the haze of the biome it stands in, not of the one it was started from: flying from the
         // warped forest into the crimson forest, no blue puff is put into the red. (The pack keeps the colour of
@@ -291,9 +198,9 @@ final class Haze {
             if (kind == null) return;
         }
         int light = level.isOutsideBuildHeight(probe) ? LightCoordsUtil.pack(0, 15) : LightCoordsUtil.getLightCoords(level, probe);
-        Ring ring = kind.where == Where.MIST ? mist : kind.where == Where.HAZE ? haze : deep;
-        lastStart = tick;
-        ring.add(tick, x, y, z, drift(), kind.where == Where.MIST ? 0 : 0.001, drift(), kind, light);
+        // The resource pack gives a puff the same rise twice, where it is started and in the kind of particle.
+        SpawnWork.write(kind.batch(result), look, x, y, z, drift(), kind.where == Where.MIST ? 0 : 0.002, drift(), kind.size,
+            kind.red, kind.green, kind.blue, kind.number, light, kind.aspect(), LIFE);
     }
 
     /**
@@ -326,9 +233,9 @@ final class Haze {
         return level.isEmptyBlock(probe.set(pos.getX(), pos.getY() + up, pos.getZ()));
     }
 
-    /** A puff hardly moves: at most 0.16 blocks along each direction in its life. */
+    /** A puff hardly moves: at most 0.18 blocks along x and z in its life. The pack's two small speeds, added. */
     private double drift() {
-        return (random.nextDouble() / 75 + 0.00033) * 0.1;
+        return (random.nextDouble() / 75 + 0.00033) * 0.1 + between(0, 0.000133);
     }
 
     private double between(double low, double high) {

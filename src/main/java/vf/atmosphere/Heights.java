@@ -9,10 +9,10 @@ import java.util.Arrays;
 
 /**
  * The first free height of every column in the 8 x 8 chunks around the camera, taken from the game's own height
- * maps. Kept once and used three times: the dust in the air is hidden under roofs with it (on the graphics card),
- * new dust is started above it, and a grain that flies well above it needs no search for blocks in its way.
+ * maps. Used twice: the dust in the air is hidden under roofs with it (on the graphics card), and a grain that flies
+ * well above it need not look for a fence below its way.
  *
- * <p>One thread at a time updates it; any thread may ask for {@link #top} of the shared map. A column is one int, its
+ * <p>One thread at a time updates it; any thread may ask {@link #clear} of the shared map. A column is one int, its
  * place and its height together, so another thread sees either the old column or the new one, never half of each.
  */
 final class Heights {
@@ -37,7 +37,7 @@ final class Heights {
     /** One byte a column for the shader: how far the first free height lies above base, 0 to 255. */
     private final int[] packed = new int[COLUMNS / 4];
     private int base = Integer.MIN_VALUE;
-    private int changed;
+    private int changed, minX, minZ;
 
     Heights() {
         Arrays.fill(chunkX, Integer.MIN_VALUE);
@@ -58,6 +58,8 @@ final class Heights {
             changed = 255;
         }
         int firstX = cameraX + 8 - SIZE / 2 >> 4, firstZ = cameraZ + 8 - SIZE / 2 >> 4;
+        minX = firstX << 4;
+        minZ = firstZ << 4;
         for (int cz = firstZ; cz < firstZ + CHUNKS; cz++) {
             for (int cx = firstX; cx < firstX + CHUNKS; cx++) {
                 int slot = (cx & CHUNKS - 1) + CHUNKS * (cz & CHUNKS - 1);
@@ -91,7 +93,7 @@ final class Heights {
     }
 
     private void pack(int slot, int height) {
-        int above = height == MISSING ? 0 : (int) Math.clamp((long) height - base, 0, 255), shift = (slot & 3) * 8;
+        int above = height == MISSING ? 0 : Math.clamp((long) height - base, 0, 255), shift = (slot & 3) * 8;
         packed[slot >> 2] = packed[slot >> 2] & ~(255 << shift) | above << shift;
     }
 
@@ -115,12 +117,9 @@ final class Heights {
         return (column ^ column(x, z, MISSING)) >>> HEIGHT_BITS == 0 ? height(column) : UNKNOWN;
     }
 
-    /** The first free height of a column: from the map, or from its chunk. MISSING where the chunk is not there. */
-    int top(ClientLevel level, int x, int z) {
-        int top = top(columns, x, z);
-        if (top != UNKNOWN) return top;
-        LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
-        return chunk == null ? MISSING : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
+    /** The first free height of a column. MISSING where its chunk is not there, UNKNOWN outside the map. */
+    int top(int x, int z) {
+        return top(columns, x, z);
     }
 
     /** Makes this the map that the grains ask, or takes the shared map away (null). */
@@ -146,6 +145,15 @@ final class Heights {
 
     int base() {
         return base;
+    }
+
+    /** The first column of the map; it reaches 128 blocks from there along x and z. */
+    int minX() {
+        return minX;
+    }
+
+    int minZ() {
+        return minZ;
     }
 
     int[] packed() {

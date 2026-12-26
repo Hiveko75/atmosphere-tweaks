@@ -60,7 +60,8 @@ def read(emitter):
         "size": float(emitter["size"]) if "size" in emitter else None,
         "colour": tuple(float(emitter[c]) for c in ("red", "green", "blue")) if "red" in emitter else None,
         "number": int(float(emitter["custom"])) if "custom" in emitter else None,
-        "biomes": emitter.get("biomes", []), "particle": emitter["particle"],
+        "biomes": emitter.get("biomes", []), "particle": emitter["particle"], "rise": float(emitter["dy"]),
+        "drift": (emitter["dx"], emitter["dz"]),
     }
 
 
@@ -72,7 +73,11 @@ def java_table():
         values = [float(v.strip().rstrip("f")) for v in rest.split(",")]
         rows[name] = {"number": int(number), "where": where, "chance": values[0], "start": values[1], "perBlock": values[2],
                       "cap": values[3], "keep": values[4], "size": values[5], "colour": tuple(values[6:9])}
-    limits = {name: int(value) for name, value in re.findall(r"\b(\w+_LIMIT) = (\d+)[,;]", text)}
+    store = open("src/main/java/vf/atmosphere/SpawnStore.java", encoding="utf-8").read()
+    limits = {name: int(value) for name, value in re.findall(r"\b(\w+_LIMIT) = (\d+)[,;]", store)}
+    # A puff's speed: the emitter's and the particle's, added. The mod writes the sums down.
+    limits["RISE"] = {"MIST": 0.0, "OTHER": float(re.search(r"kind\.where == Where\.MIST \? 0 : ([0-9.]+), drift\(\)", text).group(1))}
+    limits["DRIFT"] = re.search(r"return (\(random\.nextDouble\(\).*?);", text).group(1)
     limits["LIFE"] = int(re.search(r"static final float LIFE = (\d+);", text).group(1))
     # The roof rule as the mod has it, for the hazes of the Nether only.
     assert "if (where == Where.NETHER) rate *= y >= 160 ? 0 : y >= 126 ? 0.5 : 1;" in text
@@ -118,6 +123,15 @@ def main():
                 if row["number"] != e["number"]:
                     problems.append(f"{name} number: pack {e['number']}, mod {row['number']}")
             kind = e["particle"].split(":")[1]
+            particle = next(json.loads(data) for p, data in files.items() if p.endswith(f"/custom_particles/{kind}.json"))["initializer"]
+            rise = e["rise"] + float(particle["dy"])
+            mod_rise = limits["RISE"]["MIST" if row["where"] == "MIST" else "OTHER"]
+            compared += 2
+            if abs(rise - mod_rise) > 1e-9:
+                problems.append(f"{name} rise: pack {rise}, mod {mod_rise}")
+            if (e["drift"], particle["dx"], particle["dz"], limits["DRIFT"]) != (("r.rand(0, 0.000133)",) * 2, "(r.rand() / 75 + 0.00033) * 0.1",
+                    "(r.rand() / 75 + 0.00033) * 0.1", "(random.nextDouble() / 75 + 0.00033) * 0.1 + between(0, 0.000133)"):
+                problems.append(f"{name} drift: pack {e['drift']} and {particle['dx']}, mod {limits['DRIFT']}")
             want = {"nether_haze": "NETHER", "end_haze": "END", "overworld_haze": "HAZE", "overworld_mist": "MIST"}[kind]
             compared += 1
             if row["where"] != want:

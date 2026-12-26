@@ -25,15 +25,16 @@ def persp(fov,near,far):
     m[0,0]=f; m[1,1]=f; m[2,2]=(far+near)/(near-far); m[2,3]=2*far*near/(near-far); m[3,2]=-1
     return m
 P=persp(math.radians(70),0.05,400)
-def view(origin,partial): b=P.T.tobytes()+np.eye(4,dtype='f4').tobytes()+struct.pack('4f',*origin,partial); assert len(b)==144; return b
+NOW=1000.0   # the time in ticks; a puff carries the time of its birth
+def view(origin,partial): b=P.T.tobytes()+np.eye(4,dtype='f4').tobytes()+struct.pack('4f',*origin,partial)+struct.pack('4f',NOW,0,0,0)+struct.pack('4i',0,2**31-1,0,0); assert len(b)==176; return b
 def fog(color,es,ee,rs,re): return struct.pack('4f',*color)+struct.pack('6f',es,ee,rs,re,0,0)+b'\0'*8
-def puff(place,age,vel,size,rgb,biome,block,sky,aspect=1.0,life=120.0): return struct.pack('16f',*place,age,*vel,size,*rgb,biome,block*16,sky*16,aspect,life)
+def puff(place,age,vel,size,rgb,biome,block,sky,aspect=1.0,life=120.0): return struct.pack('16f',*place,NOW-age,*vel,size,*rgb,biome,block*16,sky*16,aspect,life)
 NOFOG=fog((1,0,0,1),1e6,2e6,1e6,2e6)
 def draw(puffs,v=None,fogb=NOFOG):
     v=v or view((0,0,0),0.0)
     data=b''.join(puffs); data+=b'\0'*(16384-len(data))
     bufs=[ctx.buffer(v),ctx.buffer(data),ctx.buffer(fogb)]
-    for name,i in (('HazeView',0),('HazePuffs',1),('Fog',2)):
+    for name,i in (('HazeView',0),('HazeSpawns',1),('Fog',2)):
         prog[name].binding=i; bufs[i].bind_to_uniform_block(i)
     white.use(0); lmt.use(1); prog['Sampler0'].value=0; prog['Sampler2'].value=1
     fbo.use(); fbo.clear(0,0,0,0); ctx.disable(moderngl.DEPTH_TEST|moderngl.BLEND)

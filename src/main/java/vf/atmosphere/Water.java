@@ -46,7 +46,8 @@ public final class Water {
         Settings settings = Atmosphere.settings();
         rainLook = !packDraws && settings.rainLook;
         bubbles = !packDraws && settings.bubbles;
-        rainRings = !packDraws && settings.rainRings;
+        // Only while the rings can be drawn, because the rain drops on water are hidden for them.
+        rainRings = !packDraws && settings.rainRings && !Atmosphere.failed() && RainRingRenderer.DRAW.ready();
     }
 
     /**

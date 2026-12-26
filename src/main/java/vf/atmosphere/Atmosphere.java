@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
@@ -31,11 +32,11 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
 /**
  * Atmosphere effects without Polytone. Dust and sandstorms in deserts, badlands and savannas: light in clear
  * weather, a storm in rain, stronger in thunder. Rain rings on water, rain and bubbles in the colour of their
- * biome, an animated End sky. Client-only. The grains that collide, the tumbleweeds and the rain rings are
- * ordinary particles of the game; the dust in the air is drawn by this mod. Five small mixins give the game's
+ * biome, an animated End sky. Client-only. The grains that collide and the tumbleweeds are ordinary particles of
+ * the game; the dust in the air, the haze and the rain rings are drawn by this mod. Five small mixins give the game's
  * rain drops and bubbles a grey picture and their colour as they are made; nothing hooks the particle engine. No
- * calls into AsyncParticles. The search for places where dust starts runs on the game's background threads
- * ({@link StormWork}), no threads of the mod's own. Every part is a setting of the mod; the only resource
+ * calls into AsyncParticles. The search for places where they start runs on the game's background threads
+ * ({@link SpawnWork}), no threads of the mod's own. Every part is a setting of the mod; the only resource
  * pack inside it holds the settings for the mod Atmospherics, which reads them from resource packs.
  */
 public final class Atmosphere implements ClientModInitializer {
@@ -45,37 +46,29 @@ public final class Atmosphere implements ClientModInitializer {
 
     private static final Identifier GRAIN = Identifier.parse("vf_atmosphere:dust");
     private static final Identifier DEAD_BUSH = Identifier.withDefaultNamespace("block/dead_bush");
-    private static final Identifier[] RING = new Identifier[RainRing.FRAMES];
-
-    static {
-        for (int i = 0; i < RING.length; i++) RING[i] = Identifier.parse("vf_atmosphere:rain_ring_" + i);
-    }
 
     /** A resource pack inside the mod that holds Atmosphere's settings for the mod Atmospherics. Off at first. */
     static final String ATMOSPHERICS_PRESET = "vf_atmosphere:atmospherics_preset";
 
-    private record Frame(DustStore.Packet dust, Haze.Packet haze, Benchmark.Sample sample) {}
+    private record Frame(SpawnStore.Packet spawns, Benchmark.Sample sample) {}
 
     private static final RenderStateDataKey<Frame> KEY = RenderStateDataKey.create(() -> "vf_atmosphere:dust");
     private static volatile Air air = Air.CALM;
     private static volatile Vec3 viewer = Vec3.ZERO;
     private static volatile boolean packsLoaded = true;
+    /** Drawing failed once: dust, haze and rain rings stay off. */
+    private static volatile boolean failed;
 
     private static final Settings settings = new Settings();
-    private final StormWork work = new StormWork();
-    private DustStore store = new DustStore();
-    private final Haze haze = new Haze();
+    private final SpawnWork work = new SpawnWork();
+    private SpawnStore store = new SpawnStore();
     /** Counts the ticks that were not paused. */
     private long ticks;
-    private Vec3 lastPlace;
     private long background;
     private boolean missingWarned;
-    private boolean hazing;
     private ClientLevel world;
     private volatile Frame frame;
-    private volatile boolean failed;
     private boolean packDraws;
-    private boolean drawing;
     private Benchmark benchmark;
     private boolean openSettings;
 
@@ -120,6 +113,10 @@ public final class Atmosphere implements ClientModInitializer {
         return known;
     }
 
+    static boolean failed() {
+        return failed;
+    }
+
     /** Where the own player stood at the current tick. */
     static Vec3 viewer() {
         return viewer;
@@ -137,7 +134,8 @@ public final class Atmosphere implements ClientModInitializer {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(Identifier.parse("vf_atmosphere:settings"),
             (ResourceManagerReloadListener) manager -> {
                 EndVeilRenderer.reload(manager);
-                HazeRenderer.reload(manager);
+                HazeRenderer.DRAW.reload(manager);
+                RainRingRenderer.DRAW.reload(manager);
                 Sky.reload(manager);
                 packsLoaded = true;
             });
@@ -170,18 +168,36 @@ public final class Atmosphere implements ClientModInitializer {
             }))));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         LevelExtractionEvents.END_EXTRACTION.register(ctx -> ((FabricRenderState) ctx.levelState()).setData(KEY, frame));
-        LevelRenderEvents.AFTER_RENDER_PASS.register(ctx -> {
-            Frame current = ((FabricRenderState) ctx.levelState()).getData(KEY);
-            if (failed || current == null) return;
-            try {
-                if (current.haze != null) HazeRenderer.draw(ctx, current.haze);
-                if (current.dust != null && !current.dust.isEmpty()) DustRenderer.draw(ctx, current.dust);
-                if (current.sample != null) current.sample.frame(System.nanoTime());
-            } catch (RuntimeException | LinkageError e) {
-                failed = true;
-                LOG.error("Drawing the dust or the haze failed. Both are off until the game is restarted", e);
+        LevelRenderEvents.AFTER_RENDER_PASS.register(ctx -> toDraw = ctx);
+    }
+
+    /** Set between the game's main render pass and the end of its main stage, see {@link #afterMainStage}. */
+    private static LevelTerrainRenderContext toDraw;
+
+    /**
+     * Draws the rain rings, the haze and the dust. Called at the end of the game's main stage of a frame: after water
+     * and everything else that is see-through, also with the game's improved transparency, which draws those in a
+     * pass of its own. That is where the resource pack's particles are drawn too.
+     */
+    public static void afterMainStage() {
+        LevelTerrainRenderContext ctx = toDraw;
+        toDraw = null;
+        if (ctx == null || failed) return;
+        Frame current = ((FabricRenderState) ctx.levelState()).getData(KEY);
+        if (current == null) return;
+        try {
+            SpawnStore.Packet spawns = current.spawns;
+            if (spawns != null) {
+                if (spawns.hasRings()) RainRingRenderer.draw(ctx, spawns);
+                if (spawns.hasHaze()) HazeRenderer.draw(ctx, spawns);
+                if (spawns.hasDust()) DustRenderer.draw(ctx, spawns);
             }
-        });
+            if (current.sample != null) current.sample.frame(System.nanoTime());
+        } catch (RuntimeException | LinkageError e) {
+            failed = true;
+            packsLoaded = true;   // without rings the rain drops on water come back
+            LOG.error("Drawing the dust, the haze or the rain rings failed. They are off until the game is restarted", e);
+        }
     }
 
     private static void pack(ModContainer mod, String id, String name, PackActivationType type) {
@@ -224,13 +240,13 @@ public final class Atmosphere implements ClientModInitializer {
         if (level != world) {
             world = level;
             benchmark = null;
-            stop();
-            lastPlace = null;
-            haze.reset();
-            hazing = false;
-            // The buffers that keep a tick's dust and haze on the graphics card are made again when needed.
-            DustRenderer.close();
-            HazeRenderer.closeBuffers();
+            frame = null;
+            store = new SpawnStore();
+            work.reset();
+            // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.
+            DustRenderer.BUFFER.close();
+            HazeRenderer.DRAW.buffer.close();
+            RainRingRenderer.DRAW.buffer.close();
             // Never two storms at once: where the resource pack draws the dust with Polytone, this mod leaves it alone.
             packDraws = level != null && FabricLoader.getInstance().isModLoaded("polytone")
                 && client.getResourceManager().getResource(PACK_DUST).isPresent();
@@ -263,87 +279,82 @@ public final class Atmosphere implements ClientModInitializer {
         boolean on = !packDraws && (benchmark != null ? benchmark.dust() : settings.sandstorm);
         long begin = System.nanoTime();
         ticks++;
-        DustStore.Packet dust = null;
         Air now = Air.at(level.getGameTime(), level.getRainLevel(1f), level.getThunderLevel(1f));
         air = now;
         viewer = client.player.position();
-        if (!on && drawing) stop();
-        drawing = on;
-        if (!packDraws) dust = storm(client, level, now, on);
-        // The haze: not where the resource pack draws it through Polytone, and not beside Atmospherics' own.
-        Haze.Packet puffs = null;
-        if (!packDraws && !atmosphericsInstalled() && HazeRenderer.ready()
-                && (settings.netherHaze || settings.endHaze || settings.overworldHaze)) {
-            puffs = haze.tick(client, level, settings);
-            hazing = true;
-        } else if (hazing) {
-            haze.reset();
-            hazing = false;
-        }
+        // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own.
+        SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.DRAW.ready() ? NO_HAZE
+            : new SpawnWork.HazeKinds(settings.netherHaze, settings.endHaze, settings.overworldHaze);
+        SpawnStore.Packet spawns = packDraws ? null : spawns(client, level, now, on, haze);
         Benchmark.Sample sample = benchmark == null ? null
-            : benchmark.record(System.nanoTime() - begin, background, dust == null ? 0 : dust.openCount() + dust.shelteredCount());
-        frame = dust == null && puffs == null && sample == null ? null : new Frame(dust, puffs, sample);
+            : benchmark.record(System.nanoTime() - begin, background, spawns == null ? 0 : spawns.open().count() + spawns.sheltered().count());
+        frame = spawns == null && sample == null ? null : new Frame(spawns, sample);
     }
 
-    /**
-     * The storm's share of a tick: takes what the background search has found since the last tick, makes the game's
-     * particles from it, and starts the next search. Returns the dust in the air to draw, or null when there is none.
-     */
-    private DustStore.Packet storm(Minecraft client, ClientLevel level, Air now, boolean dust) {
-        LocalPlayer player = client.player;
-        Vec3 place = player.position();
-        Vec3 motion = lastPlace == null ? Vec3.ZERO : place.subtract(lastPlace);
-        if (motion.lengthSqr() > 4096) motion = Vec3.ZERO;   // a teleport
-        lastPlace = place;
+    private static final SpawnWork.HazeKinds NO_HAZE = new SpawnWork.HazeKinds(false, false, false);
 
-        StormWork.Result result = work.take();
+    /**
+     * A tick's share of the work: takes what the background search has found, makes the game's particles from it,
+     * hands the rest to the store, and starts the next search. Returns what there is to draw, or null.
+     */
+    private SpawnStore.Packet spawns(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze) {
+        // What is switched off is gone at once. Grains already handed to the game's particle engine run out by themselves.
+        if (!dust) {
+            store.open.clear();
+            store.sheltered.clear();
+        }
+        if (!haze.any()) {
+            store.deep.clear();
+            store.haze.clear();
+            store.mist.clear();
+        }
+        if (!Water.rainRings()) store.rings.clear();
+
+        SpawnWork.Result result = work.take();
         background = result == null ? 0 : result.nanos;
         if (result != null) {
             if (!result.starts.isEmpty() || !result.sounds.isEmpty()) {
-                StormWork.Pictures pictures = pictures(client);
-                if (pictures != null) StormWork.apply(client, level, result, pictures);
+                SpawnWork.Pictures pictures = pictures(client);
+                if (pictures != null) SpawnWork.apply(client, level, result, pictures);
             }
+            float born = store.time(result.tick);
             if (dust) {
-                store.open.add(result.open, result.openCount, store.time(ticks));
-                store.sheltered.add(result.sheltered, result.shelteredCount, store.time(ticks));
-                if (result.bands != 0) store.heights(result.heights, result.bands, result.heightBase);
+                store.open.add(result.open, born);
+                store.sheltered.add(result.sheltered, born);
+                if (result.near) store.heights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
             }
+            if (haze.any()) {
+                store.deep.add(result.deep, born);
+                store.haze.add(result.haze, born);
+                store.mist.add(result.mist, born);
+            }
+            if (Water.rainRings()) store.rings.add(result.rings, born);
         }
         boolean rings = Water.rainRings() && now.storm() > 0;
-        if ((dust || rings) && work.free(ticks, rings)) {
+        if ((dust || haze.any() || rings) && work.free(ticks, rings)) {
+            LocalPlayer player = client.player;
             Vec3 eye = client.gameRenderer.mainCamera().position();
             // Only while no search runs: the places in a result are relative to the store's block.
             store.follow(Mth.floor(eye.x), Mth.floor(eye.y), Mth.floor(eye.z), ticks);
-            work.start(new StormWork.Look(level, now, ticks, dust, rings, settings.groundGrains, settings.stormGrains,
-                settings.floatingDust, place, player.getBlockX(), player.getBlockY(), player.getBlockZ(), motion, player.onGround(),
-                eye, store.x, store.y, store.z, client.options.particles().get(), now.thunder() > 0.5f,
-                client.getSoundManager().getSoundEvent(GroundEmitter.SOFT_WIND) != null
+            work.start(new SpawnWork.Look(level, now, ticks, dust, haze, rings, settings.groundGrains, settings.stormGrains,
+                settings.floatingDust, player.position(), player.getBlockX(), player.getBlockY(), player.getBlockZ(),
+                player.getDeltaMovement(), player.onGround(), eye, store.x, store.y, store.z, client.options.particles().get(),
+                now.thunder() > 0.5f, client.getSoundManager().getSoundEvent(GroundEmitter.SOFT_WIND) != null
                     && client.getSoundManager().getSoundEvent(GroundEmitter.STRONG_WIND) != null));
         }
-        if (!dust) return null;
-        DustStore.Packet packet = store.packet(ticks);
+        SpawnStore.Packet packet = store.packet(ticks);
         return packet.isEmpty() ? null : packet;
     }
 
     /** The pictures for new particles from the game's atlases, or null while the atlas lacks the mod's. */
-    private StormWork.Pictures pictures(Minecraft client) {
+    private SpawnWork.Pictures pictures(Minecraft client) {
         TextureAtlas atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
         TextureAtlasSprite grain = atlas.getSprite(GRAIN);
-        TextureAtlasSprite[] ring = new TextureAtlasSprite[RainRing.FRAMES];
-        for (int i = 0; i < ring.length; i++) ring[i] = atlas.getSprite(RING[i]);
-        if (grain == atlas.missingSprite() || ring[0] == atlas.missingSprite()) {
-            if (!missingWarned) LOG.warn("Particle textures {} or {} are missing: no grains and no rain rings", GRAIN, RING[0]);
+        if (grain == atlas.missingSprite()) {
+            if (!missingWarned) LOG.warn("Particle texture {} is missing: no grains", GRAIN);
             missingWarned = true;
             return null;
         }
-        return new StormWork.Pictures(grain, client.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(DEAD_BUSH), ring);
-    }
-
-    /** Drops the dust in the air. Grains already handed to the game's particle engine run out by themselves. */
-    private void stop() {
-        frame = null;
-        drawing = false;
-        store = new DustStore();
-        work.reset();
+        return new SpawnWork.Pictures(grain, client.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(DEAD_BUSH));
     }
 }

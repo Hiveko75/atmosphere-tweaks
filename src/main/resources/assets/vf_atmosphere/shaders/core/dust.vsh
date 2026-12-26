@@ -5,8 +5,6 @@
 // A spawn is four vec4: place and time of birth, speed and lifetime, colour and seed, light. Its grains fly straight
 // with a slight fall, spread over a box around the spawn's path. A spawn that is over is still there and not drawn.
 
-#include <minecraft:sample_lightmap.glsl>
-
 layout(std140) uniform DustView {
     mat4 projection;
     mat4 viewRotation;
@@ -15,7 +13,7 @@ layout(std140) uniform DustView {
     ivec4 originBlock;      // the store's block; w: the texel where the height map starts in DustData
     ivec4 kind;             // height of height value 0, 1 to hide grains under roofs, grains per spawn;
                             // w: the texel where this kind's spawns start in DustData
-    ivec4 ring;             // which spawn comes first, and after how many they start over
+    ivec4 ring;             // which spawn comes first, after how many they start over; z, w: the height map's first column
 };
 
 #ifdef ATMOSPHERE_RESIDENT_BUFFER
@@ -79,9 +77,10 @@ void main() {
     centre += (vec3(scatter(seed, 1.0), scatter(seed, 2.0), scatter(seed, 3.0)) - 0.5) * box.xyz;
     vec3 fromCamera = centre + originAndPartial.xyz;
 
-    // Under a roof or below the ground: not drawn. The height map reaches at least 56 blocks from the camera.
-    if (kind.y != 0 && abs(fromCamera.x) < 56.0 && abs(fromCamera.z) < 56.0) {
-        ivec2 column = (originBlock.xz + ivec2(floor(centre.xz))) & 127;
+    // Under a roof or below the ground: not drawn, wherever the height map of 128 x 128 columns reaches.
+    ivec2 inMap = originBlock.xz + ivec2(floor(centre.xz)) - ring.zw;
+    if (kind.y != 0 && all(greaterThanEqual(inMap, ivec2(0))) && all(lessThan(inMap, ivec2(128)))) {
+        ivec2 column = (inMap + ring.zw) & 127;
         int index = column.x + 128 * column.y;
         uint word = heightWords(index >> 4)[(index >> 2) & 3];
         int top = kind.x + int((word >> uint((index & 3) * 8)) & 255u);
@@ -99,7 +98,8 @@ void main() {
     eye.xy += corner * HALF_SIZE;
     gl_Position = projection * eye;
 
-    sphericalDistance = length(fromCamera);
-    cylindricalDistance = max(length(fromCamera.xz), abs(fromCamera.y));
-    grainColor = vec4(tint.rgb * sample_lightmap(Sampler2, ivec2(light.yz)).rgb, OPACITY * seen);
+    vec3 corner3 = transpose(mat3(viewRotation)) * eye.xyz;
+    sphericalDistance = length(corner3);
+    cylindricalDistance = max(length(corner3.xz), abs(corner3.y));
+    grainColor = vec4(tint.rgb * texelFetch(Sampler2, ivec2(light.xy) / 16, 0).rgb, OPACITY * seen);
 }

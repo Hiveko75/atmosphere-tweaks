@@ -2,8 +2,8 @@
 #extension GL_ARB_separate_shader_objects : require
 
 // Atmosphere: the haze puffs of the Nether, the End and the Overworld. One instance is one puff, drawn as a
-// square that faces the camera and slowly turns. A puff is four vec4: place and age, speed and size, colour and
-// biome number, light and shape. Its strength is worked out for every frame:
+// square that faces the camera and slowly turns. A puff is four vec4: place and time of birth, speed and size, colour
+// and biome number, light and shape and lifetime. Its strength is worked out for every frame:
 // - it fades in over the first 10 ticks and out over the last 40 of its life;
 // - it fades out close to you (by the distance along x plus the distance along z) and far away (by the square of
 //   the flat distance, up to a limit per biome);
@@ -12,23 +12,23 @@
 // Biome numbers: 0 nether wastes, 1 crimson forest, 2 warped forest, 3 soul sand valley, 4 basalt deltas,
 // 5 the End, 6 pale garden, 7 swamp, 8 mangrove swamp, 9 sulfur caves, 10 ice caves.
 
-#include <minecraft:sample_lightmap.glsl>
-
 layout(std140) uniform HazeView {
     mat4 projection;
     mat4 viewRotation;
-    vec4 originAndPartial;  // the packet's block minus the camera, and the part of the tick that has passed
+    vec4 originAndPartial;  // the store's block minus the camera, and the part of the tick that has passed
+    vec4 time;              // x: the time in ticks
+    ivec4 ring;             // which spawn comes first, after how many they start over, and the texel where they start
 };
 
 #ifdef ATMOSPHERE_RESIDENT_BUFFER
-// One tick's puffs in a buffer that stays on the graphics card. A texel is four 32-bit numbers; the floats are
-// stored bit for bit, as the game's terrain shader reads its vertices.
+// The puffs stay in a buffer on the graphics card. A texel is four 32-bit numbers; the floats are stored bit for
+// bit, as the game's terrain shader reads its vertices.
 uniform usamplerBuffer HazeData;
-vec4 puff(int index) { return uintBitsToFloat(texelFetch(HazeData, index)); }
+vec4 puff(int index) { return uintBitsToFloat(texelFetch(HazeData, ring.z + index)); }
 #else
 // The same, written anew on every frame: 256 puffs to a block, one draw call for each block.
-layout(std140) uniform HazePuffs { vec4 puffs[1024]; };
-vec4 puff(int index) { return puffs[index]; }
+layout(std140) uniform HazeSpawns { vec4 spawns[1024]; };
+vec4 puff(int index) { return spawns[index]; }
 #endif
 
 uniform sampler2D Sampler2; // the game's light map
@@ -61,13 +61,17 @@ void main() {
     texCoord = vec2(0.0);
     puffColor = vec4(0.0);
 
-    vec4 place = puff(gl_InstanceIndex * 4);
-    vec4 flight = puff(gl_InstanceIndex * 4 + 1);
-    vec4 tint = puff(gl_InstanceIndex * 4 + 2);
-    vec4 shape = puff(gl_InstanceIndex * 4 + 3);
+    int spawn = gl_InstanceIndex + ring.x;
+    if (spawn >= ring.y) {
+        spawn -= ring.y;
+    }
+    vec4 place = puff(spawn * 4);
+    vec4 flight = puff(spawn * 4 + 1);
+    vec4 tint = puff(spawn * 4 + 2);
+    vec4 shape = puff(spawn * 4 + 3);
 
     float life = shape.w;
-    float age = place.w + originAndPartial.w;
+    float age = time.x - place.w + originAndPartial.w;
     if (life <= 0.0 || age >= life) {
         return;
     }
@@ -128,11 +132,11 @@ void main() {
     sphericalDistance = length(corner3);
     cylindricalDistance = max(length(corner3.xz), abs(corner3.y));
     texCoord = uv;
-    vec3 light = sample_lightmap(Sampler2, ivec2(shape.xy)).rgb;
+    vec3 light = texelFetch(Sampler2, ivec2(shape.xy) / 16, 0).rgb;
     if (biome == 5) {
         // The light at the same place without its sky light is the End without a flash: outside a flash the End's
         // sky light adds nothing, so the two are the same and this changes nothing.
-        vec3 calm = sample_lightmap(Sampler2, ivec2(int(shape.x), 0)).rgb;
+        vec3 calm = texelFetch(Sampler2, ivec2(int(shape.x) / 16, 0), 0).rgb;
         light = mix(calm, light, END_FLASH_SHARE);
     }
     puffColor = vec4(tint.rgb * light, strength);

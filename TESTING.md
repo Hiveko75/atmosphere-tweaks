@@ -503,66 +503,70 @@ Still different from the pack, known and not changed: puffs beyond 32 blocks and
 pack's haze follows both), the player's speed on the ground (the mod measures the way really moved: more haze and
 dust while sprinting), a puff's rise and the smoothing of its picture.
 
-## The sandstorm's work per tick (26 December 2026, after test build 18)
+## Everything on the graphics card that is there in the pack (26 December 2026, after test build 18)
 
-The storm did more on every tick than it had to, and some of it on the client thread. **The new code has not run in
-the game yet, and no frame times were measured.**
+Asked for in two steps: less work per tick in the sandstorm, then "do everything on GPU that was GPU based in
+Polytone", exactly as there. **The new code has not run in the game yet, and no frame times were measured.**
 
-What AsyncParticles (26.4.5.1-alpha.1, read from its classes, with the settings of the 26.4 pack) does with the storm:
+The pack has ten kinds of particle of its own. Seven are Polytone GPU particles: open and sheltered dust in the air,
+Nether haze, End haze, Overworld haze, Overworld mist and rain rings. Until now the mod drew the dust this way, kept
+the haze on the processor and sent all of it to the graphics card on every tick, and made the rain rings as
+particles of the game, which put two squares a ring together on every frame. Now all seven work like the dust:
+written once, sent once, aged and drawn by the shader. The three others (storm grains, ground grains, tumbleweeds)
+collide with blocks; they are ordinary particles in the pack and here, and AsyncParticles (26.4.5.1-alpha.1, read from
+its classes) ticks them on its threads and draws the two kinds of grains on the graphics card.
 
-- **Storm and ground grains:** ticked on its own threads and drawn on the graphics card. Its condition for that
-  drawing is a square that faces the camera and none of the drawing methods overridden, which the grains meet.
-- **Tumbleweeds and rain rings:** ticked on its threads, drawn the game's ordinary way, because they are not squares
-  that face the camera. There are at most 8 tumbleweeds.
-- **Dust in the air:** not its business. The mod draws it on the graphics card itself, and AsyncParticles has nothing
-  a mod could hand such dust over to. The tick work for it ran on the client thread until now.
+1. **One store, one buffer class, one way to draw** (`SpawnStore`, `SpawnBuffer`, `SpawnDraw`; `HazeRenderer`,
+   `RainRingRenderer`, `DustRenderer`). A spawn carries its time of birth; only new ones are sent.
+2. **Rain rings** have a shader of their own (`rain_ring.vsh/.fsh`) and the pack's picture with the eight steps. The
+   particle class and its eight pictures in the particle atlas are gone.
+3. **Drawn at the end of the game's main stage** (`MainStageMixin`), where Polytone draws its GPU particles: after
+   water also with Improved Transparency, which draws see-through things in a pass of its own after the main one.
+4. **The search runs beside the client tick** (`SpawnWork`), for the haze as well.
+5. **Grains** work out collisions with full blocks themselves and look their light up once a tick.
 
-What changed:
+**Brought in line with the pack on the way.** The haze follows the game's Particles setting and starts no puff more
+than 32 blocks from the camera; its puffs rise 0.002 blocks a tick (they rose 0.001) and drift by both of the pack's
+speeds; its picture is not smoothed. Haze and dust go by the player's speed as the game keeps it, not by the way
+really gone, so there is less of both while running on the ground. Light is taken from the light map without
+blending. These were points 5 to 7 of the comparison after test build 17.
 
-1. **Search beside the client tick** (`StormWork`). Where dust, grains, tumbleweeds, sounds and rain rings start is
-   worked out on the game's background thread and taken over on the next tick.
-2. **Columns in place of blocks** (`GroundEmitter`). About 63 columns a tick, looked at from the top, in place of
-   1,334 random blocks, with the same chance for every block.
-3. **Only new spawns are sent** (`DustStore`, `DustRenderer`). A spawn carries its time of birth instead of its age.
-4. **Height map by chunk** (`Heights`). Compared with the chunk's own every eight ticks, read again only when it
-   changed; used for the roofs, for the start of dust and by the grains.
-5. **Cheaper collisions and light** (`Grain`). Own collision code for full blocks, none at all well above the ground;
-   the light every second or fourth tick.
-6. **Haze** (`Haze`). Away from haze its list of 9,000 puffs is no longer walked through on every tick.
+**Taken back.** The commit before this one had bought speed with small differences: no grains from sand under glass,
+fences or cactus, grains flying through ladders and heads high on a wall, light every second or fourth tick, a storm
+grain in the colour of the biome below it, dust not started under a glass roof. All of that is the pack's rule again.
+What is left: storm and ground grains and tumbleweeds start one tick later than with the pack.
 
-Times for one tick of a thunderstorm in a test world of real chunks (dunes, pillars, walls, a roof), without the
-game, on the Linux machine the mod is written on (2 cores, JDK 25); 6,000 ticks, three runs, medians:
+Different on purpose, as before: the Nether's and the End's puffs at 85 %, the End's puffs with 0.3 of a flash's
+light, and a puff is the haze of the biome it stands in.
 
-| Work | Where | Before | Now |
-| --- | --- | --- | --- |
-| Search, spawns and height map | client thread | 281 to 292 µs | 9 to 10 µs |
-| The same | background thread | none | 24 to 27 µs |
-| About 3,580 grains: tick and light | AsyncParticles' threads (here one after the other) | 1.9 to 2.0 ms | 0.29 to 0.34 ms |
-| Sent to the graphics card | render thread | 199 KB | 2.4 KB |
-
-The time for making the grains is part of the first row; handing them to the particle engine and the game's own
-drawing are not. Where most of a frame goes into drawing, these numbers will not change the frame rate much.
-
-| Check (`TestStorm`, new) | Result |
+| Check | Result |
 | --- | --- |
-| Collisions against the game's `Entity.collideBoundingBox`: on the ground, at walls, corners, slabs, fences, cactus, also from inside a block | 400,000 cases, 113,797 with a hit, all equal to 0.0000001 blocks |
-| 3,000 whole flights | none enters a block, all end |
-| Start rate against the old rule worked out block by block, 60,000 ticks | 38.0 ground grains a tick (old rule 38.0), 28.8 storm grains (29.0); each quarter around the player within 3 % |
-| Rain rings on a sea | 111.0 a tick of 112.0 |
-| Height map against the chunks, walking 120 blocks | equal; a placed block is known within 8 ticks; only its row of chunks is sent |
-| The buffer after each of 400 ticks with walking, a fast flight and left-out frames | holds what the store holds, bit for bit; a second frame of a tick sends nothing |
-| The search in the background | one at a time; a result is used once; nothing arrives from a world that was left; failures are caught, after 40 in a row it moves to the client thread |
+| New `tools/compare_particles.py`: the pack's own shaders for rain rings, haze (all 11 biomes) and dust, and the mod's, drawn from the same 400 random particles with the same light, fog and blending; the two changes on purpose put back | 156 pictures. Rings and dust: largest difference 0.011 of 255. Haze: largest 0.66 of 255 in single pixels, mean at most 0.008 |
+| `tools/compare_haze_table.py`, now with rise and drift | 148 values of 11 hazes, 0 different |
+| `tools/resident_buffer_test.py`: the buffer that stays on the card against blocks written on every frame, wherever a ring starts | 30 of 30 the same bit for bit: dust, haze, rain rings |
+| `tools/haze_shader_test.py` | 116 of 116 |
+| `TestStorm`: collisions against the game's `Entity.collideBoundingBox`, with ladders, slabs, fences, cactus, glass, also from inside a block | 400,000 cases, 113,976 with a hit, equal to 0.0000001 blocks |
+| `TestStorm`: starts against the pack's rule worked out block by block | 37.9 ground grains a tick (rule 37.9), 28.7 storm grains (29.0); 111.2 rain rings on a sea (112.0 without the 32-block limit) |
+| `TestStorm`: the three buffers after each of 400 ticks with walking, a fast flight and left-out frames | hold what the store holds, bit for bit; a second frame of a tick sends nothing |
+| `TestStorm`: the hooked method | exists once, one return, after both ways of drawing see-through things |
+| `TestHaze`: mist puffs a tick with Particles on All, Decreased, Minimal | 3.18, 2.14, 0.22 (rule 3.19, 2.13, 0.21) |
+| `TestHaze --shaders` | the game's shader compiler accepts all six pipelines in both depth modes |
+| All seven test programs | pass |
 
-`tools/resident_buffer_test.py`: 24 checks pass. The picture is the same bit for bit from the buffer, from the older
-way, wherever the ring starts, and from the shader of test build 18.
+Not compared: how the grains of one dust spawn are scattered (a formula of the mod's own), and the strength below
+which Polytone drops a pixel of a ring or grain, which is not known here (the mod: 0.004, the least the pack's shaders
+allow).
 
-**Small differences from test build 18:** new dust appears one tick later. No grains start from sand under a glass
-roof, a fence or a cactus. Dust under roofs is hidden up to 56 blocks away (it was 62). A storm grain has the colour
-of the biome below it. Grains fly through ladders, heads, end rods and scaffolding high above the ground.
+Times for one tick in a test world of real chunks, without the game, on the Linux machine the mod is written on
+(2 cores, JDK 25), medians of 4,000 to 6,000 ticks:
 
-The game decides by a block tag what counts for this height map (`blocks_motion_in_heightmap`, read in 26.4.1). Of
-the blocks with collisions outside that tag, only those four, chorus plants, cocoa and ice crystals can be more than
-1.5 blocks above the top of their column.
+| Work | Test build 18 | Now |
+| --- | --- | --- |
+| Thunderstorm in a desert, client thread | 0.28 to 0.29 ms | 0.015 ms, and 0.10 ms on the background thread |
+| The same: ticking about 3,500 grains, on one thread | 1.9 to 2.0 ms | 0.42 ms |
+| The same: sent to the graphics card | 199 KB | 2.3 KB |
+| End haze, client thread | 0.15 ms | 0.001 ms, and 0.06 ms in the background |
+| Rain on a sea, client thread | 0.15 ms, and 1,220 rings to tick and to put together on every frame | 0.002 ms, and 0.07 ms in the background |
 
 ## RTX 5090, Minecraft 26.4.1
 
