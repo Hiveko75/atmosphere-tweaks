@@ -17,7 +17,6 @@ import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 
@@ -78,7 +77,7 @@ final class DustRenderer {
 
     static void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
-        if (!ctx.gameRenderer().mainRenderTarget().hasDepth() || fog == null) return;
+        if (!Compat.hasDepth(ctx.gameRenderer().mainRenderTarget()) || fog == null) return;
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && BUFFER.fits()) {
             try {
                 drawResident(ctx, packet, fog);
@@ -96,7 +95,7 @@ final class DustRenderer {
     private static void drawResident(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, GpuBufferSlice fog) {
         var target = ctx.gameRenderer().mainRenderTarget();
         CameraRenderState camera = ctx.levelState().cameraRenderState;
-        float partial = ctx.levelState().worldPartialTicks;
+        float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
         int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
@@ -106,9 +105,8 @@ final class DustRenderer {
         GpuBufferSlice openView = view(memory, align, camera, partial, packet, 3f, 1.5f, 3f, 4, true, BUFFER.base(0), open.first(), open.ring().limit);
         GpuBufferSlice shelteredView = view(memory, align, camera, partial, packet, 1f, 0.5f, 1f, 3, false, BUFFER.base(1), sheltered.first(), sheltered.ring().limit);
 
-        try (var pass = encoder.createRenderPass(() -> "Atmosphere Tweaks dust", RenderPassLayouts.COLOR_DEPTH,
-                target.getColorTextureView(), target.getDepthTextureView())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RESIDENT_PIPELINE, pass.activeSubpass()));
+        try (var pass = Compat.pass(encoder, "Atmosphere Tweaks dust", target)) {
+            Compat.use(pass, RESIDENT_PIPELINE);
             common(pass, ctx, fog);
             pass.setUniform("DustData", BUFFER.data());
             if (open.count() > 0) {
@@ -138,7 +136,7 @@ final class DustRenderer {
 
     private static void common(RenderPass pass, LevelTerrainRenderContext ctx, GpuBufferSlice fog) {
         pass.setUniform("Fog", fog);
-        pass.setUniform("Sampler2", ctx.gameRenderer().levelLightmap(),
+        Compat.picture(pass, "Sampler2", ctx.gameRenderer().levelLightmap(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
@@ -146,7 +144,7 @@ final class DustRenderer {
     private static void drawPerFrame(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, GpuBufferSlice fog) {
         var target = ctx.gameRenderer().mainRenderTarget();
         CameraRenderState camera = ctx.levelState().cameraRenderState;
-        float partial = ctx.levelState().worldPartialTicks;
+        float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
         int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
@@ -165,9 +163,8 @@ final class DustRenderer {
         GpuBufferSlice shelteredView = view(memory, align, camera, partial, packet, 1f, 0.5f, 1f, 3, false, 0, 0, Integer.MAX_VALUE);
         List<SpawnDraw.Block> sheltered = SpawnDraw.blocks(memory, align, packet.sheltered());
 
-        try (var pass = encoder.createRenderPass(() -> "Atmosphere Tweaks dust", RenderPassLayouts.COLOR_DEPTH,
-                target.getColorTextureView(), target.getDepthTextureView())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
+        try (var pass = Compat.pass(encoder, "Atmosphere Tweaks dust", target)) {
+            Compat.use(pass, PIPELINE);
             common(pass, ctx, fog);
             pass.setUniform("DustHeights", heights);
             pass.setUniform("DustView", openView);

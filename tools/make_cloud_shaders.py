@@ -1,4 +1,4 @@
-"""Copies the Atmosphere resource pack's cloud shaders for Minecraft 26.4.1 into the mod.
+"""Copies the Atmosphere resource pack's cloud shaders for each Minecraft version into the mod.
 
 Run from this repository's folder: python3 tools/make_cloud_shaders.py <path to the pack's repository>
 
@@ -10,11 +10,14 @@ Three more are asked for by Hiveko (26 December 2026) and differ from the pack, 
 opaque; in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear
 weather (make_sky_table.py sets that; the light needs the rain from somewhere else then); and in the evening the clouds
 have the fog colour of the morning with the sun at the same height (CloudFog.java works out the difference).
+26.4's files are in src/main. 26.3 draws clouds in three more passes with Improved Transparency; its two fragment shaders
+are in platform/mc26.3 and take the place of 26.4's in that version's jar.
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
 import importlib.util, os, re, shutil, sys
 
-FORMAT = 104
+# resource pack format: the pack's overlays with the two sets, and where the files go
+VERSIONS = {104: ("_26_4", "src/main"), 97: ("", "platform/mc26.3")}
 OWN = {"atmosphere_globals.glsl", "atmosphere_weather.glsl", "atmosphere_cloud_light.glsl", "fluffy_soft_edges.glsl"}
 GLOBALS = """// The values the light on the clouds needs from the mod, filled in before the clouds are drawn.
 layout(std140) uniform AtmosphereSky {
@@ -48,8 +51,8 @@ CHANGES = [
 ]
 
 
-def shaders(pack, changes=CHANGES):
-    """The mod's cloud shaders as {"core/clouds_lit.fsh": text, ...}; without changes they draw what the pack draws."""
+def shaders(pack, changes=CHANGES, form=104):
+    """The mod's cloud shaders of a version as {"core/clouds_lit.fsh": text, ...}; without changes they draw what the pack draws."""
     spec = importlib.util.spec_from_file_location("make_packs", os.path.join(pack, "tools", "make_packs.py"))
     make_packs = importlib.util.module_from_spec(spec)
     argv, sys.argv = sys.argv, [sys.argv[0]]
@@ -60,13 +63,14 @@ def shaders(pack, changes=CHANGES):
     def pick(names):
         out = {}
         for directory, first, last, setting in overlays:     # later overlays win
-            if directory in names and first <= FORMAT <= last:
+            if directory in names and first <= form <= last:
                 for path, data in files.items():
                     if path.startswith(directory + "/assets/minecraft/shaders/"):
                         out[path.split("/shaders/", 1)[1]] = data.decode() if isinstance(data, bytes) else data
         return out
 
-    sets = {"clouds_soft": pick({"soft_clouds", "soft_clouds_26_4"}), "clouds_lit": pick({"cloud_light", "cloud_light_26_4"})}
+    own = VERSIONS[form][0]
+    sets = {"clouds_soft": pick({"soft_clouds", "soft_clouds" + own}), "clouds_lit": pick({"cloud_light", "cloud_light" + own})}
     includes = {"atmosphere_globals.glsl": GLOBALS}
     out, done = {}, set()
 
@@ -104,12 +108,17 @@ def shaders(pack, changes=CHANGES):
 
 def main():
     pack = sys.argv[1]
-    files = shaders(pack)
-    for path, text in files.items():
-        with open(os.path.join("src/main/resources/assets/atmosphere-tweaks/shaders", path), "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+    shared = shaders(pack)
+    for form, (_, folder) in VERSIONS.items():
+        files = {path: text for path, text in shaders(pack, form=form).items() if form == 104 or shared[path] != text}
+        for path, text in files.items():
+            to = os.path.join(folder, "resources/assets/atmosphere-tweaks/shaders", path)
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            with open(to, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        print(folder, sorted(files))
     shutil.copyfile(os.path.join(pack, "LICENSE-Fluffy-Fancy-Clouds.txt"), "src/main/resources/LICENSE-Fluffy-Fancy-Clouds.txt")
-    print(sorted(files), len(CHANGES), "changes")
+    print(len(CHANGES), "changes")
 
 
 if __name__ == "__main__":

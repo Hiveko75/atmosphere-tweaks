@@ -1,0 +1,163 @@
+package io.github.hiveko.atmospheretweaks;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.device.DeviceFeatures;
+import com.mojang.renderpearl.api.device.DeviceInfo;
+import com.mojang.renderpearl.api.device.DeviceLimits;
+import com.mojang.renderpearl.api.device.DeviceType;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.device.HintsAndWorkarounds;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.mojang.renderpearl.frontend.shaders.GlslCompiler;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** What the checks need from the game and what differs between its versions. This one is for 26.3. */
+final class GameSide {
+    /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
+    static final boolean READS_HOOKS = false;
+
+    /** The method that asks for the rain picture, and what the game calls a texture there. */
+    static final String[] RAIN = {"prepare", "AbstractTexture"};
+
+    private GameSide() {}
+
+    static RenderPipeline endSky() {
+        return RenderPipelines.END_SKY;
+    }
+
+    static RenderPipeline sunset() {
+        return RenderPipelines.SUNRISE_SUNSET;
+    }
+
+    static RenderPipeline skyDisc() {
+        return RenderPipelines.SKY;
+    }
+
+    static RenderPipeline clouds(boolean cull) {
+        return cull ? RenderPipelines.CLOUDS : RenderPipelines.FLAT_CLOUDS;
+    }
+
+    /** The clouds' pipelines of further passes, where the version has them. */
+    static java.util.List<RenderPipeline> transparentClouds() {
+        List<RenderPipeline> all = new java.util.ArrayList<>();
+        for (var set : List.of(RenderPipelines.OIT_CLOUDS, RenderPipelines.OIT_FLAT_CLOUDS)) {
+            for (var stage : net.minecraft.client.renderer.oit.OitStage.values()) all.add(set.getPipeline(stage));
+        }
+        return all;
+    }
+
+    /** A client world that is never constructed; the checks fill it in by hand. */
+    abstract static class BlankLevel extends net.minecraft.client.multiplayer.ClientLevel {
+        BlankLevel() {
+            super(null, null, null, null, 0, 0, null, false, 0, 0);
+        }
+
+        // The fields of a world that was never constructed are empty, so the game's way to a biome is made here.
+        @Override public net.minecraft.world.level.biome.BiomeManager getBiomeManager() {
+            return new net.minecraft.world.level.biome.BiomeManager(this, 0L);
+        }
+
+        /** The biome where no chunk is. */
+        abstract net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> elsewhere();
+
+        @Override public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) {
+            return elsewhere();
+        }
+    }
+
+    static void fill(net.minecraft.world.level.chunk.LevelChunk chunk, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        chunk.fillBiomesFromNoise((x, y, z) -> biome);
+    }
+
+    static net.minecraft.world.level.chunk.PalettedContainerFactory containers(net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomes) {
+        return net.minecraft.world.level.chunk.PalettedContainerFactory.create(
+            new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(List.of(biomes)));
+    }
+
+    private static String read(Path resources, String path) {
+        try {
+            Path local = resources.resolve(path);
+            if (Files.isRegularFile(local)) return Files.readString(local);
+            try (var in = GameSide.class.getClassLoader().getResourceAsStream(path)) {
+                return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static Object call(Object on, String name) throws Exception {
+        for (Class<?> c = on.getClass(); c != null; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals(name) || m.getParameterCount() != 0) continue;
+                m.setAccessible(true);
+                return m.invoke(on);
+            }
+        }
+        throw new NoSuchMethodException(on.getClass() + "." + name);
+    }
+
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne) throws Exception {
+        return compile(pipeline, resources, zeroToOne, Set.of("Globals", "DynamicTransforms", "Projection"));
+    }
+
+    /**
+     * Runs the game's own shader compiler over a pipeline's two shaders, without a graphics card. What one hands over has
+     * to be what the other takes, every uniform has to be in the pipeline's bind groups, and expected names some that
+     * have to be there.
+     */
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne, Set<String> expected) throws Exception {
+        var info = new DeviceInfo("test", "test", "test", zeroToOne, "test", 1f, new DeviceLimits(16, 256, 16384, 1L << 30, 1, 1, 65536),
+            new DeviceFeatures(false, false, false, false, false, false, false, false),
+            Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.DISCRETE);
+        var held = RenderSystem.class.getDeclaredField("DEVICE");
+        held.setAccessible(true);
+        Object before = held.get(null);
+        held.set(null, Proxy.newProxyInstance(GpuDevice.class.getClassLoader(), new Class<?>[]{GpuDevice.class},
+            (proxy, method, args) -> method.getName().equals("getDeviceInfo") ? info : null));
+        try {
+            var compiler = GlslCompiler.class.getConstructor(boolean.class, boolean.class).newInstance(zeroToOne, true);
+            ShaderSource source = (ShaderSource) Proxy.newProxyInstance(ShaderSource.class.getClassLoader(), new Class<?>[]{ShaderSource.class},
+                (proxy, method, args) -> {
+                    if (!method.getName().equals("getInclude")) return null;
+                    Identifier id = (Identifier) args[0];
+                    String text = read(resources, "assets/" + id.getNamespace() + "/shaders/include/" + id.getPath());
+                    return text == null ? ShaderSource.CachedIncludeSource.createError("Missing include: " + id) : ShaderSource.CachedIncludeSource.create(id, text);
+                });
+            Method compile = java.util.Arrays.stream(GlslCompiler.class.getMethods()).filter(m -> m.getName().equals("compileToSpv")).findFirst().orElseThrow();
+            Set<String> uniforms = new TreeSet<>(), given = new TreeSet<>(), taken = new TreeSet<>();
+            for (ShaderType type : new ShaderType[]{ShaderType.VERTEX, ShaderType.FRAGMENT}) {
+                Identifier id = pipeline.getShaders().get(type);
+                String text = read(resources, "assets/" + id.getNamespace() + "/shaders/" + id.getPath() + (type == ShaderType.VERTEX ? ".vsh" : ".fsh"));
+                assert text != null : id;
+                Object reflection = call(compile.invoke(compiler, id.toString(), text, type, pipeline.getShaderDefines(), source), "reflect");
+                for (Object descriptor : (List<?>) call(reflection, "descriptors")) uniforms.add((String) call(descriptor, "name"));
+                String side = type == ShaderType.VERTEX ? "output" : "input";
+                Method list = java.util.Arrays.stream(reflection.getClass().getMethods())
+                    .filter(m -> m.getName().toLowerCase().contains(side) && m.getParameterCount() == 0).findFirst().orElseThrow();
+                list.setAccessible(true);
+                for (Object o : (List<?>) list.invoke(reflection)) (type == ShaderType.VERTEX ? given : taken).add(call(o, "location") + ":" + call(o, "name"));
+            }
+            assert given.equals(taken) : pipeline.getLocation() + ": " + given + " | " + taken;
+            assert uniforms.containsAll(expected) : uniforms;
+            String groups = pipeline.getBindGroupLayouts().toString();
+            for (String name : uniforms) assert groups.contains(name) : name + " is in no bind group of " + pipeline.getLocation() + ": " + groups;
+            System.out.println(pipeline.getLocation() + " shaders accepted (zeroToOne=" + zeroToOne + "): " + uniforms);
+            return uniforms;
+        } finally {
+            held.set(null, before);
+        }
+    }
+}

@@ -21,7 +21,6 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -102,7 +101,7 @@ final class SpawnDraw {
             texture = device.createTexture(() -> "Atmosphere Tweaks " + name, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                 GpuFormat.RGBA8_UNORM, image.getWidth(), image.getHeight(), 1, 1);
             picture = device.createTextureView(texture);
-            image.writeToGpuTexture(device.createCommandEncoder(), texture);
+            Compat.upload(image, texture);
         } catch (Exception | LinkageError e) {
             closePicture();
             AtmosphereTweaks.LOG.warn("The picture {} could not be loaded: no {}", pictureId, name, e);
@@ -123,7 +122,7 @@ final class SpawnDraw {
     /** The kinds to draw, in the order of the buffer's rings. */
     void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span... spans) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
-        if (picture == null || !ctx.gameRenderer().mainRenderTarget().hasDepth() || fog == null) return;
+        if (picture == null || !Compat.hasDepth(ctx.gameRenderer().mainRenderTarget()) || fog == null) return;
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && buffer.fits()) {
             try {
                 draw(ctx, packet, spans, fog, true);
@@ -142,7 +141,7 @@ final class SpawnDraw {
     private void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span[] spans, GpuBufferSlice fog, boolean resident) {
         var target = ctx.gameRenderer().mainRenderTarget();
         CameraRenderState camera = ctx.levelState().cameraRenderState;
-        float partial = ctx.levelState().worldPartialTicks;
+        float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
         int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
@@ -166,12 +165,11 @@ final class SpawnDraw {
             }
         }
 
-        try (RenderPass pass = encoder.createRenderPass(() -> "Atmosphere Tweaks " + name, RenderPassLayouts.COLOR_DEPTH,
-                target.getColorTextureView(), target.getDepthTextureView())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(resident ? residentPipeline : pipeline, pass.activeSubpass()));
+        try (RenderPass pass = Compat.pass(encoder, "Atmosphere Tweaks " + name, target)) {
+            Compat.use(pass, resident ? residentPipeline : pipeline);
             pass.setUniform("Fog", fog);
-            pass.setUniform("Sampler0", picture, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("Sampler2", ctx.gameRenderer().levelLightmap(),
+            Compat.picture(pass, "Sampler0", picture, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            Compat.picture(pass, "Sampler2", ctx.gameRenderer().levelLightmap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             if (resident) pass.setUniform(blockName + "Data", buffer.data());
             for (Call call : calls) {

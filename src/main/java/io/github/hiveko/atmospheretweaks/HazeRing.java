@@ -21,7 +21,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -97,7 +96,7 @@ public final class HazeRing {
      * vertex shader that sets the heights.
      */
     private static final class PipelineHolder {
-        private static final RenderPipeline INSTANCE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        private static final RenderPipeline INSTANCE = Compat.globals()
             .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/haze_ring"))
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
@@ -169,7 +168,7 @@ public final class HazeRing {
             Matrix4f base = RenderSystem.getModelViewMatrixCopy().scale(RADIUS);
             if (SkyBand.sunSide(dayTicks) < 0f) base.rotateY((float) Math.PI);
             pass.pushDebugGroup(() -> "Atmosphere Tweaks haze ring");
-            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline(), pass.activeSubpass()));
+            Compat.use(pass, pipeline());
             RenderSystem.bindDefaultUniforms(pass);
             float[] angles = STATE.ringAngles();
             float middle = tan(angles[1]);

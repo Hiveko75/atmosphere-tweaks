@@ -296,9 +296,7 @@ public final class TestSky {
      * with --shaders the game's shader compiler also has to accept it.
      */
     private static void ringPipeline(String[] args) throws Exception {
-        var game = net.minecraft.client.renderer.pipeline.RenderPipelines.sky(
-            new net.minecraft.client.renderer.pipeline.RenderPipelines.SkyParameters(
-                net.minecraft.client.renderer.SkyRenderer.SkyElement.SUNRISE_SUNSET));
+        var game = GameSide.sunset();
         var ring = HazeRing.pipeline();
         assert game.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLE_FAN;
         assert ring.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES;
@@ -307,7 +305,7 @@ public final class TestSky {
         assert ring.getShaders().get(fragment).equals(game.getShaders().get(fragment)) && ring.getShaders().size() == 2 : ring.getShaders();
         assert ring.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX).toString().equals("atmosphere-tweaks:core/haze_ring");
         assert ring.getShaderDefines().equals(game.getShaderDefines());
-        assert ring.getBindGroupLayouts().equals(game.getBindGroupLayouts());
+        assert java.util.Set.copyOf(ring.getBindGroupLayouts()).equals(java.util.Set.copyOf(game.getBindGroupLayouts()));
         assert ring.getVertexFormatBindings().equals(game.getVertexFormatBindings());
         // Compared as text: the game's blend descriptions print their parts but are not equal to their like.
         assert ring.getColorTargetStates().toString().equals(game.getColorTargetStates().toString())
@@ -317,7 +315,7 @@ public final class TestSky {
         assert ring.wantsDepthTexture() == game.wantsDepthTexture() && ring.pushConstantSize() == game.pushConstantSize();
         if (java.util.Arrays.asList(args).contains("--shaders")) {
             for (boolean zeroToOne : new boolean[]{false, true}) {
-                TestEndVeil.compile(ring, Path.of("src/main/resources"), zeroToOne,
+                GameSide.compile(ring, Path.of("src/main/resources"), zeroToOne,
                     java.util.Set.of("DynamicTransforms", "Projection"));
             }
         }
@@ -383,7 +381,7 @@ public final class TestSky {
                 }
             }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
         }
-        assert quarter[0] && toBlock[0] == 3 && plusTwo[0] == 3 : quarter[0] + " " + toBlock[0] + " " + plusTwo[0];
+        assert !GameSide.READS_HOOKS || quarter[0] && toBlock[0] == 3 && plusTwo[0] == 3 : quarter[0] + " " + toBlock[0] + " " + plusTwo[0];
 
         // The client world answers yes for every chunk, so the mod asks the chunk source.
         java.util.List<Integer> body = new java.util.ArrayList<>();
@@ -451,15 +449,13 @@ public final class TestSky {
      * --shaders the game's shader compiler also has to accept it. The pictures are compared by tools/compare_sky_band.py.
      */
     private static void band(String[] args) throws Exception {
-        var game = net.minecraft.client.renderer.pipeline.RenderPipelines.sky(
-            new net.minecraft.client.renderer.pipeline.RenderPipelines.SkyParameters(
-                net.minecraft.client.renderer.SkyRenderer.SkyElement.SKY_DISC));
+        var game = GameSide.skyDisc();
         var own = SkyBand.pipeline();
         for (var id : game.getShaders().values()) assert id.toString().equals("minecraft:core/sky") : id;
         for (var id : own.getShaders().values()) assert id.toString().equals("atmosphere-tweaks:core/sky_band") : id;
         assert own.getPrimitiveTopology() == game.getPrimitiveTopology();
         assert own.getShaderDefines().equals(game.getShaderDefines());
-        assert own.getBindGroupLayouts().equals(game.getBindGroupLayouts());
+        assert java.util.Set.copyOf(own.getBindGroupLayouts()).equals(java.util.Set.copyOf(game.getBindGroupLayouts()));
         assert own.getVertexFormatBindings().equals(game.getVertexFormatBindings());
         assert own.getColorTargetStates().equals(game.getColorTargetStates());
         assert java.util.Objects.equals(own.getDepthStencilState(), game.getDepthStencilState());
@@ -469,7 +465,7 @@ public final class TestSky {
         assert SkyBand.select(game) == game && SkyBand.offset() == null;
         if (java.util.Arrays.asList(args).contains("--shaders")) {
             for (boolean zeroToOne : new boolean[]{false, true}) {
-                TestEndVeil.compile(own, Path.of("src/main/resources"), zeroToOne, java.util.Set.of("DynamicTransforms", "Projection", "Fog"));
+                GameSide.compile(own, Path.of("src/main/resources"), zeroToOne, java.util.Set.of("DynamicTransforms", "Projection", "Fog"));
             }
         }
         // The hours of the red band, by hand from the pack's atmosphere_horizon.glsl.

@@ -4,11 +4,9 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
@@ -36,7 +34,7 @@ public final class SkyBand {
     /** The same state and bind groups as the game's pipeline for the sky disc in 26.4.1, with the mod's shaders. */
     private static final class PipelineHolder {
         private static final Identifier SHADER = Identifier.parse("atmosphere-tweaks:core/sky_band");
-        private static final RenderPipeline INSTANCE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        private static final RenderPipeline INSTANCE = Compat.globals()
             .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/sky_band"))
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
@@ -92,8 +90,7 @@ public final class SkyBand {
 
     /** Called where the game picks the pipeline for its sky disc. A pipeline another mod has put there stays. */
     public static RenderPipeline select(RenderPipeline vanilla) {
-        return active() && VANILLA_SHADER.equals(vanilla.getShaders().get(ShaderType.VERTEX))
-            && VANILLA_SHADER.equals(vanilla.getShaders().get(ShaderType.FRAGMENT)) ? pipeline() : vanilla;
+        return active() && Compat.uses(vanilla, VANILLA_SHADER) ? pipeline() : vanilla;
     }
 
     public static void fail(Throwable e) {

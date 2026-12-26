@@ -81,9 +81,9 @@ public final class TestWater {
 
         // The game's code at the places the hooks name (26.4.1).
         List<String> asked = new ArrayList<>();
-        calls("net/minecraft/client/renderer/WeatherEffectRenderer", "prepare",
+        calls("net/minecraft/client/renderer/WeatherEffectRenderer", GameSide.RAIN[0],
             "net/minecraft/client/renderer/texture/TextureManager", "getTexture",
-            "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle;", asked);
+            "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/" + GameSide.RAIN[1] + ";", asked);
         assert asked.equals(List.of("RAIN_LOCATION", "SNOW_LOCATION")) : asked;
         String pops = "(Lnet/minecraft/client/particle/SpriteSet;)V";
         assert calls("net/minecraft/client/particle/BubblePopParticle", "<init>",

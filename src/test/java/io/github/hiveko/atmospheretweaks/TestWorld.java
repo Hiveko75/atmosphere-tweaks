@@ -78,19 +78,15 @@ final class TestWorld {
         BlockState at(int x, int y, int z);
     }
 
-    static final class Level extends ClientLevel {
+    static final class Level extends GameSide.BlankLevel {
         Chunks chunks;
         PalettedContainerFactory containers;
         long clock;
         net.minecraft.world.level.dimension.DimensionType type;
 
-        private Level() {
-            super(null, null, null, null, 0, 0, null, 0);
-        }
-
         @Override public ClientChunkCache getChunkSource() { return chunks; }
         @Override public PalettedContainerFactory palettedContainerFactory() { return containers; }
-        @Override public Holder<Biome> getUncachedBiome(int x, int y, int z) { return registry.getOrThrow(Biomes.PLAINS); }
+        @Override Holder<Biome> elsewhere() { return registry.getOrThrow(Biomes.PLAINS); }
         @Override public int getHeight() { return 384; }
         @Override public int getMinY() { return -64; }
         @Override public long getGameTime() { return 1000; }
@@ -212,7 +208,7 @@ final class TestWorld {
             }
         }
         Level level = blank(Level.class);
-        level.containers = PalettedContainerFactory.create(registry);
+        level.containers = GameSide.containers(registry);
         Holder<Biome> everywhere = registry.getOrThrow(biome);
         level.chunks = blank(Chunks.class);
         level.chunks.all = new LevelChunk[(2 * RADIUS + 1) * (2 * RADIUS + 1)];
@@ -222,7 +218,7 @@ final class TestWorld {
         for (int cz = -RADIUS; cz <= RADIUS; cz++) {
             for (int cx = -RADIUS; cx <= RADIUS; cx++) {
                 LevelChunk chunk = new LevelChunk(level, new ChunkPos(cx, cz));
-                chunk.fillBiomes((x, y, z) -> everywhere);
+                GameSide.fill(chunk, everywhere);
                 for (int y = 40; y < 110; y++) {
                     for (int z = 0; z < 16; z++) {
                         for (int x = 0; x < 16; x++) {

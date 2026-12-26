@@ -18,17 +18,17 @@ public final class TestHaze {
         if (Arrays.asList(args).contains("--shaders")) {
             Path resources = Path.of("src/main/resources");
             for (boolean zeroToOne : new boolean[]{false, true}) {
-                TestEndVeil.compile(DustRenderer.PIPELINE, resources, zeroToOne,
+                GameSide.compile(DustRenderer.PIPELINE, resources, zeroToOne,
                     Set.of("Fog", "Sampler2", "DustView", "DustGrains", "DustHeights"));
                 // The pipelines that read their spawns from a buffer on the graphics card: no blocks of spawns.
-                Set<String> dust = TestEndVeil.compile(DustRenderer.RESIDENT_PIPELINE, resources, zeroToOne,
+                Set<String> dust = GameSide.compile(DustRenderer.RESIDENT_PIPELINE, resources, zeroToOne,
                     Set.of("Fog", "Sampler2", "DustView", "DustData"));
                 assert !dust.contains("DustGrains") && !dust.contains("DustHeights") : dust;
                 for (var kind : java.util.Map.of("Haze", HazeRenderer.DRAW, "Ring", RainRingRenderer.DRAW).entrySet()) {
                     String block = kind.getKey();
-                    TestEndVeil.compile(kind.getValue().pipeline, resources, zeroToOne,
+                    GameSide.compile(kind.getValue().pipeline, resources, zeroToOne,
                         Set.of("Fog", "Sampler0", "Sampler2", block + "View", block + "Spawns"));
-                    Set<String> names = TestEndVeil.compile(kind.getValue().residentPipeline, resources, zeroToOne,
+                    Set<String> names = GameSide.compile(kind.getValue().residentPipeline, resources, zeroToOne,
                         Set.of("Fog", "Sampler0", "Sampler2", block + "View", block + "Data"));
                     assert !names.contains(block + "Spawns") : names;
                 }

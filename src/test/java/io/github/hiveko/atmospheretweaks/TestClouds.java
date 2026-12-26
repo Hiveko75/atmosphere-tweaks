@@ -4,7 +4,6 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.attribute.EnvironmentAttribute;
@@ -29,9 +28,9 @@ import java.util.Set;
 public final class TestClouds {
     public static void main(String[] args) throws Exception {
         for (boolean cull : new boolean[]{false, true}) {
-            RenderPipeline vanilla = RenderPipelines.clouds(new RenderPipelines.CloudParameters(cull));
+            RenderPipeline vanilla = GameSide.clouds(cull);
             for (boolean lit : new boolean[]{false, true}) {
-                RenderPipeline own = Clouds.pipeline(lit, cull);
+                RenderPipeline own = CloudPipelines.choose(GameSide.clouds(cull), lit, cull);
                 assert own != vanilla && !own.getLocation().equals(vanilla.getLocation());
                 assert own.getLocation().getNamespace().equals("atmosphere-tweaks");
                 assert own.getShaders().size() == 2 && own.getShaders().values().stream().allMatch(id -> id.getNamespace().equals("atmosphere-tweaks"));
@@ -55,10 +54,21 @@ public final class TestClouds {
             }
         }
         if (Arrays.asList(args).contains("--shaders")) {
+            // The passes of 26.3's Improved Transparency: the same defines and targets as the game's, the mod's shaders.
+            for (RenderPipeline vanilla : GameSide.transparentClouds()) {
+                for (boolean lit : new boolean[]{false, true}) {
+                    RenderPipeline own = CloudPipelines.choose(vanilla, lit, vanilla.isCull());
+                    assert own != vanilla && own.getShaderDefines().equals(vanilla.getShaderDefines()) : own.getShaderDefines() + " " + vanilla.getShaderDefines();
+                    assert own.getColorTargetStates().toString().equals(vanilla.getColorTargetStates().toString());
+                    assert java.util.Objects.equals(own.getDepthStencilState(), vanilla.getDepthStencilState()) && own.isCull() == vanilla.isCull();
+                    assert own == CloudPipelines.choose(vanilla, lit, vanilla.isCull());
+                    for (boolean zeroToOne : new boolean[]{false, true}) GameSide.compile(own, Path.of("src/main/resources"), zeroToOne, Set.of("CloudInfo", "CloudFaces"));
+                }
+            }
             Path resources = Path.of("src/main/resources");
             for (boolean zeroToOne : new boolean[]{false, true}) {
                 for (boolean cull : new boolean[]{false, true}) {
-                    for (boolean lit : new boolean[]{false, true}) TestEndVeil.compile(Clouds.pipeline(lit, cull), resources, zeroToOne, Set.of("CloudInfo", "CloudFaces", "Fog", "AtmosphereSky"));
+                    for (boolean lit : new boolean[]{false, true}) GameSide.compile(CloudPipelines.choose(GameSide.clouds(cull), lit, cull), resources, zeroToOne, Set.of("CloudInfo", "CloudFaces", "Fog", "AtmosphereSky"));
                 }
             }
         }

@@ -12,14 +12,15 @@ public class Build {
     static void run(List<String> cmd)throws Exception {
         if(new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException(cmd.getFirst()+" failed");
     }
-    static void compile(String dir,Path dest)throws Exception{
+    /** Compiles these folders together: the shared source and what platform/ has for 26.4. */
+    static void compile(Path dest,String... dirs)throws Exception{
         Files.createDirectories(dest);
         try(var stream=Files.walk(dest)){
             for(Path p:stream.filter(f->f.toString().endsWith(".class")).toList()) Files.delete(p);
         }
         var cmd=new ArrayList<>(List.of("javac","--release","25","-encoding","UTF-8","-proc:none","-cp",
             cp+File.pathSeparator+classes,"-d",dest.toString()));
-        try(var src=Files.walk(Path.of(dir))){
+        for(String dir:dirs) try(var src=Files.walk(Path.of(dir))){
             src.filter(p->p.toString().endsWith(".java")).map(Path::toString).sorted().forEach(cmd::add);
         }
         run(cmd);
@@ -73,8 +74,8 @@ public class Build {
             }
         }
         Files.writeString(out.resolve("classpath.txt"),cp.toString());
-        compile("src/main/java",classes);
-        compile("src/test/java",tests);
+        compile(classes,"src/main/java","platform/mc26.4/java");
+        compile(tests,"src/test/java","platform/mc26.4/test");
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestDust"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestEndVeil"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestHaze"));

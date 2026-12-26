@@ -1,0 +1,146 @@
+package io.github.hiveko.atmospheretweaks;
+
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.device.*;
+import com.mojang.renderpearl.api.pipeline.*;
+import com.mojang.renderpearl.frontend.shaders.SPIRVModule;
+import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.SkyRenderer;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+/** What the checks need from the game and what differs between its versions. This one is for 26.4. */
+final class GameSide {
+    /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
+    static final boolean READS_HOOKS = true;
+
+    /** The method that asks for the rain picture, and what the game calls a texture there. */
+    static final String[] RAIN = {"prepare", "TextureHandle"};
+
+    private GameSide() {}
+
+    static RenderPipeline endSky() {
+        return RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY));
+    }
+
+    static RenderPipeline sunset() {
+        return RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.SUNRISE_SUNSET));
+    }
+
+    static RenderPipeline skyDisc() {
+        return RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.SKY_DISC));
+    }
+
+    static RenderPipeline clouds(boolean cull) {
+        return RenderPipelines.clouds(new RenderPipelines.CloudParameters(cull));
+    }
+
+    /** The clouds' pipelines of further passes, where the version has them. */
+    static java.util.List<RenderPipeline> transparentClouds() {
+        return java.util.List.of();
+    }
+
+    /** A client world that is never constructed; the checks fill it in by hand. */
+    abstract static class BlankLevel extends net.minecraft.client.multiplayer.ClientLevel {
+        BlankLevel() {
+            super(null, null, null, null, 0, 0, null, 0);
+        }
+
+        /** The biome where no chunk is. */
+        abstract net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> elsewhere();
+
+        @Override public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedBiome(int x, int y, int z) {
+            return elsewhere();
+        }
+    }
+
+    static void fill(net.minecraft.world.level.chunk.LevelChunk chunk, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        chunk.fillBiomes((x, y, z) -> biome);
+    }
+
+    static net.minecraft.world.level.chunk.PalettedContainerFactory containers(net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomes) {
+        return net.minecraft.world.level.chunk.PalettedContainerFactory.create(biomes);
+    }
+
+    /** Exercise the real 26.4.1 PipelineBuilder and SPIR-V reflection, without creating a graphics device. */
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne) throws Exception {
+        return compile(pipeline, resources, zeroToOne, Set.of("Globals", "DynamicTransforms", "Projection"));
+    }
+
+    /** The same for any pipeline of the mod: expected names the uniforms the compiled shaders must have. */
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne, Set<String> expected) throws Exception {
+        var info = new DeviceInfo("test", "test", "test", zeroToOne, "test", 1f,
+            new DeviceLimits(16, 256, 16384, 1L << 30, 1, 1, 65536),
+            new DeviceFeatures(false, false, false, false, false, false, false, false, false),
+            Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.DISCRETE);
+        List<SPIRVModule> modules = new ArrayList<>();
+        GpuDevice device = (GpuDevice) Proxy.newProxyInstance(GpuDevice.class.getClassLoader(),
+            new Class<?>[]{GpuDevice.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "getDeviceInfo" -> info;
+                case "createSpvModule" -> {
+                    SPIRVModule module = new SPIRVModule((String) args[0], (ByteBuffer) args[1],
+                        (ShaderType) args[2], (String) args[3]);
+                    modules.add(module);
+                    yield module;
+                }
+                default -> throw new UnsupportedOperationException(method.getName());
+            });
+        try (var builder = new PipelineBuilder(device); var source = new Source(resources)) {
+            var generate = PipelineBuilder.class.getDeclaredMethod("generateBackendCreateInfo",
+                RenderPipeline.class, RenderPassLayout.Subpass.class, ShaderSource.class);
+            generate.setAccessible(true);
+            var result = (CompiledRenderPipeline.CreateInfo) generate.invoke(builder, pipeline,
+                RenderPassLayouts.COLOR_DEPTH.subpass(0), source);
+            assert result.shaders().size() == 2;
+            Set<String> uniforms = new HashSet<>();
+            for (var uniform : result.uniforms()) uniforms.add(uniform.name());
+            assert uniforms.containsAll(expected) : uniforms;
+            System.out.println(pipeline.getLocation() + " shaders and bind groups accepted (zeroToOne=" + zeroToOne + "): " + uniforms);
+            return uniforms;
+        } finally {
+            for (SPIRVModule module : modules) module.close();
+        }
+    }
+
+    private static final class Source implements ShaderSource {
+        private final Path resources;
+        private final Map<Identifier, CachedIncludeSource> includes = new HashMap<>();
+
+        Source(Path resources) {
+            this.resources = resources;
+        }
+
+        private String read(String path) {
+            try {
+                Path local = resources.resolve(path);
+                if (Files.isRegularFile(local)) return Files.readString(local);
+                try (var in = GameSide.class.getClassLoader().getResourceAsStream(path)) {
+                    return in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        @Override public String getShader(Identifier id, ShaderType type) {
+            return read("assets/" + id.getNamespace() + "/shaders/" + id.getPath() + type.getExtension());
+        }
+
+        @Override public CachedIncludeSource getInclude(Identifier id) {
+            return includes.computeIfAbsent(id, key -> {
+                String text = read("assets/" + key.getNamespace() + "/shaders/include/" + key.getPath());
+                return text == null ? CachedIncludeSource.createError("Missing include: " + key) : CachedIncludeSource.create(key, text);
+            });
+        }
+
+        @Override public void close() {
+            includes.values().forEach(CachedIncludeSource::close);
+        }
+    }
+}

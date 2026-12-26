@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
@@ -14,7 +13,6 @@ import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeLayer;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import net.minecraft.world.attribute.GaussianSampler;
 import net.minecraft.world.attribute.SpatialAttributeInterpolator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -534,8 +532,7 @@ public final class Sky {
      * place, and the mod drew the sky, fog and clouds of plains in every biome.
      */
     static void cells(Vec3 place, Cell cell) {
-        GaussianSampler.sample(place.scale(0.25), (x, y, z, weight) ->
-            cell.accept(QuartPos.toBlock(x) + 2, QuartPos.toBlock(y) + 2, QuartPos.toBlock(z) + 2, weight));
+        Compat.cells(place, cell);
     }
 
     /**
@@ -563,7 +560,7 @@ public final class Sky {
             row = NONE;
             sampledWhole = false;
         } else {
-            Holder<Biome> biome = level.getBiome(at);
+            Holder<Biome> biome = Compat.biome(level, at);
             row = known.get(biome.value());
             if (row == null) {
                 row = biome.unwrapKey().map(key -> table.biomes.get(key.identifier().toString())).orElse(NONE);

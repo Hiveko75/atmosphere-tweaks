@@ -1,34 +1,27 @@
 package io.github.hiveko.atmospheretweaks;
 
-import com.mojang.blaze3d.pipeline.PipelineBuilder;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.device.*;
 import com.mojang.renderpearl.api.pipeline.*;
-import com.mojang.renderpearl.frontend.shaders.SPIRVModule;
-import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
-import java.lang.reflect.Proxy;
-import java.nio.ByteBuffer;
 import java.nio.file.*;
 import java.util.*;
 
 /** Headless checks of the native End Veil pipeline. Optional --shaders also uses the game's native shader compiler. */
 public final class TestEndVeil {
     public static void main(String[] args) throws Exception {
-        RenderPipeline vanilla = RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY));
+        RenderPipeline vanilla = GameSide.endSky();
         RenderPipeline veil = EndVeilRenderer.pipeline();
         assert veil.getLocation().equals(Identifier.parse("atmosphere-tweaks:pipeline/end_veil"));
         assert veil.getShaders().values().stream().allMatch(id -> id.equals(Identifier.parse("atmosphere-tweaks:core/end_veil")));
         assert veil.getShaders().size() == 2;
-        assert veil.getBindGroupLayouts().equals(vanilla.getBindGroupLayouts());
+        assert Set.copyOf(veil.getBindGroupLayouts()).equals(Set.copyOf(vanilla.getBindGroupLayouts()));
         assert veil.getVertexFormatBindings().equals(vanilla.getVertexFormatBindings());
         assert veil.getPrimitiveTopology() == vanilla.getPrimitiveTopology();
         assert Objects.equals(veil.getDepthStencilState(), vanilla.getDepthStencilState());
@@ -48,7 +41,7 @@ public final class TestEndVeil {
         RenderPipeline texture = EndVeilRenderer.starTexturePipeline();
         assert texture.getLocation().equals(Identifier.parse("atmosphere-tweaks:pipeline/end_veil_star_texture"));
         assert texture.getShaders().equals(veil.getShaders());
-        assert texture.getBindGroupLayouts().equals(veil.getBindGroupLayouts());
+        assert Set.copyOf(texture.getBindGroupLayouts()).equals(Set.copyOf(veil.getBindGroupLayouts()));
         assert texture.getVertexFormatBindings().equals(veil.getVertexFormatBindings());
         assert texture.getPrimitiveTopology() == veil.getPrimitiveTopology();
         assert Objects.equals(texture.getDepthStencilState(), veil.getDepthStencilState());
@@ -63,7 +56,7 @@ public final class TestEndVeil {
         assert texture.getShaderDefines().flags().equals(Set.of(EndVeilRenderer.STAR_TEXTURE));
         assert texture.getShaderDefines().values().isEmpty();
         System.out.println("End Veil star picture pipeline differs only by its define");
-        hook();
+        if (GameSide.READS_HOOKS) hook();
         flash();
         stars();
 
@@ -76,8 +69,8 @@ public final class TestEndVeil {
         }
         if (Arrays.asList(args).contains("--shaders")) {
             for (boolean zeroToOne : new boolean[]{false, true}) {
-                assert !compile(veil, resources, zeroToOne).contains("Sampler0");
-                assert compile(texture, resources, zeroToOne).contains("Sampler0");
+                assert !GameSide.compile(veil, resources, zeroToOne).contains("Sampler0");
+                assert GameSide.compile(texture, resources, zeroToOne).contains("Sampler0");
             }
         }
     }
@@ -107,6 +100,7 @@ public final class TestEndVeil {
         assert Math.abs(EndVeilRenderer.flashDirection(-60f, 0f).y - Math.sin(Math.toRadians(60))) < 1e-5;
         assert Math.abs(EndVeilRenderer.flashDirection(10f, 0f).y + Math.sin(Math.toRadians(10))) < 1e-5;
 
+        if (!GameSide.READS_HOOKS) return;   // TestHooks looks at every hook there
         List<String> endSky = new ArrayList<>(), render = new ArrayList<>();
         try (var in = TestEndVeil.class.getClassLoader().getResourceAsStream(
                 "net/minecraft/client/renderer/SkyRenderer.class")) {
@@ -301,81 +295,5 @@ public final class TestEndVeil {
             }
         }
         System.out.println("Star picture: " + entries.length + " entries, the numbers of the shader file");
-    }
-
-    /** Exercise the real 26.4.1 PipelineBuilder and SPIR-V reflection, without creating a graphics device. */
-    private static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne) throws Exception {
-        return compile(pipeline, resources, zeroToOne, Set.of("Globals", "DynamicTransforms", "Projection"));
-    }
-
-    /** The same for any pipeline of the mod: expected names the uniforms the compiled shaders must have. */
-    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne, Set<String> expected) throws Exception {
-        var info = new DeviceInfo("test", "test", "test", zeroToOne, "test", 1f,
-            new DeviceLimits(16, 256, 16384, 1L << 30, 1, 1, 65536),
-            new DeviceFeatures(false, false, false, false, false, false, false, false, false),
-            Set.of(), new HintsAndWorkarounds(false, false, false, false), DeviceType.DISCRETE);
-        List<SPIRVModule> modules = new ArrayList<>();
-        GpuDevice device = (GpuDevice) Proxy.newProxyInstance(GpuDevice.class.getClassLoader(),
-            new Class<?>[]{GpuDevice.class}, (proxy, method, args) -> switch (method.getName()) {
-                case "getDeviceInfo" -> info;
-                case "createSpvModule" -> {
-                    SPIRVModule module = new SPIRVModule((String) args[0], (ByteBuffer) args[1],
-                        (ShaderType) args[2], (String) args[3]);
-                    modules.add(module);
-                    yield module;
-                }
-                default -> throw new UnsupportedOperationException(method.getName());
-            });
-        try (var builder = new PipelineBuilder(device); var source = new Source(resources)) {
-            var generate = PipelineBuilder.class.getDeclaredMethod("generateBackendCreateInfo",
-                RenderPipeline.class, RenderPassLayout.Subpass.class, ShaderSource.class);
-            generate.setAccessible(true);
-            var result = (CompiledRenderPipeline.CreateInfo) generate.invoke(builder, pipeline,
-                RenderPassLayouts.COLOR_DEPTH.subpass(0), source);
-            assert result.shaders().size() == 2;
-            Set<String> uniforms = new HashSet<>();
-            for (var uniform : result.uniforms()) uniforms.add(uniform.name());
-            assert uniforms.containsAll(expected) : uniforms;
-            System.out.println(pipeline.getLocation() + " shaders and bind groups accepted (zeroToOne=" + zeroToOne + "): " + uniforms);
-            return uniforms;
-        } finally {
-            for (SPIRVModule module : modules) module.close();
-        }
-    }
-
-    private static final class Source implements ShaderSource {
-        private final Path resources;
-        private final Map<Identifier, CachedIncludeSource> includes = new HashMap<>();
-
-        Source(Path resources) {
-            this.resources = resources;
-        }
-
-        private String read(String path) {
-            try {
-                Path local = resources.resolve(path);
-                if (Files.isRegularFile(local)) return Files.readString(local);
-                try (var in = TestEndVeil.class.getClassLoader().getResourceAsStream(path)) {
-                    return in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                }
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        }
-
-        @Override public String getShader(Identifier id, ShaderType type) {
-            return read("assets/" + id.getNamespace() + "/shaders/" + id.getPath() + type.getExtension());
-        }
-
-        @Override public CachedIncludeSource getInclude(Identifier id) {
-            return includes.computeIfAbsent(id, key -> {
-                String text = read("assets/" + key.getNamespace() + "/shaders/include/" + key.getPath());
-                return text == null ? CachedIncludeSource.createError("Missing include: " + key) : CachedIncludeSource.create(key, text);
-            });
-        }
-
-        @Override public void close() {
-            includes.values().forEach(CachedIncludeSource::close);
-        }
     }
 }

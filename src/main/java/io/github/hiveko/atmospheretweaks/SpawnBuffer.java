@@ -50,7 +50,7 @@ final class SpawnBuffer {
 
     /** Can the graphics card read a buffer of this size in a shader? */
     boolean fits() {
-        return RenderSystem.getDevice().getDeviceInfo().limits().maxTexelBufferElements() >= texels;
+        return Compat.maxTexels() >= texels;
     }
 
     /**

@@ -1,0 +1,2 @@
+com.mojang.blaze3d.pipeline.RenderPipeline=com.mojang.renderpearl.api.pipeline.RenderPipeline
+net.minecraft.client.renderer.pipeline.RenderPipelines=net.minecraft.client.renderer.RenderPipelines

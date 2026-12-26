@@ -3,6 +3,8 @@ package io.github.hiveko.atmospheretweaks;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.LightCoordsUtil;
@@ -96,6 +98,11 @@ final class Haze {
         }
     }
 
+    /** By name: not every Minecraft version the mod runs in has these. */
+    private static ResourceKey<Biome> biome(String name) {
+        return ResourceKey.create(Registries.BIOME, Identifier.withDefaultNamespace(name));
+    }
+
     private static final Map<ResourceKey<Biome>, Kind> BIOMES = Map.ofEntries(
         Map.entry(Biomes.NETHER_WASTES, Kind.NETHER_WASTES),
         Map.entry(Biomes.CRIMSON_FOREST, Kind.CRIMSON_FOREST),
@@ -107,11 +114,11 @@ final class Haze {
         Map.entry(Biomes.END_MIDLANDS, Kind.THE_END),
         Map.entry(Biomes.END_BARRENS, Kind.THE_END),
         Map.entry(Biomes.SMALL_END_ISLANDS, Kind.THE_END),
-        Map.entry(Biomes.PALE_GARDEN, Kind.PALE_GARDEN),
+        Map.entry(biome("pale_garden"), Kind.PALE_GARDEN),
         Map.entry(Biomes.SWAMP, Kind.SWAMP),
         Map.entry(Biomes.MANGROVE_SWAMP, Kind.MANGROVE_SWAMP),
-        Map.entry(Biomes.SULFUR_CAVES, Kind.SULFUR_CAVES),
-        Map.entry(Biomes.ICE_CAVES, Kind.ICE_CAVES));
+        Map.entry(biome("sulfur_caves"), Kind.SULFUR_CAVES),
+        Map.entry(biome("ice_caves"), Kind.ICE_CAVES));
 
     static Kind kind(Holder<Biome> biome) {
         return biome.unwrapKey().map(BIOMES::get).orElse(null);

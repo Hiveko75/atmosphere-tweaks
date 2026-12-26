@@ -10,20 +10,19 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.Reader;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.Set;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -94,7 +93,7 @@ public final class EndVeilRenderer {
             for (int i = 0; i < entries.length; i++) {
                 image.setPixelABGR(i % EndVeilStars.WIDTH, i / EndVeilStars.WIDTH, entries[i]);
             }
-            image.writeToGpuTexture(device.createCommandEncoder(), starTexture);
+            Compat.upload(image, starTexture);
         }
     }
 
@@ -122,7 +121,7 @@ public final class EndVeilRenderer {
             builder("atmosphere-tweaks:pipeline/end_veil_star_texture").withShaderDefine(STAR_TEXTURE).build();
 
         private static RenderPipeline.Builder builder(String location) {
-            return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            return Compat.globals()
                 .withLocation(Identifier.parse(location))
                 .withVertexShader(SHADER)
                 .withFragmentShader(SHADER)
@@ -224,10 +223,10 @@ public final class EndVeilRenderer {
 
     /** Do not substitute for a pipeline whose shader, layout or render state another mod has changed. */
     static boolean compatible(RenderPipeline vanilla) {
-        if (!VANILLA_SHADER.equals(vanilla.getShaders().get(ShaderType.VERTEX)) ||
-            !VANILLA_SHADER.equals(vanilla.getShaders().get(ShaderType.FRAGMENT))) return false;
+        if (!Compat.uses(vanilla, VANILLA_SHADER)) return false;
         RenderPipeline veil = pipeline();
-        if (!veil.getBindGroupLayouts().equals(vanilla.getBindGroupLayouts()) ||
+        // 26.3 keeps the groups in an order that differs from one start of the game to the next.
+        if (!Set.copyOf(veil.getBindGroupLayouts()).equals(Set.copyOf(vanilla.getBindGroupLayouts())) ||
             !veil.getVertexFormatBindings().equals(vanilla.getVertexFormatBindings()) ||
             veil.getPrimitiveTopology() != vanilla.getPrimitiveTopology() ||
             !Objects.equals(veil.getDepthStencilState(), vanilla.getDepthStencilState()) ||

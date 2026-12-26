@@ -163,7 +163,7 @@ public final class Water {
             return frames[0];
         }
 
-        @Override
+        // Part of the interface since 26.4.
         public int size() {
             return frames.length;
         }

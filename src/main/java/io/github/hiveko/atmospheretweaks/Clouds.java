@@ -5,17 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
@@ -29,45 +20,12 @@ import java.nio.ByteOrder;
  * them over in a small block of values of its own.
  */
 public final class Clouds {
-    private static final RenderPipeline[] SOFT = {soft(false), soft(true)};
-    private static final RenderPipeline[] LIT = {lit(false), lit(true)};
-
     private static volatile boolean soft, light;
     private static boolean failed, fogFailed;
     private static GpuBufferSlice values;
     private static boolean drawing;
 
     private Clouds() {}
-
-    /** The same state and bind groups as the game's cloud pipelines in 26.4.1, with the mod's shaders. */
-    private static RenderPipeline.Builder like(String name, String shader, boolean cull) {
-        return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-            .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/" + name + (cull ? "" : "_flat")))
-            .withVertexShader(Identifier.parse("atmosphere-tweaks:core/" + shader))
-            .withFragmentShader(Identifier.parse("atmosphere-tweaks:core/" + shader))
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withBindGroupLayout(BindGroupLayouts.FOG)
-            .withBindGroupLayout(BindGroupLayouts.CLOUD_INFO)
-            .withBindGroupLayout(BindGroupLayout.builder().withUniform("AtmosphereSky", UniformType.UNIFORM_BUFFER).build())
-            .withDepthStencilState(DepthStencilState.DEFAULT)
-            .withCull(cull);
-    }
-
-    private static RenderPipeline soft(boolean cull) {
-        return like("clouds_soft", "clouds_soft", cull).build();
-    }
-
-    private static RenderPipeline lit(boolean cull) {
-        return like("clouds_lit", "clouds_lit", cull).build();
-    }
-
-    /** For the checks. */
-    static RenderPipeline pipeline(boolean lit, boolean cull) {
-        return (lit ? LIT : SOFT)[cull ? 1 : 0];
-    }
 
     /** The settings: soft clouds, and the light on them (which uses the soft clouds too). */
     static void set(boolean softClouds, boolean cloudLight) {
@@ -128,8 +86,9 @@ public final class Clouds {
     public static RenderPipeline select(RenderPipeline vanilla, boolean cull) {
         drawing = false;
         if (!inUse() || values == null || EndVeilRenderer.shaderPackInUse()) return vanilla;
-        drawing = true;
-        return (light ? LIT : SOFT)[cull ? 1 : 0];
+        RenderPipeline chosen = CloudPipelines.choose(vanilla, light, cull);
+        drawing = chosen != vanilla;
+        return chosen;
     }
 
     /** Called after the game has bound its own values for the cloud pass. */
