@@ -38,7 +38,7 @@ final class DustRenderer {
 
     static void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
-        if (!Compat.hasDepth(ctx.gameRenderer().mainRenderTarget()) || fog == null) return;
+        if (!Compat.hasDepth(Compat.target(ctx.gameRenderer())) || fog == null) return;
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && BUFFER.fits()) {
             try {
                 drawResident(ctx, packet, fog);
@@ -54,7 +54,7 @@ final class DustRenderer {
 
     /** The new spawns once a tick, two draw calls a frame. */
     private static void drawResident(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, GpuBufferSlice fog) {
-        var target = ctx.gameRenderer().mainRenderTarget();
+        var target = Compat.target(ctx.gameRenderer());
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
@@ -102,7 +102,7 @@ final class DustRenderer {
 
     /** Everything written anew on this frame: 16 KiB blocks of 256 spawns, one draw call each. */
     private static void drawPerFrame(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, GpuBufferSlice fog) {
-        var target = ctx.gameRenderer().mainRenderTarget();
+        var target = Compat.target(ctx.gameRenderer());
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();

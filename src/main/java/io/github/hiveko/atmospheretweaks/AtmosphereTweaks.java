@@ -231,7 +231,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     private void tick(Minecraft client) {
         if (openSettings) {
             openSettings = false;
-            client.gui.setScreen(new SettingsScreen(null));
+            Compat.open(new SettingsScreen(null));
         }
         ClientLevel level = client.level;
         if (level != world) {
@@ -343,7 +343,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         boolean rings = Water.rainRings() && now.storm() > 0;
         if ((dust || haze.any() || rings) && work.free(ticks, rings)) {
             LocalPlayer player = client.player;
-            Vec3 eye = client.gameRenderer.mainCamera().position();
+            Vec3 eye = Compat.camera().position();
             // Only while no search runs: the places in a result are relative to the store's block.
             store.follow(Mth.floor(eye.x), Mth.floor(eye.y), Mth.floor(eye.z), ticks);
             work.start(new SpawnWork.Look(level, now, ticks, dust, haze, rings, settings.groundGrains, settings.stormGrains,

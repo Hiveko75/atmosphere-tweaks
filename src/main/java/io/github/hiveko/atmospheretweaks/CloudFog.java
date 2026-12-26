@@ -3,7 +3,6 @@ package io.github.hiveko.atmospheretweaks;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -33,12 +32,12 @@ final class CloudFog {
 
     /** What the clouds' fog colour has more (or less) than the fog colour of this frame; all zero in the morning. */
     static Vector3f shift(Minecraft client, ClientLevel level, float partial) {
-        CameraRenderState state = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        CameraRenderState state = Compat.cameraState();
         // Under water, in lava and in powder snow the fog has a colour of another kind.
         if (state.fogType != FogType.NONE && state.fogType != FogType.ATMOSPHERIC) return new Vector3f();
-        Camera camera = client.gameRenderer.mainCamera();
+        Camera camera = Compat.camera();
         float night = camera.entity() instanceof LivingEntity seeing && seeing.hasEffect(MobEffects.NIGHT_VISION)
-            && !seeing.hasEffect(MobEffects.DARKNESS) ? GameRenderer.nightVisionScale(seeing, partial) : 0;
+            && !seeing.hasEffect(MobEffects.DARKNESS) ? Compat.nightVision(seeing, partial) : 0;
         return shift(camera, state.fogData.color, night, client.options.getEffectiveRenderDistance(), level, partial);
     }
 

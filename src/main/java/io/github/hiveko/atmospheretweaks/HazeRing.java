@@ -168,7 +168,7 @@ public final class HazeRing {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return bands;
         try {
-            frame(client.gameRenderer.mainCamera(), client.level, fogColor);
+            frame(Compat.camera(), client.level, fogColor);
             long now = System.nanoTime();
             float seconds = lastFrame == 0 ? 0f : (now - lastFrame) / 1.0e9f;
             lastFrame = now;

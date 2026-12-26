@@ -19,8 +19,13 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -34,6 +39,7 @@ import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.attribute.GaussianSampler;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockAndLightGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -82,6 +88,28 @@ final class Compat {
 
     static void upload(NativeImage image, GpuTexture texture) {
         image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture);
+    }
+
+    static Camera camera() {
+        return Minecraft.getInstance().gameRenderer.mainCamera();
+    }
+
+    /** What the frame being drawn knows about its camera. */
+    static CameraRenderState cameraState() {
+        return Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+    }
+
+    static RenderTarget target(GameRenderer renderer) {
+        return renderer.mainRenderTarget();
+    }
+
+    /** How strong night vision is at the moment, 0 to 1. */
+    static float nightVision(LivingEntity seeing, float partial) {
+        return GameRenderer.nightVisionScale(seeing, partial);
+    }
+
+    static void open(Screen screen) {
+        Minecraft.getInstance().gui.setScreen(screen);
     }
 
     static boolean hasDepth(RenderTarget target) {

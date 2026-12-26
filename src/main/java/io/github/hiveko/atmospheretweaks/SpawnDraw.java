@@ -82,7 +82,7 @@ final class SpawnDraw {
     /** The kinds to draw, in the order of the buffer's rings. */
     void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span... spans) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
-        if (picture == null || !Compat.hasDepth(ctx.gameRenderer().mainRenderTarget()) || fog == null) return;
+        if (picture == null || !Compat.hasDepth(Compat.target(ctx.gameRenderer())) || fog == null) return;
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && buffer.fits()) {
             try {
                 draw(ctx, packet, spans, fog, true);
@@ -99,7 +99,7 @@ final class SpawnDraw {
     private record Call(GpuBufferSlice view, GpuBufferSlice spawns, int count) {}
 
     private void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span[] spans, GpuBufferSlice fog, boolean resident) {
-        var target = ctx.gameRenderer().mainRenderTarget();
+        var target = Compat.target(ctx.gameRenderer());
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();

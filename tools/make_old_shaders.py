@@ -11,6 +11,20 @@ import importlib.util, os, re, sys
 
 SOURCE = "src/main/resources/assets/atmosphere-tweaks/shaders"
 TARGET = "platform/blaze3d/resources/assets/atmosphere-tweaks/shaders"
+# 26.1.2 knows buffers of texels only with four bytes a texel: the shaders that read the mod's put four together.
+BYTES = "platform/mc26.1.2/resources/assets/atmosphere-tweaks/shaders"
+BYTE_TEXELS = """// Four texels of four bytes each as the four 32-bit numbers they were written from (the graphics card hands every byte
+// over as a share of 255).
+uint atmosphereNumber(samplerBuffer data, int index) {
+    uvec4 part = uvec4(texelFetch(data, index) * 255.0 + 0.5);
+    return part.x | part.y << 8 | part.z << 16 | part.w << 24;
+}
+
+uvec4 atmosphereTexel(samplerBuffer data, int index) {
+    return uvec4(atmosphereNumber(data, index * 4), atmosphereNumber(data, index * 4 + 1),
+        atmosphereNumber(data, index * 4 + 2), atmosphereNumber(data, index * 4 + 3));
+}
+"""
 
 
 def old(text):
@@ -36,6 +50,16 @@ def main():
             with open(os.path.join(TARGET, folder, file), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             count += 1
+            buffer = re.search(r"uniform usamplerBuffer (\w+);", text)
+            if buffer:
+                text = text.replace(buffer[0], "#moj_import <atmosphere-tweaks:byte_texels.glsl>\nuniform samplerBuffer " + buffer[1] + ";")
+                text = text.replace("texelFetch(" + buffer[1] + ",", "atmosphereTexel(" + buffer[1] + ",")
+                os.makedirs(os.path.join(BYTES, folder), exist_ok=True)
+                with open(os.path.join(BYTES, folder, file), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+    os.makedirs(os.path.join(BYTES, "include"), exist_ok=True)
+    with open(os.path.join(BYTES, "include/byte_texels.glsl"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(BYTE_TEXELS)
     print(count, "shader files for 26.2 and older")
 
 

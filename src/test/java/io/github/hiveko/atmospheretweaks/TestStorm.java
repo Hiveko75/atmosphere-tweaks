@@ -4,19 +4,14 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Random;
 
 /** Checks of the sandstorm's work in a piece of real desert ({@link TestWorld}), without a running game. */
@@ -141,7 +136,7 @@ public final class TestStorm {
             AABB box = grain.getBoundingBox();
             // Some start partly inside a block, as a grain can that starts close to a wall.
             if (inside(box)) inside++;
-            Vec3 game = Entity.collideBoundingBox(CollisionContext.positionContext(bottom + 0.035f), new Vec3(xa, ya, za), box, world, List.of());
+            Vec3 game = Compat.collide(new Vec3(xa, ya, za), box, world, bottom + 0.035f);
             Vec3 own = grain.collide(xa, ya, za);
             if (own == null) own = new Vec3(xa, ya, za);
             assert own.distanceTo(game) < 1.1e-7 : "case " + i + " at " + box + " by " + xa + " " + ya + " " + za + ": " + own + ", the game " + game;
@@ -156,7 +151,7 @@ public final class TestStorm {
     }
 
     private static boolean inside(AABB box) {
-        return world.getBlockCollisionsFromContext(CollisionContext.empty(), box.deflate(1e-6)).iterator().hasNext();
+        return world.getBlockCollisions(null, box.deflate(1e-6)).iterator().hasNext();
     }
 
     /** Whole flights in a storm: grains end on the ground or at walls, never inside a block, and all of them end. */

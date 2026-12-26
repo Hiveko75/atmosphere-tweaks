@@ -49,7 +49,7 @@ public final class Clouds {
             if (level == null) return;
             float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             // The sun angle the game's own sky uses for this frame, in radians.
-            float sunAngle = client.gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partial) * 0.017453292f;
+            float sunAngle = Compat.camera().attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partial) * 0.017453292f;
             Vector3f fog = eveningFog(client, level, partial);
             values = new FrameMemory(RenderSystem.getDevice().createCommandEncoder()).write(32L, bytes -> bytes
                 .putFloat((float) (sunAngle - Math.PI / 2))
