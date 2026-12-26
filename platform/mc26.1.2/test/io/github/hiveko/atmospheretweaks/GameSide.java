@@ -17,6 +17,11 @@ final class GameSide {
     /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
     static final boolean READS_HOOKS = false;
 
+    /** The game's classes that draw the rain, that keep a particle's picture and that keep its opacity. */
+    static final String RAIN_CLASS = "net/minecraft/client/renderer/WeatherEffectRenderer";
+    static final String PARTICLE_WITH_PICTURE = "net/minecraft/client/particle/SingleQuadParticle";
+    static final Class<?> PARTICLE_WITH_ALPHA = net.minecraft.client.particle.SingleQuadParticle.class;
+
     /** The method that draws the rain, and the call in it that takes the name of the rain's picture: owner, name, form. */
     static final String[] RAIN = {"render", "net/minecraft/client/renderer/texture/TextureManager", "getTexture",
         "(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;"};
@@ -28,6 +33,14 @@ final class GameSide {
     static final double ROUNDING = 3;
 
     private GameSide() {}
+
+    /** Whether the game takes a pack with this pack.mcmeta, and as made for this version. */
+    static boolean fits(com.google.gson.JsonObject file) {
+        var type = net.minecraft.server.packs.metadata.pack.PackMetadataSection.CLIENT_TYPE;
+        var formats = type.codec().parse(com.mojang.serialization.JsonOps.INSTANCE, file.get(type.name())).getOrThrow().supportedFormats();
+        return net.minecraft.server.packs.repository.PackCompatibility.forVersion(formats,
+            net.minecraft.SharedConstants.getCurrentVersion().packVersion(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)).isCompatible();
+    }
 
     /** What a pipeline is made of, by name; two of them are compared part by part. */
     static java.util.Map<String, Object> parts(RenderPipeline pipeline) {
@@ -88,6 +101,21 @@ final class GameSide {
             return new net.minecraft.world.level.biome.BiomeManager(this, 0L);
         }
 
+        private net.minecraft.world.level.chunk.PalettedContainerFactory containers;
+
+        void biomes(net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomes) {
+            containers = net.minecraft.world.level.chunk.PalettedContainerFactory.create(
+                new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(java.util.List.of(biomes)));
+        }
+
+        @Override public net.minecraft.world.level.chunk.PalettedContainerFactory palettedContainerFactory() {
+            return containers;
+        }
+
+        @Override public int getMinY() {
+            return -64;
+        }
+
         /** The time of this world, in ticks. */
         abstract long clock();
 
@@ -101,6 +129,22 @@ final class GameSide {
         @Override public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) {
             return elsewhere();
         }
+    }
+
+    /** The biome with the pale mist. */
+    static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome> PALE_GARDEN = net.minecraft.world.level.biome.Biomes.PALE_GARDEN;
+
+    static <T> net.minecraft.core.Holder.Reference<T> holder(net.minecraft.core.Registry<T> registry, net.minecraft.resources.ResourceKey<T> key) {
+        return registry.getOrThrow(key);
+    }
+
+    static net.minecraft.world.level.block.Block block(net.minecraft.resources.Identifier id) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(id);
+    }
+
+    /** Does light lose anything on its way through this block? */
+    static boolean darkens(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getLightDampening() > 0;
     }
 
     /** The block tags the checks need; without a server nothing else hands them out. */
@@ -157,11 +201,6 @@ final class GameSide {
 
     static void fill(net.minecraft.world.level.chunk.LevelChunk chunk, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> biome, null);
-    }
-
-    static net.minecraft.world.level.chunk.PalettedContainerFactory containers(net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomes) {
-        return net.minecraft.world.level.chunk.PalettedContainerFactory.create(
-            new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(List.of(biomes)));
     }
 
     static String read(Path resources, String path) {

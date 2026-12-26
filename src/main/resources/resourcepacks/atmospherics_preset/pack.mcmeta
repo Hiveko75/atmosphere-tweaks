@@ -1,7 +1,9 @@
 {
   "pack": {
     "description": {"translate": "config.atmosphere-tweaks.atmospherics_preset"},
-    "min_format": 104,
+    "pack_format": 34,
+    "supported_formats": [34, 104],
+    "min_format": 34,
     "max_format": 104
   }
 }

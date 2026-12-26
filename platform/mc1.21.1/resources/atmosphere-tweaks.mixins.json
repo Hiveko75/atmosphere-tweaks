@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.hiveko.atmospheretweaks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BubblePopParticleMixin",
+    "BubbleProviderMixin",
+    "WaterDropProviderMixin",
+    "QuadColorAccessor",
+    "ClientLevelMixin",
+    "FogRendererMixin",
+    "LevelRendererMixin",
+    "GlslPreprocessorMixin",
+    "ShaderInstanceMixin",
+    "SodiumShaderLoaderMixin",
+    "SodiumShaderInterfaceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

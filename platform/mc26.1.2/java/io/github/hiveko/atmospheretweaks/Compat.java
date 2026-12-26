@@ -30,16 +30,20 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.ARGB;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
@@ -51,6 +55,7 @@ import net.minecraft.world.level.BlockAndLightGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
@@ -119,6 +124,15 @@ final class Compat {
         return cameraState().fogData.color;
     }
 
+    static Vec3 place(Camera camera) {
+        return camera.position();
+    }
+
+    /** Has this dimension the sky of the Overworld? */
+    static boolean overworldSky(Level level) {
+        return level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD;
+    }
+
     /** The way the camera looks, as the game's fog asks for it. */
     static Vector3fc looking(Camera camera) {
         return camera.isPanoramicMode() ? camera.panoramicForwards() : camera.forwardVector();
@@ -138,6 +152,16 @@ final class Compat {
         return GameRenderer.getNightVisionScale(seeing, partial);
     }
 
+    /** The part of a tick that has passed, as the game draws its world with. */
+    static float partial() {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+    }
+
+    /** The rustle of dry grass. */
+    static SoundEvent dryGrass() {
+        return SoundEvents.DRY_GRASS;
+    }
+
     static void open(Screen screen) {
         Minecraft.getInstance().setScreen(screen);
     }
@@ -148,7 +172,7 @@ final class Compat {
 
     private static float partial(LevelRenderState state) {
         // The part of a tick the game draws its world with; this version keeps it out of the state it draws from.
-        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        return partial();
     }
 
     private static int maxTexels;
@@ -226,6 +250,11 @@ final class Compat {
         pass.draw(0, count);
     }
 
+    /** Memory for a mesh of at most this many bytes. */
+    static ByteBufferBuilder bytes(int size) {
+        return ByteBufferBuilder.exactlySized(size);
+    }
+
     static BufferBuilder triangles(ByteBufferBuilder bytes, VertexFormat format) {
         return new BufferBuilder(bytes, VertexFormat.Mode.TRIANGLES, format);
     }
@@ -285,6 +314,24 @@ final class Compat {
 
     static RandomSource random() {
         return RandomSource.createThreadLocalInstance();
+    }
+
+    static TextureAtlas particlePictures() {
+        return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
+    }
+
+    static TextureAtlas blockPictures() {
+        return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+    }
+
+    /** What an atlas hands out for a picture it does not have. */
+    static TextureAtlasSprite missing(TextureAtlas atlas) {
+        return atlas.missingSprite();
+    }
+
+    /** White with this opacity. */
+    static int white(float opacity) {
+        return ARGB.white(opacity);
     }
 
     /** How the game draws a particle with a picture of a block. */

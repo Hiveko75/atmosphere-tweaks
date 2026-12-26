@@ -68,6 +68,10 @@ public final class TestHooks {
         }
         for (Object target : targets) {
             ClassNode game = read((String) target);
+            if (game == null && all(mixin.visibleAnnotations, mixin.invisibleAnnotations).stream().anyMatch(n -> n.desc.endsWith("/Pseudo;"))) {
+                System.out.println("not looked at: " + mixin.name + ", which is for another mod (" + target + ")");
+                continue;
+            }
             if (game == null) {
                 WRONG.add(mixin.name + ": no class " + target);
                 continue;

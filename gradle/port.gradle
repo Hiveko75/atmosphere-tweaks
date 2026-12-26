@@ -8,6 +8,8 @@ new File(root, "versions/${mc}.properties").withInputStream { v.load(it) }
 ext.v = v
 
 def folders = v.folders.split(' ') as List
+/** Files of src/main/java or a shared folder of platform/ that this version has no use for. */
+def without = (v.without ?: '').tokenize(' ').collect { "io/github/hiveko/atmospheretweaks/${it}.java".toString() }
 def renames = new File(root, "versions/${mc}.renames")
 def ported = layout.buildDirectory.dir("ported/${mc}")
 def base = new File(root, 'src/main')
@@ -37,6 +39,7 @@ def port = { String kind ->
         inputs.files(from.findAll { it.isDirectory() }.collect { fileTree(it) }).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.files(renames).optional()
         inputs.property('folders', folders)
+        inputs.property('without', without)
         outputs.dir(out)
         doLast {
             def dest = out.get().asFile
@@ -44,7 +47,7 @@ def port = { String kind ->
             def names = kind == 'java' && renames.isFile() ? renames.readLines().findAll { it.contains('=') }.collect { it.trim().split('=') } : []
             from.findAll { it.isDirectory() }.eachWithIndex { dir, i ->
                 fileTree(dir).visit { f ->
-                    if (f.directory) return
+                    if (f.directory || f.relativePath.pathString in without) return
                     def target = new File(dest, f.relativePath.pathString)
                     target.parentFile.mkdirs()
                     if (i == 0 && names) target.setText(renamed(f.file.getText('UTF-8'), names), 'UTF-8')

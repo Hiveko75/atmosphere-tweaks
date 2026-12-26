@@ -14,4 +14,3 @@ net.minecraft.client.renderer.state.level.CameraRenderState=net.minecraft.client
 net.minecraft.client.renderer.state.level.QuadParticleRenderState=net.minecraft.client.renderer.state.QuadParticleRenderState
 net.minecraft.util.LightCoordsUtil=net.minecraft.client.renderer.LightTexture
 getLightCoords=getLightColor
-getLightDampening=getLightBlock

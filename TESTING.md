@@ -3,6 +3,30 @@
 Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
 settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
+## The other Minecraft versions, 26 December 2026
+
+The source for 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.1 was written this day. **None of the five has run in the game, and
+no jar was built.** Checked without the game, on Linux:
+
+| Check | Result |
+| --- | --- |
+| Every version compiled with Gradle against its own Minecraft, Fabric API and Mod Menu | no errors; the source Gradle puts together is the one the tests below ran on |
+| `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater`, `TestStorm` and `TestHooks` on 26.4.1, 26.3, 26.2, 26.1.2 and 1.21.11, each with that version's own classes, blocks, biomes and pipelines | all pass. `TestHooks` looks up every hooked class, method, field and call in the version's jar |
+| The shaders of 26.2, 26.1.2 and 1.21.11 (OpenGL) compiled and linked with the game's includes on Mesa's software driver | 14 of 14 pairs in each |
+| `TestDust`, `TestWater`, `TestStorm` and `TestHooks` on 1.21.1 | pass; 32 hooks, two of them in Sodium 0.8.13 |
+| `TestDrawing` on 1.21.1: what the mod draws there, in a real OpenGL 4.5 context on Mesa's software driver | ten pipelines compile; dust, haze, rain rings, the sky disc with its band, the haze ring and End Veil are drawn without an OpenGL error and leave the game's state as it was; `gpu_upload=tick` and `frame` give the same picture, and so do `end_veil_stars=texture` and `tables`; ten of the game's shaders and Sodium's terrain shader compile with the fog of the air |
+| The colours and distances the 1.21.1 hooks hand to the game, in a desert at four times of day, dry and in a thunderstorm | the table's numbers; with the setting off the game's own values come back untouched. The blend between biomes is the game's at 500 random places |
+| The pack with the settings for Atmospherics, read with each version's own code | taken as made for that version. It was only marked for 26.4 before |
+
+Found on the way and corrected in 26.4.1 too: dust, haze and rain rings did not move with view bobbing, the tilt of a
+hit and nausea, because the game puts those into the projection only at the moment it draws. Test build 24 and the ones
+before it still have that.
+
+Not tried: the mod together with the other mods of each pack. Read from its classes: Better End Sky, which the 1.21.11 and
+1.21.1 packs have, draws the End sky itself and keeps the game from drawing its own, so End Veil does not show while it
+is installed. Better Clouds, in all packs from 1.21.1 to 26.4, draws its own clouds; what it takes over of the mod's cloud
+colour was not looked at.
+
 ## Rewrite of 25 December 2026
 
 The sandstorm was rewritten to follow the reference pack's storm (see [README.md](README.md)). **It has not run in the game.** What was checked without the game, on Linux with JDK 25:

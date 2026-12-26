@@ -55,19 +55,23 @@ public final class SettingsScreen extends OptionsSubScreen {
                 settings.sunInRain = on;
                 settings.save();
             }));
-            row(toggle("black_rain", () -> settings.blackRain, on -> {
-                settings.blackRain = on;
+            if (BlackRain.AVAILABLE) {
+                row(toggle("black_rain", () -> settings.blackRain, on -> {
+                    settings.blackRain = on;
+                    settings.save();
+                }));
+            }
+        }
+        if (Clouds.AVAILABLE) {
+            row(toggle("soft_clouds", () -> settings.softClouds, on -> {
+                settings.softClouds = on;
+                settings.save();
+            }));
+            row(toggle("cloud_light", () -> settings.cloudLight, on -> {
+                settings.cloudLight = on;
                 settings.save();
             }));
         }
-        row(toggle("soft_clouds", () -> settings.softClouds, on -> {
-            settings.softClouds = on;
-            settings.save();
-        }));
-        row(toggle("cloud_light", () -> settings.cloudLight, on -> {
-            settings.cloudLight = on;
-            settings.save();
-        }));
         row(toggle("rain", () -> settings.rainLook, on -> {
             settings.rainLook = on;
             settings.save();

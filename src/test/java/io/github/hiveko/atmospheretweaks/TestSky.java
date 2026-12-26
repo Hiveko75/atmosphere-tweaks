@@ -548,7 +548,7 @@ public final class TestSky {
             gameIndices = count.getInt(renderer);
         }
         assert game[0] != null && gameIndices > 0;
-        java.nio.ByteBuffer same = field(1500, 1f), own = field(Stars.ROLLS, Stars.SIZE);
+        java.nio.ByteBuffer same = field(1500, 1f), own = field(StarField.ROLLS, StarField.SIZE);
         assert same.equals(game[0]) : "the game's star field is built another way than the mod's";
         int stars = own.remaining() / 48, gameStars = game[0].remaining() / 48;
         assert gameIndices == gameStars * 6 : gameIndices + " indices for " + gameStars + " stars";
@@ -568,7 +568,7 @@ public final class TestSky {
     }
 
     private static java.nio.ByteBuffer field(int rolls, float size) {
-        try (var bytes = com.mojang.blaze3d.vertex.ByteBufferBuilder.exactlySized(rolls * 48); var mesh = Stars.mesh(bytes, rolls, size)) {
+        try (var bytes = com.mojang.blaze3d.vertex.ByteBufferBuilder.exactlySized(rolls * 48); var mesh = StarField.mesh(bytes, rolls, size)) {
             java.nio.ByteBuffer data = mesh.vertexBuffer();
             assert mesh.drawState().indexCount() == data.remaining() / 48 * 6;
             return java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip();

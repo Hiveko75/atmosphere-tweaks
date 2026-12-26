@@ -1,10 +1,5 @@
 package io.github.hiveko.atmospheretweaks;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -18,13 +13,19 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.ARGB;
+
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The haze ring: a soft band of colour around the horizon, per biome, from the resource packs'
@@ -108,7 +109,7 @@ public final class HazeRing {
         long now = System.currentTimeMillis();
         if (now - biomeCheckedAt >= BIOME_MS) {
             biomeCheckedAt = now;
-            biome = level.getBiome(camera.blockPosition()).unwrapKey()
+            biome = level.getBiome(BlockPos.containing(Compat.place(camera))).unwrapKey()
                     .map(key -> key.identifier().toString()).orElse(null);
         }
     }
@@ -315,11 +316,11 @@ public final class HazeRing {
 
     private static GpuBuffer band(boolean up, boolean oneSide) {
         float[] corners = corners(up, oneSide);
-        try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(BAND_VERTICES * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
+        try (ByteBufferBuilder bytes = Compat.bytes(BAND_VERTICES * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
             BufferBuilder builder = Compat.triangles(bytes, DefaultVertexFormat.POSITION_COLOR);
             for (int corner : triangleList()) {
                 int at = corner * 4;
-                builder.addVertex(corners[at], corners[at + 1], corners[at + 2]).setColor(ARGB.white(corners[at + 3]));
+                builder.addVertex(corners[at], corners[at + 1], corners[at + 2]).setColor(Compat.white(corners[at + 3]));
             }
             return upload(builder, (up ? "Atmosphere Tweaks haze band up" : "Atmosphere Tweaks haze band down") + (oneSide ? " (one side)" : ""));
         }

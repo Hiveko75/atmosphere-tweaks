@@ -9,13 +9,12 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
-import io.github.hiveko.atmospheretweaks.mixin.QuadColorAccessor;
 
+import io.github.hiveko.atmospheretweaks.mixin.QuadColorAccessor;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -55,11 +54,11 @@ public final class Water {
      * (the atlas could not take them) the game's own drops and bubbles stay as they are.
      */
     static void tick(Minecraft client) {
-        TextureAtlas atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
+        TextureAtlas atlas = Compat.particlePictures();
         TextureAtlasSprite bubble = atlas.getSprite(Identifier.parse("atmosphere-tweaks:bubble"));
         Sprites now = sprites;
         if (now != null && now.bubble == bubble) return;
-        TextureAtlasSprite missing = atlas.missingSprite();
+        TextureAtlasSprite missing = Compat.missing(atlas);
         TextureAtlasSprite[] drops = new TextureAtlasSprite[DROPS], pops = new TextureAtlasSprite[POPS];
         boolean complete = bubble != missing;
         for (int i = 0; i < DROPS; i++) complete &= (drops[i] = atlas.getSprite(Identifier.parse("atmosphere-tweaks:rain_" + i))) != missing;
@@ -158,7 +157,7 @@ public final class Water {
             return frames[random.nextInt(frames.length)];
         }
 
-        @Override
+        // Not marked as an override: 1.21.1 does not ask for it.
         public TextureAtlasSprite first() {
             return frames[0];
         }

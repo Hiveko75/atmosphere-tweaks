@@ -8,13 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.attribute.EnvironmentAttribute;
-import net.minecraft.world.attribute.EnvironmentAttributeLayer;
-import net.minecraft.world.attribute.EnvironmentAttributeSystem;
-import net.minecraft.world.attribute.EnvironmentAttributes;
-import net.minecraft.world.attribute.SpatialAttributeInterpolator;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
@@ -336,26 +330,6 @@ public final class Sky {
         for (Fade fade : fades) fade.forget();
     }
 
-    /** Called by the mixin when the game has put together a client world's own layers. */
-    public static void addLayers(EnvironmentAttributeSystem.Builder builder, Level level) {
-        add(builder, level, EnvironmentAttributes.SKY_COLOR, SKY);
-        add(builder, level, EnvironmentAttributes.FOG_COLOR, FOG);
-        add(builder, level, EnvironmentAttributes.FOG_START_DISTANCE, FOG_START);
-        add(builder, level, EnvironmentAttributes.FOG_END_DISTANCE, FOG_END);
-        add(builder, level, EnvironmentAttributes.STAR_BRIGHTNESS, STARS);
-        add(builder, level, EnvironmentAttributes.SUNRISE_SUNSET_COLOR, SUNRISE);
-        add(builder, level, EnvironmentAttributes.CLOUD_COLOR, CLOUDS);
-    }
-
-    private static <T> void add(EnvironmentAttributeSystem.Builder builder, Level level, EnvironmentAttribute<T> attribute, int value) {
-        if (!attribute.isPositional()) {
-            AtmosphereTweaks.LOG.warn("The game's value {} does not depend on the place; the mod leaves it alone", NAMES[value]);
-            return;
-        }
-        EnvironmentAttributeLayer.Positional<T> layer = (base, place, interpolator) -> apply(level, value, base, place, interpolator != null);
-        builder.addPositionalLayer(attribute, layer);
-    }
-
     @SuppressWarnings("unchecked")
     static synchronized <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
         Table table = active;
@@ -416,6 +390,15 @@ public final class Sky {
             AtmosphereTweaks.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
             return base;
         }
+    }
+
+    /** Has any biome around the place a formula for this value, so that the mod's colour is the one to be seen there? */
+    static synchronized boolean covers(Level level, int value, Vec3 place) {
+        Table table = active;
+        if (table == null) return false;
+        look(level, table, place, true);
+        for (int i = 0; i < sourceCount; i++) if (sources[i][value] != null) return true;
+        return false;
     }
 
     /** Works out a value in every biome around the place and puts them together by their weights. */
@@ -497,7 +480,7 @@ public final class Sky {
         sampledAt = place;
         sourceCount = 0;
         sampledWhole = true;
-        boolean overworldSky = level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD;
+        boolean overworldSky = Compat.overworldSky(level);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         if (!blended) {
             at.set((int) Math.floor(place.x), (int) Math.floor(place.y), (int) Math.floor(place.z));

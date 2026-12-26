@@ -1,6 +1,6 @@
 # Atmosphere Tweaks
 
-Client-side mod for Minecraft Java 26.4.1, 26.3, 26.2, 26.1.2 and 1.21.11 on Fabric, one jar for each. It brings the effects of the Atmosphere resource pack that
+Client-side mod for Minecraft Java 26.4.1, 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.1 on Fabric, one jar for each. It brings the effects of the Atmosphere resource pack that
 need Polytone there, without Polytone: sky, fog and cloud colours per biome, soft clouds with the sun's and the
 moon's light on them, dust and sandstorms, haze in the Nether, the End and five Overworld biomes, rain rings on
 water, rain and bubbles in the colour of their biome, and the End Veil sky. The amounts, speeds, colours and lifetimes are the pack's numbers; textures,
@@ -242,19 +242,35 @@ tick's new spawns are dropped, and after 40 failures in a row the search moves t
 `versions/<version>.properties` names the folders a version takes, the later one first where both have a file.
 `versions/<version>.renames` lists the classes and methods that only have another name there.
 
-| | 26.4.1 | 26.3 | 26.2 | 26.1.2 | 1.21.11 |
-| --- | --- | --- | --- | --- | --- |
-| Tried in the game | yes | no | no | no | no |
-| Java | 25 | 25 | 25 | 25 | 21 |
-| Fabric API | 0.170.0 | 0.170.0 | 0.161.2 | 0.155.5 | 0.141.7 |
+| | 26.4.1 | 26.3 | 26.2 | 26.1.2 | 1.21.11 | 1.21.1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tried in the game | yes | no | no | no | no | no |
+| Java | 25 | 25 | 25 | 25 | 21 | 21 |
+| Fabric API | 0.170.0 | 0.170.0 | 0.161.2 | 0.155.5 | 0.141.7 | 0.116.19 |
 
-Everything the mod does is in all of them. The haze of the sulfur caves exists from 26.2 on, because the biome does.
+From 1.21.11 on, everything the mod does is in all of them. The sulfur caves exist from 26.2 on and the ice caves from
+26.4 on, so their haze and colours do too.
+
+Minecraft 1.21.1 draws its sky, fog and clouds in another way than the versions after it, and some things the mod
+changes do not exist there. What is different in 1.21.1:
+
+- **No soft clouds and no sun and moon light on the clouds.** The two switches are not shown. The clouds get the mod's
+  colour, but how opaque they are is fixed in that version, so they are not fainter in the desert and the badlands either.
+- **Fog.** From 1.21.6 on the game has two fogs, one in the air and one at the edge of the view; 1.21.1 only has the
+  second. The mod adds the first to the game's shaders and to Sodium's terrain shader. The edge of the view keeps the
+  fog of 1.21.1, and the two are laid over each other, where the newer versions take the stronger one. So the view gets
+  a little foggier where both are at work.
+- **No black rain**, because there is no pale garden, and therefore no mist of the pale garden.
+- **No End flash**, which is newer, and no rustle of dry grass, whose sound is newer as well.
+
+All the rest is there: dust and sandstorms with tumbleweeds, rain rings, the rain look, bubbles, the haze, sky, fog and
+star colours, the haze ring, the sun and the moon in the rain, and End Veil.
 
 ## Build with Gradle
 
-`bash .github/mc-gradle.sh 26.4 build -Pmc=26.4` (or 26.3, 26.2, 26.1.2) and `./gradlew -p mc1.21.11 build` make one jar
-each; they need JDK 25. The workflow "Build" on GitHub makes all of them and is started by hand only. The test programs
-in `src/test` and `platform/*/test` are not part of it.
+`bash .github/mc-gradle.sh 26.4 build -Pmc=26.4` (or 26.3, 26.2, 26.1.2), `./gradlew -p mc1.21.11 build` and
+`./gradlew -p mc1.21.1 build` make one jar each; they need JDK 25. The workflow "Build" on GitHub makes all of them and
+is started by hand only. The test programs in `src/test` and `platform/*/test` are not part of it.
 
 ## Build from a local Modrinth installation
 

@@ -18,6 +18,9 @@ import org.joml.Vector3f;
  * them over in a small block of values of its own.
  */
 public final class Clouds {
+    /** Whether the mod has soft clouds for this Minecraft version. */
+    static final boolean AVAILABLE = true;
+
     private static volatile boolean soft, light;
     private static boolean failed, fogFailed;
     private static GpuBufferSlice values;

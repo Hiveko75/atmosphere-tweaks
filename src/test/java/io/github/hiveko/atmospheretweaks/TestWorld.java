@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
@@ -77,15 +76,12 @@ final class TestWorld {
 
     static final class Level extends GameSide.BlankLevel {
         Chunks chunks;
-        PalettedContainerFactory containers;
         long clock;
         net.minecraft.world.level.dimension.DimensionType type;
 
         @Override public ClientChunkCache getChunkSource() { return chunks; }
-        @Override public PalettedContainerFactory palettedContainerFactory() { return containers; }
-        @Override Holder<Biome> elsewhere() { return registry.getOrThrow(Biomes.PLAINS); }
+        @Override Holder<Biome> elsewhere() { return GameSide.holder(registry, Biomes.PLAINS); }
         @Override public int getHeight() { return 384; }
-        @Override public int getMinY() { return -64; }
         @Override public long getGameTime() { return 1000; }
         @Override public boolean isClientSide() { return true; }
         @Override long clock() { return clock; }
@@ -139,7 +135,7 @@ final class TestWorld {
             if (!sky) return 0;
             for (int y = level.top(pos.getX(), pos.getZ()) - 1; y >= pos.getY(); y--) {
                 BlockState state = level.getBlockState(new BlockPos(pos.getX(), y, pos.getZ()));
-                if (state.getLightDampening() > 0 || state.useShapeForLightOcclusion()) return 0;
+                if (GameSide.darkens(state) || state.useShapeForLightOcclusion()) return 0;
             }
             return 15;
         }
@@ -161,7 +157,7 @@ final class TestWorld {
         Map<Block, Set<TagKey<Block>>> tags = new HashMap<>();
         for (TagKey<Block> tag : GameSide.tags()) {
             for (Identifier id : members(tag.location(), new LinkedHashSet<>())) {
-                tags.computeIfAbsent(BuiltInRegistries.BLOCK.getValue(id), block -> new HashSet<>()).add(tag);
+                tags.computeIfAbsent(GameSide.block(id), block -> new HashSet<>()).add(tag);
             }
         }
         var bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
@@ -192,7 +188,7 @@ final class TestWorld {
             var lookup = GameSide.vanilla().lookupOrThrow(Registries.BIOME);
             registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
             for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA,
-                    Biomes.OCEAN, Biomes.PALE_GARDEN, Biomes.THE_END)) {
+                    Biomes.OCEAN, GameSide.PALE_GARDEN, Biomes.THE_END)) {
                 registry.register(key, lookup.getOrThrow(key).value(), RegistrationInfo.BUILT_IN);
             }
             registry.freeze();
@@ -201,12 +197,12 @@ final class TestWorld {
             for (ResourceKey<Biome> key : registry.registryKeySet()) {
                 List<TagKey<Biome>> tags = key == Biomes.BADLANDS ? List.of(BiomeTags.IS_BADLANDS)
                     : key == Biomes.SAVANNA ? List.of(BiomeTags.IS_SAVANNA) : List.of();
-                bind.invoke(registry.getOrThrow(key), tags);
+                bind.invoke(GameSide.holder(registry, key), tags);
             }
         }
         Level level = blank(Level.class);
-        level.containers = GameSide.containers(registry);
-        Holder<Biome> everywhere = registry.getOrThrow(biome);
+        level.biomes(registry);
+        Holder<Biome> everywhere = GameSide.holder(registry, biome);
         level.chunks = blank(Chunks.class);
         level.chunks.all = new LevelChunk[(2 * RADIUS + 1) * (2 * RADIUS + 1)];
         level.chunks.light = blank(Light.class);

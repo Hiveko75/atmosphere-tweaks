@@ -1,0 +1,473 @@
+package io.github.hiveko.atmospheretweaks;
+
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import io.github.hiveko.atmospheretweaks.gl.FrameValues;
+import io.github.hiveko.atmospheretweaks.gl.RenderPipeline;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL13C;
+import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL30C;
+import org.lwjgl.system.MemoryUtil;
+
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+import java.util.regex.Pattern;
+
+/**
+ * Draws with the mod's own OpenGL code for 1.21.1 in a window of the kind the game opens, on a computer without a screen
+ * under xvfb-run with a software driver: every shader compiles, both ways to hand over the spawns give the same picture,
+ * nothing raises an OpenGL error, and what the game keeps track of is as it was. With a folder in -Dpictures the pictures
+ * are written there. Also compiles every shader of the game whose fog function the mod adds to.
+ */
+public final class TestDrawing {
+    private static final int SIZE = 512;
+    private static TextureTarget target;
+    private static final Matrix4f PROJECTION = new Matrix4f().perspective((float) Math.toRadians(70), 1, 0.05f, 1024);
+
+    public static void main(String[] args) throws Exception {
+        TestWorld.Level level = TestWorld.create(Biomes.DESERT, TestWorld::desert);
+        window();
+        game(level);
+        shaders();
+        gameShaders();
+        particles();
+        sky(level);
+        colours(level);
+        blend();
+        System.out.println("Everything the mod draws in 1.21.1 was drawn without an OpenGL error");
+    }
+
+    /** The window hints of the game (Window.<init>, read in 1.21.1): OpenGL 3.2, core, forward compatible. */
+    private static void window() {
+        if (!GLFW.glfwInit()) throw new AssertionError("no window system; run under xvfb-run");
+        GLFW.glfwDefaultWindowHints();
+        GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, 0);
+        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, 3);
+        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 2);
+        GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, 1);
+        GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
+        long window = GLFW.glfwCreateWindow(SIZE, SIZE, "test", 0, 0);
+        assert window != 0;
+        GLFW.glfwMakeContextCurrent(window);
+        GL.createCapabilities();
+        RenderSystem.initRenderThread();
+        System.out.println(GL11C.glGetString(GL11C.GL_VERSION) + ", " + GL11C.glGetString(GL11C.GL_RENDERER));
+    }
+
+    private static void set(Class<?> type, Object on, String name, Object value) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(on, value);
+    }
+
+    /** Light 0 to 15 of blocks to the right, of the sky downwards. */
+    static class Light extends LightTexture {
+        int id;
+
+        private Light() {
+            super(null, null);
+        }
+
+        @Override public void turnOnLightLayer() { RenderSystem.setShaderTexture(2, id); }
+        @Override public void turnOffLightLayer() { RenderSystem.setShaderTexture(2, 0); }
+    }
+
+    private static final Camera CAMERA = TestWorld.blank(Camera.class);
+
+    private static void game(TestWorld.Level level) throws Exception {
+        target = new TextureTarget(SIZE, SIZE, true, false);
+        Light light = TestWorld.blank(Light.class);
+        light.id = GL11C.glGenTextures();
+        GlStateManager._bindTexture(light.id);
+        ByteBuffer pixels = MemoryUtil.memAlloc(16 * 16 * 4);
+        for (int i = 0; i < 256; i++) {
+            int bright = 40 + 13 * Math.max(i & 15, i >> 4);
+            pixels.putInt(i * 4, 0xFF000000 | bright << 16 | bright << 8 | bright);
+        }
+        GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR);
+        GL11C.glTexImage2D(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA8, 16, 16, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+        GlStateManager._bindTexture(0);
+        Minecraft game = TestWorld.blank(Minecraft.class);
+        GameRenderer renderer = TestWorld.blank(GameRenderer.class);
+        set(GameRenderer.class, renderer, "lightTexture", light);
+        set(GameRenderer.class, renderer, "mainCamera", CAMERA);
+        set(Camera.class, CAMERA, "position", new Vec3(0.5, 72, 0.5));
+        set(Minecraft.class, game, "gameRenderer", renderer);
+        set(Minecraft.class, game, "mainRenderTarget", target);
+        set(Minecraft.class, game, "level", level);
+        set(Minecraft.class, game, "timer", new net.minecraft.client.DeltaTracker.Timer(20, 0, x -> x));
+        level.type = GameSide.vanilla().lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE)
+            .getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD).value();
+        set(net.minecraft.client.multiplayer.ClientLevel.class, level, "effects", new net.minecraft.client.renderer.DimensionSpecialEffects.OverworldEffects());
+        set(Minecraft.class, null, "instance", game);
+        RenderPipeline.files = id -> {
+            String text = GameSide.read(Path.of("src/main/resources"), "assets/" + id.getNamespace() + "/shaders/" + id.getPath());
+            assert text != null : id;
+            return text;
+        };
+    }
+
+    private static final ResourceManager FILES = (ResourceManager) java.lang.reflect.Proxy.newProxyInstance(TestDrawing.class.getClassLoader(),
+        new Class<?>[]{ResourceManager.class}, (self, method, values) -> {
+            if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(self, method, values);
+            if (!method.getName().equals("getResource")) throw new UnsupportedOperationException(method.getName());
+            ResourceLocation id = (ResourceLocation) values[0];
+            Path file = Path.of("src/main/resources/assets", id.getNamespace(), id.getPath());
+            return Files.isRegularFile(file) ? Optional.of(new Resource(null, () -> Files.newInputStream(file))) : Optional.empty();
+        });
+
+    private static void noError(String where) {
+        int error = GL11C.glGetError();
+        assert error == 0 : where + ": OpenGL error " + Integer.toHexString(error);
+    }
+
+    /** Every pipeline of the mod compiles and links with this driver; the texts are written out as well. */
+    private static void shaders() throws Exception {
+        var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.DRAW.pipeline, HazeRenderer.DRAW.residentPipeline,
+            RainRingRenderer.DRAW.pipeline, RainRingRenderer.DRAW.residentPipeline, SkyBand.pipeline(), HazeRing.pipeline(),
+            EndVeilRenderer.pipeline(), EndVeilRenderer.starTexturePipeline());
+        for (RenderPipeline pipeline : all) {
+            GameSide.compile(pipeline, Path.of("src/main/resources"), false, java.util.Set.of("Projection"));
+            pipeline.ready();
+        }
+        noError("compiling");
+        System.out.println(all.size() + " pipelines of the mod compile and link");
+    }
+
+    /** The game's own shaders with the fog of the air in them, and Sodium's terrain shader where its jar is at hand. */
+    private static void gameShaders() throws Exception {
+        String fog = GameSide.read(Path.of("none"), "assets/minecraft/shaders/include/fog.glsl");
+        String more = AirFog.game(fog);
+        assert more != null && more.contains("AtmosphereAirFog") && AirFog.game(more) == null : more;
+        int count = 0;
+        for (String name : List.of("rendertype_solid", "rendertype_cutout", "rendertype_translucent", "rendertype_entity_solid", "particle", "position",
+                "position_tex_color", "rendertype_clouds", "rendertype_lines", "rendertype_entity_translucent", "rendertype_text")) {
+            String text = GameSide.read(Path.of("none"), "assets/minecraft/shaders/core/" + name + ".fsh");
+            assert text != null : name;
+            boolean uses = text.contains("#moj_import <fog.glsl>");
+            text = text.replace("#moj_import <fog.glsl>", more.replaceFirst("#version \\d+", ""));
+            text = Pattern.compile("#moj_import <\\w+\\.glsl>").matcher(text).replaceAll("");
+            compile(GL20C.GL_FRAGMENT_SHADER, text, name);
+            if (uses) count++;
+        }
+        System.out.println(count + " of the game's shaders compile with the fog of the air");
+        String terrain = GameSide.read(Path.of("none"), "assets/sodium/shaders/blocks/block_layer_opaque.fsh");
+        if (terrain != null) {
+            String own = AirFog.sodium(terrain);
+            assert own.contains("AtmosphereAirFog") && AirFog.sodium(own).equals(own) : own;
+            for (String define : new String[]{"#define USE_FOG\n", "", "#define USE_FOG\n#define USE_FRAGMENT_DISCARD\n"}) {
+                String text = Pattern.compile("#import <sodium:([\\w/.]+)>").matcher(own).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
+                    GameSide.read(Path.of("none"), "assets/sodium/shaders/" + m.group(1)).replaceFirst("#version .*", "")));
+                text = text.replaceFirst("#version .*", "");
+                compile(GL20C.GL_FRAGMENT_SHADER, "#version 330 core\n#define MAX_TEXTURE_LOD_BIAS 4\n" + define + text, "Sodium's terrain");
+            }
+            System.out.println("Sodium's terrain shader compiles with the fog of the air");
+        }
+    }
+
+    private static void compile(int kind, String text, String name) {
+        int shader = GL20C.glCreateShader(kind);
+        GL20C.glShaderSource(shader, text.strip());
+        GL20C.glCompileShader(shader);
+        assert GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS) == 1 : name + ": " + GL20C.glGetShaderInfoLog(shader) + "\n" + text;
+        GL20C.glDeleteShader(shader);
+    }
+
+    private static void begin(float r, float g, float b) {
+        FrameValues.nextFrame();
+        target.setClearColor(r, g, b, 1);
+        target.clear(false);
+        target.bindWrite(true);
+        // As the game has it after its particles.
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+        RenderSystem.activeTexture(GL13C.GL_TEXTURE0);
+    }
+
+    private static byte[] picture(String name) throws Exception {
+        noError(name);
+        target.bindRead();
+        ByteBuffer pixels = MemoryUtil.memAlloc(SIZE * SIZE * 4);
+        GL11C.glGetTexImage(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pixels);
+        byte[] out = new byte[SIZE * SIZE * 4];
+        pixels.get(0, out);
+        MemoryUtil.memFree(pixels);
+        target.unbindRead();
+        String folder = System.getProperty("pictures");
+        if (folder != null && name != null) {
+            Files.createDirectories(Path.of(folder));
+            var image = new java.awt.image.BufferedImage(SIZE, SIZE, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int i = 0; i < SIZE * SIZE; i++) image.setRGB(i % SIZE, SIZE - 1 - i / SIZE, (out[4 * i] & 255) << 16 | (out[4 * i + 1] & 255) << 8 | out[4 * i + 2] & 255);
+            javax.imageio.ImageIO.write(image, "png", Path.of(folder, name.replace(' ', '_') + ".png").toFile());
+        }
+        return out;
+    }
+
+    private static int changed(byte[] picture) {
+        int count = 0;
+        for (int i = 4; i < picture.length; i += 4) if (picture[i] != picture[0] || picture[i + 1] != picture[1] || picture[i + 2] != picture[2]) count++;
+        return count;
+    }
+
+    /** What the game expects after its particles, asked of the driver itself. */
+    private static void asBefore(String where, boolean sky) {
+        assert GL11C.glIsEnabled(GL11C.GL_DEPTH_TEST) && GL11C.glIsEnabled(GL11C.GL_CULL_FACE) && GL11C.glIsEnabled(GL11C.GL_BLEND) == sky : where;
+        assert GL11C.glGetBoolean(GL11C.GL_DEPTH_WRITEMASK) != sky && GL11C.glGetInteger(GL11C.GL_DEPTH_FUNC) == GL11C.GL_LEQUAL : where;
+        assert GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM) == 0 && GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING) == 0 : where;
+        assert GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE) == GL13C.GL_TEXTURE0 && GlStateManager._getActiveTexture() == GL13C.GL_TEXTURE0 : where;
+        assert GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING) == target.frameBufferId : where;
+        noError(where);
+    }
+
+    private static void fill(SpawnStore.Batch batch, int count, Random random, boolean ground, float... rest) {
+        for (int i = 0; i < count; i++) {
+            int at = batch.next();
+            batch.data[at] = random.nextFloat() * 30 - 15;
+            batch.data[at + 1] = ground ? -3 : random.nextFloat() * 10 - 4;
+            batch.data[at + 2] = random.nextFloat() * 30 - 32;
+            for (int k = 0; k < rest.length; k++) if (!Float.isNaN(rest[k])) batch.data[at + 4 + k] = rest[k];
+        }
+    }
+
+    private static void particles() throws Exception {
+        Random random = new Random(5);
+        HazeRenderer.DRAW.reload(FILES);
+        RainRingRenderer.DRAW.reload(FILES);
+        assert HazeRenderer.DRAW.ready() && RainRingRenderer.DRAW.ready();
+        noError("the pictures");
+        RenderSystem.setShaderFogColor(0.7f, 0.6f, 0.4f, 1);
+        RenderSystem.setShaderFogStart(100);
+        RenderSystem.setShaderFogEnd(120);
+        io.github.hiveko.atmospheretweaks.gl.RenderSystem.frame(PROJECTION);
+        byte[][][] seen = new byte[2][3][];
+        for (boolean resident : new boolean[]{true, false}) {
+            random.setSeed(5);
+            AtmosphereTweaks.settings().residentBuffers = resident;
+            SpawnStore store = new SpawnStore();
+            store.follow(40, 200, 40, 1000);
+            float born = store.time(1000);
+            SpawnStore.Batch dust = new SpawnStore.Batch(), haze = new SpawnStore.Batch(), rings = new SpawnStore.Batch();
+            // speed 3, life; colour 3, seed; light 2
+            fill(dust, 900, random, false, 0, 0, 0, 100, 1, 0.85f, 0.6f, 7, 240, 240);
+            fill(haze, 60, random, false, 0, 0, 0, 3, 0.9f, 0.3f, 0.4f, 0, 240, 240, 1, 120);
+            fill(rings, 300, random, true, 0, 0, 0, 12, 0.7f, 0.7f, 0.8f, 0, 240, 240);
+            store.open.add(dust, born);
+            store.deep.add(haze, born);
+            store.rings.add(rings, born);
+            SpawnStore.Packet packet = store.packet(1006);
+            Scene scene = new Scene(null, new Matrix4f(), new Vec3(store.x + 0.5, store.y, store.z + 0.5), 0.5f);
+            Runnable[] draws = {() -> DustRenderer.draw(scene, packet), () -> HazeRenderer.draw(scene, packet), () -> RainRingRenderer.draw(scene, packet)};
+            String[] names = {"dust", "haze", "rain rings"};
+            for (int i = 0; i < 3; i++) {
+                begin(0.2f, 0.3f, 0.5f);
+                draws[i].run();
+                asBefore(names[i], false);
+                seen[resident ? 0 : 1][i] = picture(resident ? names[i] : names[i] + " per frame");
+            }
+        }
+        String[] names = {"dust", "haze", "rain rings"};
+        for (int i = 0; i < 3; i++) {
+            int drawn = changed(seen[0][i]);
+            assert drawn > 300 : names[i] + ": only " + drawn + " pixels";
+            assert java.util.Arrays.equals(seen[0][i], seen[1][i]) : names[i] + ": the two ways differ";
+            System.out.println(names[i] + ": " + drawn + " pixels, the same from the buffer that stays and written anew");
+        }
+        DustRenderer.BUFFER.close();
+        noError("closing");
+    }
+
+    private static void sky(TestWorld.Level level) throws Exception {
+        level.clock = 12500;
+        SkyBand.set(true);
+        RenderSystem.setShaderFogColor(0.75f, 0.35f, 0.2f, 1);
+        RenderSystem.setShaderColor(0.3f, 0.4f, 0.7f, 1);
+        VertexBuffer disc = disc();
+        // Looking west, a little up.
+        Matrix4f view = new Matrix4f().rotateX((float) Math.toRadians(-20)).rotateY((float) Math.toRadians(-90));
+        begin(0, 0, 0);
+        RenderSystem.depthMask(false);
+        boolean drawn = SkyColours.disc(disc, view);
+        assert drawn : "the sky disc was left to the game";
+        asBefore("sky disc", true);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        byte[] band = picture("sky band");
+        assert changed(band) > SIZE * SIZE / 4;
+        // Low in the sky the fog colour, high up the sky colour.
+        int low = at(band, 256, 256 - 110), high = at(band, 256, 500);
+        assert near(low, 0.75, 0.35, 0.2, 40) : Integer.toHexString(low);
+        assert near(high, 0.3, 0.4, 0.7, 3) : Integer.toHexString(high);
+
+        // The haze ring over that sky, with the settings file of the mod.
+        HazeSettings ring = new HazeSettings();
+        try (var in = Files.newBufferedReader(Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere/haze.json"))) {
+            ring.add(in, "the mod");
+        }
+        set(HazeRing.class, null, "settings", ring);
+        set(HazeRing.class, null, "packsCheckedAt", Long.MAX_VALUE / 2);
+        begin(0, 0, 0);
+        RenderSystem.depthMask(false);
+        RenderSystem.setShaderColor(0.3f, 0.4f, 0.7f, 1);
+        assert SkyColours.disc(disc, view);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        for (int i = 0; i < 3; i++) {
+            // The ring comes in over the first frames.
+            Compat.ring(view, PROJECTION, 0);
+            Thread.sleep(1100);
+        }
+        begin(0, 0, 0);
+        RenderSystem.depthMask(false);
+        RenderSystem.setShaderColor(0.3f, 0.4f, 0.7f, 1);
+        assert SkyColours.disc(disc, view);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        Compat.ring(view, PROJECTION, 0);
+        asBefore("haze ring", true);
+        byte[] ringed = picture("haze ring");
+        int more = 0;
+        for (int i = 0; i < ringed.length; i++) if (Math.abs((ringed[i] & 255) - (band[i] & 255)) > 8) more++;
+        assert more > 20000 : "the haze ring changed only " + more + " values";
+
+        EndVeilRenderer.reload(FILES);
+        begin(0, 0, 0);
+        assert SkyColours.endSky(view) : "the End sky was left to the game";
+        asBefore("End Veil", true);
+        byte[] end = picture("end veil");
+        assert changed(end) > SIZE * SIZE / 2;
+        AtmosphereTweaks.settings().endVeilStarTables = true;
+        begin(0, 0, 0);
+        assert SkyColours.endSky(view);
+        assert java.util.Arrays.equals(end, picture("end veil from tables")) : "the two ways to hand over the stars differ";
+        AtmosphereTweaks.settings().endVeilStarTables = false;
+        System.out.println("The sky disc with its band and End Veil are drawn; the stars are the same from the picture and the tables");
+    }
+
+    private static float field(String name) throws ReflectiveOperationException {
+        Field field = AirFog.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getFloat(null);
+    }
+
+    /** What the hooks hand to the game in a desert: the table's own numbers, at four times of day, dry and in a storm. */
+    private static void colours(TestWorld.Level level) throws Exception {
+        java.util.Map<String, Sky.Table> tables;
+        try (var in = Files.newBufferedReader(Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere/sky.json"))) {
+            tables = Sky.read(com.google.gson.JsonParser.parseReader(in).getAsJsonObject());
+        }
+        Sky.Program[] desert = tables.get("sky_plain_clouds").biomes.get("minecraft:desert");
+        double[] v = new double[4], own = new double[4];
+        for (int time : new int[]{1000, 6000, 12500, 18000}) {
+            for (float rain : new float[]{0, 1}) {
+                level.clock = time;
+                level.setRainLevel(rain);
+                level.setThunderLevel(rain);
+                Sky.use(tables);
+                Sky.choose(true, false, false);
+                double wet = 0.5 * level.getRainLevel(1) + 0.5 * level.getThunderLevel(1);
+                desert[Sky.SKY].run(time, wet, v, own);
+                same(SkyColours.sky(new Vec3(0.1, 0.2, 0.3)), own);
+                desert[Sky.CLOUDS].run(time, wet, v, own);
+                same(SkyColours.clouds(new Vec3(0.1, 0.2, 0.3)), own);
+                desert[Sky.FOG].run(time, wet, v, own);
+                Vec3 sky = SkyColours.skyInFog(new Vec3(1, 1, 1), 1);
+                double dark = 1 - 0.5 * level.getThunderLevel(1);
+                assert Math.abs(sky.x - (1 - 0.5 * level.getRainLevel(1)) * dark) < 1e-6 && Math.abs(sky.z - (1 - 0.4 * level.getRainLevel(1)) * dark) < 1e-6 : sky;
+                same(SkyColours.fog(new Vec3(0.1, 0.2, 0.3)), own);
+                assert SkyColours.darkening(0.7f) == 0;
+                double[] brightness = {0.4 * (1 - level.getRainLevel(1)), 0, 0, 0};
+                desert[Sky.STARS].run(time, wet, brightness, own);
+                float left = 1 - level.getRainLevel(1);
+                assert left > 0 ? Math.abs(SkyColours.stars(0.4f, 1) * left - own[0]) < 0.004 : SkyColours.stars(0.4f, 1) == 0 : time + " " + rain;
+                SkyColours.fogDistances(CAMERA, FogRenderer.FogMode.FOG_TERRAIN);
+                desert[Sky.FOG_START].run(time, wet, v, own);
+                assert Math.abs(field("from") - own[0]) < 0.02 : field("from") + " " + own[0];
+                desert[Sky.FOG_END].run(time, wet, v, own);
+                assert Math.abs(field("to") - own[0]) < 0.02 : field("to") + " " + own[0];
+                System.out.println("desert, time " + time + (rain > 0 ? ", thunderstorm" : ", dry") + ": fog in the air from " + field("from") + " to " + field("to"));
+                SkyColours.fogDistances(CAMERA, FogRenderer.FogMode.FOG_SKY);
+                assert field("to") == 0;
+                assert !SkyColours.thick(true) && !SkyColours.thick(false);
+            }
+        }
+        level.setRainLevel(0);
+        level.setThunderLevel(0);
+        Sky.choose(false, false, false);
+        Vec3 game = new Vec3(0.1, 0.2, 0.3);
+        assert SkyColours.sky(game) == game && SkyColours.fog(game) == game && SkyColours.clouds(game) == game && SkyColours.skyInFog(game, 1) == game;
+        assert SkyColours.darkening(0.7f) == 0.7f && SkyColours.thick(true) && SkyColours.sunrise(null) == null && SkyColours.stars(0.4f, 1) == 0.4f;
+        System.out.println("The hooks hand over the table's numbers; with the setting off everything is the game's");
+    }
+
+    private static void same(Vec3 seen, double[] own) {
+        assert Math.abs(seen.x - own[0]) < 0.003 && Math.abs(seen.y - own[1]) < 0.003 && Math.abs(seen.z - own[2]) < 0.003 : seen + " " + java.util.Arrays.toString(own);
+    }
+
+    /** The blend between biomes looks at the same places with the same shares as the game's (CubicSampler). */
+    private static void blend() {
+        Random random = new Random(3);
+        for (int i = 0; i < 500; i++) {
+            Vec3 at = new Vec3(random.nextDouble() * 2000 - 1000, random.nextDouble() * 200 - 60, random.nextDouble() * 2000 - 1000);
+            net.minecraft.util.CubicSampler.Vec3Fetcher places = (x, y, z) -> new Vec3(Math.sin(x * 1.3 + z), Math.cos(y * 0.7 + x), Math.sin(z * 2.1 - y));
+            // As the game asks it (ClientLevel.getSkyColor).
+            Vec3 game = net.minecraft.util.CubicSampler.gaussianSampleVec3(at.subtract(2, 2, 2).scale(0.25), places);
+            double[] sum = new double[4];
+            Compat.cells(at, (x, y, z, weight) -> {
+                Vec3 value = places.fetch(x >> 2, y >> 2, z >> 2);
+                sum[0] += value.x * weight;
+                sum[1] += value.y * weight;
+                sum[2] += value.z * weight;
+                sum[3] += weight;
+            });
+            assert new Vec3(sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]).distanceTo(game) < 1e-9 : at + " " + game;
+        }
+        System.out.println("500 places: the blend between biomes is the game's");
+    }
+
+    private static int at(byte[] picture, int x, int y) {
+        int i = (y * SIZE + x) * 4;
+        return (picture[i] & 255) << 16 | (picture[i + 1] & 255) << 8 | picture[i + 2] & 255;
+    }
+
+    private static boolean near(int rgb, double r, double g, double b, int steps) {
+        return Math.abs((rgb >> 16) - r * 255) <= steps && Math.abs((rgb >> 8 & 255) - g * 255) <= steps && Math.abs((rgb & 255) - b * 255) <= steps;
+    }
+
+    /** The game's sky disc (LevelRenderer.buildSkyDisc, read in 1.21.1): a fan 16 above the camera, 512 wide. */
+    private static VertexBuffer disc() {
+        var builder = new com.mojang.blaze3d.vertex.BufferBuilder(new com.mojang.blaze3d.vertex.ByteBufferBuilder(1024),
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION);
+        builder.addVertex(0, 16, 0);
+        for (int i = -180; i <= 180; i += 45) builder.addVertex(512 * (float) Math.cos(i * 0.017453292f), 16, 512 * (float) Math.sin(i * 0.017453292f));
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        buffer.bind();
+        buffer.upload(builder.buildOrThrow());
+        VertexBuffer.unbind();
+        return buffer;
+    }
+}

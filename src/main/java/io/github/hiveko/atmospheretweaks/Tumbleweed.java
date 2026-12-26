@@ -2,7 +2,6 @@ package io.github.hiveko.atmospheretweaks;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -10,6 +9,7 @@ import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -23,7 +23,7 @@ import java.util.Optional;
  * so texture packs change it too. An ordinary particle of the game. It does its own collisions, because the game
  * never moves a particle again once the ground has stopped it.
  */
-final class Tumbleweed extends SingleQuadParticle {
+final class Tumbleweed extends Quad {
     static final ParticleLimit LIMIT = new ParticleLimit(8);
     /** The middle of the bush above the bottom of its box. */
     private static final float MIDDLE = 0.38f;
@@ -168,7 +168,7 @@ final class Tumbleweed extends SingleQuadParticle {
     @Override
     public void extract(QuadParticleRenderState state, Camera camera, float partial) {
         if (quadSize <= 0.001f) return;
-        Vec3 eye = camera.position();
+        Vec3 eye = Compat.place(camera);
         float px = (float) (Mth.lerp(partial, xo, x) - eye.x());
         float py = (float) (Mth.lerp(partial, yo, y) - eye.y()) + MIDDLE;
         float pz = (float) (Mth.lerp(partial, zo, z) - eye.z());

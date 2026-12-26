@@ -1,14 +1,9 @@
 package io.github.hiveko.atmospheretweaks;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import net.minecraft.util.RandomSource;
-import org.joml.Matrix3f;
-import org.joml.Vector3f;
 
 /**
  * The Overworld's stars, part of "Sky, fog and colours": about twice as many as the game's, each at 70 % of its size
@@ -16,11 +11,6 @@ import org.joml.Vector3f;
  * the game's star draw; the game's field stays untouched and is back as soon as the setting is off.
  */
 public final class Stars {
-    /** How many times a star is rolled; about half of the rolls become stars. The game rolls 1500 times. */
-    static final int ROLLS = 2996;
-    /** Times the size the game rolls for a star. */
-    static final float SIZE = 0.7f;
-
     private static GpuBuffer buffer;
     private static int indices;
     private static boolean on, failed;
@@ -30,8 +20,8 @@ public final class Stars {
     /** The setting. Makes the star field the first time it is wanted; called on the client tick, outside any pass. */
     static void set(boolean wanted) {
         if (wanted && buffer == null && !failed) {
-            try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(ROLLS * 4 * DefaultVertexFormat.POSITION.getVertexSize());
-                 MeshData mesh = mesh(bytes, ROLLS, SIZE)) {
+            try (ByteBufferBuilder bytes = Compat.bytes(StarField.BYTES);
+                 MeshData mesh = StarField.mesh(bytes, StarField.ROLLS, StarField.SIZE)) {
                 buffer = RenderSystem.getDevice().createBuffer(() -> "Atmosphere Tweaks stars", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
                 indices = mesh.drawState().indexCount();
             } catch (RuntimeException | LinkageError e) {
@@ -49,30 +39,5 @@ public final class Stars {
 
     public static int indexCount(int game) {
         return on ? indices : game;
-    }
-
-    /**
-     * The game's star field (SkyRenderer.buildStars, read in 26.4.1) with another number of rolls and another size.
-     * The seed and the order of the rolls are the game's, so its own stars are all there and the others are added.
-     */
-    static MeshData mesh(ByteBufferBuilder bytes, int rolls, float size) {
-        RandomSource random = Compat.random(10842L);
-        BufferBuilder builder = Compat.quads(bytes, DefaultVertexFormat.POSITION);
-        for (int i = 0; i < rolls; i++) {
-            float x = random.nextFloat() * 2f - 1f;
-            float y = random.nextFloat() * 2f - 1f;
-            float z = random.nextFloat() * 2f - 1f;
-            float half = (0.15f + random.nextFloat() * 0.1f) * size;
-            float length = x * x + y * y + z * z;
-            if (length <= 0.010000001f || length >= 1f) continue;
-            Vector3f middle = new Vector3f(x, y, z).normalize(100f);
-            float turn = (float) (random.nextDouble() * (float) Math.PI * 2.0);
-            Matrix3f facing = new Matrix3f().rotateTowards(new Vector3f(middle).negate(), new Vector3f(0f, 1f, 0f)).rotateZ(-turn);
-            builder.addVertex(new Vector3f(half, -half, 0f).mul(facing).add(middle));
-            builder.addVertex(new Vector3f(half, half, 0f).mul(facing).add(middle));
-            builder.addVertex(new Vector3f(-half, half, 0f).mul(facing).add(middle));
-            builder.addVertex(new Vector3f(-half, -half, 0f).mul(facing).add(middle));
-        }
-        return builder.buildOrThrow();
     }
 }

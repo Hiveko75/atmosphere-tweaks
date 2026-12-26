@@ -143,8 +143,9 @@ final class GroundEmitter {
         if (look.windSounds() && thunder > 0.5f && random.nextFloat() < 0.02f && free(level, 2, 2)) {
             sound(result, cx, cy + between(1, 4), cz, STRONG, SoundSource.WEATHER, 0.3f);
         }
-        if (storm < 0.05f && random.nextFloat() < 0.0008f && free(level, 2, 2)) {
-            sound(result, cx, cy + 1, cz, SoundEvents.DRY_GRASS, SoundSource.AMBIENT, 1f);
+        SoundEvent rustle = Compat.dryGrass();
+        if (storm < 0.05f && rustle != null && random.nextFloat() < 0.0008f && free(level, 2, 2)) {
+            sound(result, cx, cy + 1, cz, rustle, SoundSource.AMBIENT, 1f);
         }
     }
 

@@ -77,11 +77,17 @@ public final class TestWater {
         try (var packs = Files.list(Path.of("src/main/resources/resourcepacks"))) {
             assert packs.map(p -> p.getFileName().toString()).toList().equals(List.of("atmospherics_preset"));
         }
+        // The game reads texts, and so a pack's description, only once it knows its version and its registries.
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        try (var in = Files.newBufferedReader(Path.of("src/main/resources/resourcepacks/atmospherics_preset/pack.mcmeta"))) {
+            assert GameSide.fits(com.google.gson.JsonParser.parseReader(in).getAsJsonObject()) : "the pack for Atmospherics is not for this version";
+        }
         System.out.println("Rain and bubble pictures lie under the mod's own name; one resource pack is left, for Atmospherics");
 
         // The game's code at the places the hooks name.
         List<String> asked = new ArrayList<>();
-        calls("net/minecraft/client/renderer/WeatherEffectRenderer", GameSide.RAIN[0],
+        calls(GameSide.RAIN_CLASS, GameSide.RAIN[0],
             GameSide.RAIN[1], GameSide.RAIN[2], GameSide.RAIN[3], asked);
         assert asked.equals(List.of("RAIN_LOCATION", "SNOW_LOCATION")) : asked;
         String pops = "(Lnet/minecraft/client/particle/SpriteSet;)V";
@@ -89,10 +95,10 @@ public final class TestWater {
             "net/minecraft/client/particle/BubblePopParticle", "setSpriteFromAge", pops, null) == 1;
         assert calls("net/minecraft/client/particle/BubblePopParticle", "tick",
             "net/minecraft/client/particle/BubblePopParticle", "setSpriteFromAge", pops, null) == 1;
-        assert declares("net/minecraft/client/particle/SingleQuadParticle", "setSprite",
+        assert declares(GameSide.PARTICLE_WITH_PICTURE, "setSprite",
             "(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;)V");
         assert Identifier.withDefaultNamespace("textures/environment/rain.png").equals(Water.GAME_STREAKS);
-        assert constant("net/minecraft/client/renderer/WeatherEffectRenderer", "textures/environment/rain.png");
+        assert constant(GameSide.RAIN_CLASS, "textures/environment/rain.png");
         System.out.println("The game asks for its rain and snow pictures once each per frame; a popping bubble picks its picture in two places");
     }
 

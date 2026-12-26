@@ -1,7 +1,6 @@
 package io.github.hiveko.atmospheretweaks;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleLimit;
@@ -24,7 +23,7 @@ import java.util.Optional;
  * blocks its way touches, its box is worked out from its place when it is needed, and its light is looked up once a
  * tick and not once for every picture.
  */
-abstract class Grain extends SingleQuadParticle {
+abstract class Grain extends Quad {
     /** Half the edge of the square: one pixel of a block texture. */
     static final float SIZE = 0.03125f;
     /** The square is drawn this far above the bottom of its box, so a grain on the ground does not sink into it. */

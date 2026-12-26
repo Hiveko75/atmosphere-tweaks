@@ -124,7 +124,7 @@ public final class TestDust {
         y.setAccessible(true);
         Field xd = Particle.class.getDeclaredField("xd");
         xd.setAccessible(true);
-        Field alpha = net.minecraft.client.particle.SingleQuadParticle.class.getDeclaredField("alpha");
+        Field alpha = GameSide.PARTICLE_WITH_ALPHA.getDeclaredField("alpha");
         alpha.setAccessible(true);
         Air calm = AtmosphereTweaks.air();   // no game is running: -0.12 blocks per tick towards the west
 
@@ -188,7 +188,7 @@ public final class TestDust {
         removed.setAccessible(true);
         Field xd = Particle.class.getDeclaredField("xd");
         xd.setAccessible(true);
-        Field alpha = net.minecraft.client.particle.SingleQuadParticle.class.getDeclaredField("alpha");
+        Field alpha = GameSide.PARTICLE_WITH_ALPHA.getDeclaredField("alpha");
         alpha.setAccessible(true);
         Field x = Particle.class.getDeclaredField("x");
         x.setAccessible(true);

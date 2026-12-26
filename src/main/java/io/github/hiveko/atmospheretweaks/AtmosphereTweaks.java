@@ -9,7 +9,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -323,7 +322,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         boolean rings = Water.rainRings() && now.storm() > 0;
         if ((dust || haze.any() || rings) && work.free(ticks, rings)) {
             LocalPlayer player = client.player;
-            Vec3 eye = Compat.camera().position();
+            Vec3 eye = Compat.place(Compat.camera());
             // Only while no search runs: the places in a result are relative to the store's block.
             store.follow(Mth.floor(eye.x), Mth.floor(eye.y), Mth.floor(eye.z), ticks);
             work.start(new SpawnWork.Look(level, now, ticks, dust, haze, rings, settings.groundGrains, settings.stormGrains,
@@ -336,13 +335,13 @@ public final class AtmosphereTweaks implements ClientModInitializer {
 
     /** The pictures for new particles from the game's atlases, or null while the atlas lacks the mod's. */
     private SpawnWork.Pictures pictures(Minecraft client) {
-        TextureAtlas atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
+        TextureAtlas atlas = Compat.particlePictures();
         TextureAtlasSprite grain = atlas.getSprite(GRAIN);
-        if (grain == atlas.missingSprite()) {
+        if (grain == Compat.missing(atlas)) {
             if (!missingWarned) LOG.warn("Particle texture {} is missing: no grains", GRAIN);
             missingWarned = true;
             return null;
         }
-        return new SpawnWork.Pictures(grain, client.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(DEAD_BUSH));
+        return new SpawnWork.Pictures(grain, Compat.blockPictures().getSprite(DEAD_BUSH));
     }
 }

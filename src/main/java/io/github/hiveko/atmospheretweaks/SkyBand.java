@@ -50,7 +50,7 @@ public final class SkyBand {
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;
         if (level == null) return null;
-        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float partial = Compat.partial();
         float ticks = Math.floorMod(Compat.time(level), 24000L) + partial;
         return new Vector3f(redTime(ticks), HazeRing.wanted() ? sunSide(ticks) : 0f, 0f);
     }
