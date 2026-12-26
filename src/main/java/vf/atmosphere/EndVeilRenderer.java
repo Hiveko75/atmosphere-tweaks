@@ -39,13 +39,10 @@ import org.joml.Vector4f;
  * the picture avoids.
  */
 public final class EndVeilRenderer {
-    static final String PACK_ID = "vf_atmosphere:end_veil";
-    private static final Identifier ENABLED = Identifier.parse("vf_atmosphere:end_veil/enabled.json");
     private static final Identifier VANILLA_SHADER = Identifier.withDefaultNamespace("core/position_tex_color");
     private static final Identifier TABLES = Identifier.parse("vf_atmosphere:shaders/include/end_veil_tables.glsl");
     /** The define that makes the shader read the stars from the picture. */
     static final String STAR_TEXTURE = "END_VEIL_STAR_TEXTURE";
-    private static volatile boolean enabled;
     private static volatile boolean failed;
     private static GpuTexture starTexture;
     private static GpuTextureView starView;
@@ -62,14 +59,15 @@ public final class EndVeilRenderer {
 
     private EndVeilRenderer() {}
 
-    // Always available under the mod namespace, even during a pack reload; the built-in pack is only a switch.
+    /**
+     * The shaders and the star tables lie under the mod's own name and are always there. The star picture is made
+     * whether or not End Veil is switched on (it is 64 pixels wide and a few rows high), so the switch needs no reload.
+     */
     static void reload(ResourceManager resources) {
-        enabled = resources.getResource(ENABLED).isPresent();
         failed = false;
         flashFailed = false;
         drawingWithStarTexture = false;
         closeStarTexture();
-        if (!enabled) return;
         try {
             String shader;
             try (Reader in = resources.getResourceOrThrow(TABLES).openAsReader()) {
@@ -141,7 +139,7 @@ public final class EndVeilRenderer {
     public static RenderPipeline select(RenderPipeline vanilla) {
         drawingWithStarTexture = false;
         drawingVeil = false;
-        if (!enabled || failed || Iris.active()) return vanilla;
+        if (!Atmosphere.settings().endVeil || failed || Iris.active()) return vanilla;
         // The original draw calls bindDefaultUniforms, including Globals (GameTime).
         if (RenderSystem.getGlobalSettingsUniform() == null) return vanilla;
         if (!compatible(vanilla)) return vanilla;

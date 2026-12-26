@@ -38,13 +38,8 @@ import java.util.Map;
  */
 public final class Sky {
     private static final Identifier TABLE = Identifier.parse("vf_atmosphere:atmosphere/sky.json");
-    /**
-     * The resource pack inside the mod that switches sky, fog and colours. It holds this marker and the haze ring's
-     * colours for the mod Presentation Tweaks; the table itself is always there.
-     */
-    static final String PACK_ID = "vf_atmosphere:sky_and_fog";
-    private static final Identifier ENABLED = Identifier.parse("vf_atmosphere:sky_and_fog/enabled.json");
-    private static volatile boolean enabled;
+    // Whether the table is used is the setting "Sky, fog and colours" (Settings.skyAndFog); the table itself is
+    // always there.
 
     /** The values, in the order of the table file. */
     static final int SKY = 0, FOG = 1, FOG_START = 2, FOG_END = 3, STARS = 4, SUNRISE = 5, CLOUDS = 6, VALUES = 7;
@@ -204,7 +199,6 @@ public final class Sky {
 
     /** Reads the table file again. Without it the game's own values stay. */
     static void reload(ResourceManager resources) {
-        enabled = resources.getResource(ENABLED).isPresent();
         try (Reader in = resources.getResourceOrThrow(TABLE).openAsReader()) {
             tables = read(JsonParser.parseReader(in).getAsJsonObject());
         } catch (Exception e) {
@@ -268,11 +262,6 @@ public final class Sky {
 
     static boolean active() {
         return active != null;
-    }
-
-    /** "Sky, fog and colours" is switched on. */
-    static boolean enabled() {
-        return enabled;
     }
 
     private static synchronized void forget() {

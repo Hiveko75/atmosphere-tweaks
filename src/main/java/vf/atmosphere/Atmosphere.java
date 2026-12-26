@@ -27,9 +27,10 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
  * Atmosphere effects without Polytone. Dust and sandstorms in deserts, badlands and savannas: light in clear
  * weather, a storm in rain, stronger in thunder. Rain rings on water, rain and bubbles in the colour of their
  * biome, an animated End sky. Client-only. The grains that collide, the tumbleweeds and the rain rings are
- * ordinary particles of the game; the dust in the air is drawn by this mod. Five small mixins colour the game's
- * rain drops and bubbles as they are made; nothing hooks the particle engine. No calls into AsyncParticles, no
- * worker threads of its own.
+ * ordinary particles of the game; the dust in the air is drawn by this mod. Five small mixins give the game's
+ * rain drops and bubbles a grey picture and their colour as they are made; nothing hooks the particle engine. No
+ * calls into AsyncParticles, no worker threads of its own. Every part is a setting of the mod; the only resource
+ * pack inside it holds the settings for the mod Atmospherics, which reads them from resource packs.
  */
 public final class Atmosphere implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("Atmosphere");
@@ -111,15 +112,9 @@ public final class Atmosphere implements ClientModInitializer {
         LOG.info("Atmosphere 0.1.0, dust and sandstorms {}, AsyncParticles {}", settings.sandstorm ? "on" : "off",
             FabricLoader.getInstance().getModContainer("asyncparticles")
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("absent"));
-        // Textures and presets ship as resource packs inside the mod. End Veil uses its existing pack as a
-        // switch only, so all four can be switched from either settings screen.
-        FabricLoader.getInstance().getModContainer("vf_atmosphere").ifPresent(mod -> {
-            pack(mod, Water.RAIN_LOOK, "rain", PackActivationType.DEFAULT_ENABLED);
-            pack(mod, Water.BUBBLES, "bubbles", PackActivationType.DEFAULT_ENABLED);
-            pack(mod, EndVeilRenderer.PACK_ID, "end_veil", PackActivationType.DEFAULT_ENABLED);
-            pack(mod, Sky.PACK_ID, "sky_and_fog", PackActivationType.DEFAULT_ENABLED);
-            pack(mod, ATMOSPHERICS_PRESET, "atmospherics_preset", PackActivationType.NORMAL);
-        });
+        // The one resource pack inside the mod: Atmospherics takes its settings from resource packs only.
+        FabricLoader.getInstance().getModContainer("vf_atmosphere").ifPresent(mod ->
+            pack(mod, ATMOSPHERICS_PRESET, "atmospherics_preset", PackActivationType.NORMAL));
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(Identifier.parse("vf_atmosphere:settings"),
             (ResourceManagerReloadListener) manager -> {
                 EndVeilRenderer.reload(manager);
@@ -130,6 +125,8 @@ public final class Atmosphere implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
             literal("atmosphere").executes(c -> {
                 settings.load();
+                // The file may have been changed by hand: work out again which parts are on.
+                settingsChanged();
                 c.getSource().sendFeedback(status());
                 return 1;
             }).then(literal("on").executes(c -> {
@@ -176,6 +173,7 @@ public final class Atmosphere implements ClientModInitializer {
     /** Works out again which effects are on: after resource packs were loaded and after a setting changed. */
     static void settingsChanged() {
         packsLoaded = true;
+        HazeRing.settingsChanged();
     }
 
     private Component status() {
@@ -225,8 +223,10 @@ public final class Atmosphere implements ClientModInitializer {
             // Sky, fog and colours: not where the resource pack sets them through Polytone, and not beside Atmospherics.
             // The clouds: not where the resource pack replaces the game's cloud shaders for Polytone.
             Clouds.set(settings.softClouds && !packDraws, settings.cloudLight && !packDraws);
-            Sky.choose(Sky.enabled() && !packDraws && !atmosphericsInstalled(), Clouds.inUse(), settings.cloudLight && !packDraws);
+            Sky.choose(settings.skyAndFog && !packDraws && !atmosphericsInstalled(), Clouds.inUse(), settings.cloudLight && !packDraws);
         }
+        // In a world only: before the first resource load has finished there is no particle atlas to ask.
+        if (level != null) Water.tick(client);
         if (level == null || client.player == null || failed) {
             frame = null;
             return;

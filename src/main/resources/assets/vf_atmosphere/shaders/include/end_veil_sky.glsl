@@ -66,9 +66,9 @@ float evWave(float time, float turns, float seed) {
     float angle = EV_TAU * seed;
     return sin(EV_TAU * fract(time*turns) + angle) - sin(angle);
 }
-#ifdef END_VEIL_PACK_PILLARS
-// The resource pack's pillars: thin, low, fixed in place, pulsing a little. Kept for tools/compare_end_veil.py,
-// which compares everything else of this sky with the pack's shader pixel by pixel.
+#ifdef END_VEIL_PACK_LOOK
+// The resource pack's look: its pillars (thin, low, fixed in place, pulsing a little) and no nebula below the
+// horizon. Kept for tools/compare_end_veil.py, which compares this sky with the pack's shader pixel by pixel.
 float evPillars(float az, float height, float time) {
     if (abs(height) >= 0.58) return 0.0;
     float light = 0.0;
@@ -118,7 +118,9 @@ float evPillars(float az, float height, float time) {
 }
 #endif
 
-vec3 evVeil(vec3 r, float time) {
+// For the End flash: cloud, how much nebula lies in this direction (0 in a gap, about 1 in a thick part);
+// cover, the same without the dust's fine structure: the smooth outline of where a nebula is, gaps included.
+vec3 evVeil(vec3 r, float time, out float cloud, out float cover) {
     float y = r.y;
     float az = dot(r.xz,r.xz)>1e-12 ? atan(r.x,r.z) : 0.0;
     float theta = EV_TAU*time;
@@ -141,9 +143,31 @@ vec3 evVeil(vec3 r, float time) {
     float veil = strength*rim*dust*dust;
     float tint = 0.5+0.5*sin(az*3.0+warp*2.0+1.9);
     float wisps = evBell((y-0.24)/0.48)*(0.48+0.42*warp+0.14*grain);
-    return vec3(12,6,26) + under*vec3(27,10,36) + horizon*vec3(57,19,76)
+    vec3 sky = vec3(12,6,26) + under*vec3(27,10,36) + horizon*vec3(57,19,76)
          + distant*vec3(24,10,24) + pillars*vec3(67,39,78) + wisps*vec3(20,8,36)
          + veil*vec3(46.0+59.0*tint,24.0+41.0*(1.0-tint),104.0);
+    cloud = veil;
+    cover = strength*rim;
+#ifndef END_VEIL_PACK_LOOK
+    // The mod's second nebula (26 December 2026), below the horizon: the same kind of band as the one above, on a
+    // line of its own, strong and weak in other places and tinted in another rhythm, so it is no mirror image.
+    // It reads the dust fields that are worked out above anyway, which are different down there. Its middle
+    // never comes closer to the horizon than 9 degrees; what it would spill upwards fades out between 7 degrees
+    // below and 5 degrees above the horizon, so the sky above that is as it was.
+    float lineLow = 0.44+0.20*sin(2.0*az-1.3)+0.085*cos(3.0*az+2.2);
+    float dLow = -y-lineLow+0.102*warp+0.054*lace;
+    float strengthLow = (0.58+0.36*cos(3.0*az+1.7)+0.15*sin(5.0*az+0.4))*smoothstep(0.0,0.2,1.0-abs(y));
+    float rimLow = 0.64*evBell(dLow/0.079)+0.42*evBell((dLow-0.135)/0.05)+0.26*evBell((dLow+0.07)/0.23);
+    float tintLow = 0.5+0.5*sin(az*3.0+warp*2.0+4.3);
+    float wispsLow = evBell((y+0.30)/0.42)*(0.48+0.42*warp+0.14*grain);
+    float coverLow = (1.0-smoothstep(-0.12,0.08,y))*strengthLow*rimLow;
+    float veilLow = coverLow*dust*dust;
+    sky += veilLow*vec3(46.0+59.0*tintLow,24.0+41.0*(1.0-tintLow),104.0)
+         + (1.0-smoothstep(-0.12,0.08,y))*wispsLow*vec3(20,8,36);
+    cloud += veilLow;
+    cover += coverLow;
+#endif
+    return sky;
 }
 
 // Inverse of EndVeil.face. Compute derivatives before choosing a face.
@@ -199,42 +223,59 @@ vec3 evStars(vec3 r, float pixel, float time) {
     return result;
 }
 
-// The End flash as light from behind the veil. flash points at the flash and is as long as the flash is
-// strong (0 to 1); no flash, a zero vector, adds exactly nothing. The game draws the flash as a picture on top
-// of the sky, which adds its colour times the strength squared; this adds the same amount of light, but lets
-// the veil decide where it shows:
-//   - the flash itself, with the falloff of the game's picture, held back where the veil is thick;
-//   - the veil around it, over a wider area, brightened in its own colours and tinted by the flash.
-// Where veil and light together would pass white, the light is held back smoothly, so nothing burns out.
-// Stars are added afterwards, so they stay in front. Colours are on the veil's scale of 0 to 255.
-const vec3 EV_FLASH_COLOR = vec3(123.0,91.0,147.0);   // the middle of the game's end_flash.png
+// The End flash as a light behind the nebulae, the way the low sun lights clouds at sunrise (26 December 2026).
+// flash points at the flash and is as long as the flash is strong (0 to 1); no flash, a zero vector, adds exactly
+// nothing. The game draws the flash as a picture on top of the sky, in a greyish lilac (123, 91, 147 in its
+// middle), times the strength squared. Here the light is purple and stays inside the flash's own circle, the
+// round patch the game's picture fills (its light is down to a fifth 18 degrees from its middle and gone by
+// 30). What shows inside that circle depends on what is in front:
+//   - behind a nebula the flash itself is not drawn. That part of the nebula is drawn again in strong light:
+//     its thick parts glow in their own colours, several times brighter and pulled towards the purple, its thin
+//     parts and edges in a light purple, and the gaps in it stay dark, so its shape stands out as that of
+//     clouds in front of the low sun does;
+//   - in open sky the flash shows as a soft purple light with three times as much light as the game's picture
+//     before the holding back below. Whether a direction counts as open sky goes by the nebula's smooth outline
+//     (cover), not by its fine structure, so no gap in a nebula lets the flash through and the flash fades out
+//     evenly towards a nebula;
+//   - the horizon glow and the curtains of light inside the circle are lifted a little.
+// Outside the circle nothing changes.
+// cloud is the amount of nebula in this direction (evVeil): about 0.05 at a faint edge, 0.1 to 0.4 in most of
+// it, 1.5 at the most. cover is its outline: under 0.03 in open sky, over 0.3 well inside a nebula.
+// Where sky and light together would pass white, the light is held back smoothly and keeps its colour, so
+// nothing burns out to white. Stars are added afterwards, so they stay in front. Colours are on the veil's scale
+// of 0 to 255.
+const vec3 EV_FLASH_COLOR = vec3(152.0,66.0,235.0);
+const vec3 EV_FLASH_RIM = vec3(196.0,120.0,255.0);    // the light on a nebula's thin parts and edges
+const vec3 EV_FLASH_TINT = vec3(0.82,0.64,1.0);       // what the lit veil's own colours are multiplied by
 const vec3 EV_EMPTY_SKY = vec3(12.0,6.0,26.0);        // evVeil where there is no veil at all
-vec3 evFlash(vec3 ray, vec3 veil, vec3 flash) {
+vec3 evFlash(vec3 ray, vec3 veil, float cloud, float cover, vec3 flash) {
     float strength = dot(flash,flash);
     if (strength <= 0.0) return vec3(0.0);
     float chord = 2.0-2.0*dot(ray,flash*inversesqrt(strength));   // squared distance on the unit sphere
-    float core = exp(-chord/0.0635);
-    float halo = exp(-chord/0.36);
-    vec3 lit = max(veil-EV_EMPTY_SKY,0.0);
-    float thick = clamp(dot(lit,vec3(1.0/3.0))/70.0,0.0,1.0);
-    vec3 light = strength*(core*(1.0-0.75*thick)*EV_FLASH_COLOR + halo*(1.6*lit + 0.35*thick*EV_FLASH_COLOR));
+    float circle = exp(-chord/0.0635);                     // the falloff of the game's flash picture
+    float open = 1.0-smoothstep(0.03,0.30,cover);          // 1 in open sky, 0 behind a nebula
+    float rim = (cloud/0.12)*exp(1.0-cloud/0.12);          // 1 where the nebula is thin (0.12), less in the thick
+    float body = 1.0-exp(-cloud/0.25);                     // towards 1 in the thick of it
+    vec3 own = max(veil-EV_EMPTY_SKY,0.0);
+    vec3 light = strength*circle*(3.0*open*EV_FLASH_COLOR
+                                + 1.05*rim*EV_FLASH_RIM + (1.0+5.7*body)*own*EV_FLASH_TINT);
     // Never past white: the light keeps its colour and takes a growing share of the room the veil leaves.
     float most = max(light.r,max(light.g,light.b));
     float room = 255.0-max(veil.r,max(veil.g,veil.b));
     if (most <= 0.0 || room <= 0.0) return vec3(0.0);
     return light*(room*(1.0-exp(-most/room))/most);
 }
-
 vec3 end_veil_sky(vec3 direction, float time, vec3 flash) {
     vec3 ray = normalize(direction);
     float pixel = max(length(dFdx(ray)),length(dFdy(ray)));
     float phase = fract(time);
     float jitter = 0.45*evHash(ivec3(ray*8107.0));
-    vec3 veil = evVeil(ray,phase);
+    float cloud, cover;
+    vec3 veil = evVeil(ray,phase,cloud,cover);
     // The sum as it was before there was a flash, and the flash's light only added where there is a flash:
     // without one, every pixel is to the last bit what the resource pack's shader gives.
     vec3 sky = veil+evStars(ray,pixel,phase)+jitter;
-    if (dot(flash,flash) > 0.0) sky += evFlash(ray,veil,flash);
+    if (dot(flash,flash) > 0.0) sky += evFlash(ray,veil,cloud,cover,flash);
     return clamp(sky/255.0,0.0,1.0);
 }
 #endif

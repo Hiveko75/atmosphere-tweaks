@@ -187,7 +187,7 @@ take over from it.
 Two changes asked for after test build 8, and a second comparison of the whole mod with the Atmosphere resource
 pack as it is in its repository (c296641, the revision the mod's numbers were taken from; it has not changed since).
 
-**Haze ring at dusk and dawn.** Only numbers in `resourcepacks/sky_and_fog/assets/sky-fade/haze.json`: the violet
+**Haze ring at dusk and dawn.** Only numbers in the mod's haze ring file (`assets/vf_atmosphere/atmosphere/haze.json` since the afternoon of 26 December): the violet
 tint's top 30 to 45 degrees, its windows 12000-13500 to 11500-13500 and 22000-23500 to 22000-24000, the twilight
 colour's windows 11800-13300 to 11300-13300 and 23100-600 to 23100-1100. The soft ends of a window are a quarter
 of its length, so they are now 500 ticks long where they were 375. `TestSky` checks the windows at their ends and
@@ -225,7 +225,9 @@ and nothing here ran in the game.
 
 **Where the mod differs from the pack on purpose or still lacks something**
 
-- The haze ring at dusk and dawn (above) and the End flash behind the veil: asked for on 26 December.
+- The haze ring at dusk and dawn (above) and the End flash behind the veil: asked for on 26 December. The flash was
+  changed again the same afternoon, and a second nebula added below the horizon (section "No resource packs; End
+  Veil's lower nebula and flash").
 - The pack's band of fog colour at the horizon (its sky shader) is not in the mod.
 - The number and size of the stars are the game's, not the pack's.
 - End Veil's star tables are tiled 32 by 32 where the pack's are 64 by 64; the picture is the same.
@@ -254,11 +256,12 @@ a broad, a middle and a fine one. For each, the shader's own smooth noise around
 stands and how strong; a column is as long as its light is strong, the strongest of the broad curtain ending 30
 degrees above and below the horizon; a second, finer noise draws soft shafts into it. Each curtain turns around the
 sky (one turn in 24,000 ticks, the middle one the other way, the fine one two turns) while its noise changes on a
-rhythm of 6 minutes 40 seconds. The pack's pillars are kept behind the define `END_VEIL_PACK_PILLARS`.
+rhythm of 6 minutes 40 seconds. The pack's pillars are kept behind the define `END_VEIL_PACK_LOOK` (named
+`END_VEIL_PACK_PILLARS` until the afternoon, when the lower nebula came under it too).
 
 | Check | Result |
 | --- | --- |
-| `tools/compare_end_veil.py`, which draws the native shader with `END_VEIL_PACK_PILLARS` | everything but the beams is still the pack's picture: 0 differing channels at 128 and at 512 pixels a face, both star forms |
+| `tools/compare_end_veil.py`, which draws the native shader with that define | everything but the beams is still the pack's picture: 0 differing channels at 128 and at 512 pixels a face, both star forms |
 | `tools/end_pillars_test.py` (software OpenGL, the whole horizon) | 7 of 7: the sky closes when the 24,000 ticks start over; no step where the angle around the sky jumps, at five times; the low sky differs between the start and a quarter of the way |
 | `tools/end_flash_test.py` with the new beams | 23 of 23 |
 | `TestEndVeil --shaders` | the game's shader compiler accepts the shader in both depth modes |
@@ -300,6 +303,69 @@ There the game's own value stays for that share of the blend.
 blocks around the camera that the game blends over are loaded; if the fog is still off in the next build, the cause
 is elsewhere (the Biome line of F3 at that spot, and whether `/time set` changes the fog there, would tell). The
 lag was not looked into: no log or profile of it here; new chunks being made at the outer islands is a guess.
+
+### No resource packs; End Veil's lower nebula and flash (26 December 2026, afternoon)
+
+**Why.** In the game the rain was the game's own (test build 13). The cause, found by Hiveko: Packed Packs manages
+resource pack profiles and writes the list of chosen packs. Read in the 26.4 pack: each of its eight profiles names
+its packs one by one, built-in mod packs included, and none named one of the mod's, so applying a profile switched
+off Rain look, the bubbles, End Veil and Sky, fog and colours together. Fabric switches a built-in pack on by
+itself only the first time it sees it.
+
+**What changed.** The four are settings in `config/atmosphere.properties` (`sky_and_fog`, `end_veil`, `rain_look`,
+`bubbles`, all on at first). The four packs are gone from the jar; the pack with the settings for Atmospherics
+stays, because Atmospherics reads presets from resource packs.
+
+| Part | Before | Now |
+| --- | --- | --- |
+| Sky, fog and colours | the pack carried a marker file and the haze ring's `assets/sky-fade/haze.json` | setting; the ring's numbers are the mod's own file `assets/vf_atmosphere/atmosphere/haze.json`, read first while the setting is on, resource packs' `sky-fade/haze.json` on top |
+| End Veil | the pack carried a marker file | setting; the star picture is made at every resource load, so switching needs no reload |
+| Rain look, the streaks | the pack replaced the game's `textures/environment/rain.png` | `RainLookMixin`: where the game asks its texture manager for that picture (`WeatherEffectRenderer.prepare`, every frame), it is handed `vf_atmosphere:textures/environment/rain.png`; the snow's name passes untouched |
+| Rain look, the drops | the pack replaced `particles/rain.json` | the drop's constructor hook sets one of the mod's four grey pictures at random and the colour |
+| Bubbles | the pack replaced four particle files | the three bubble constructor hooks set the mod's grey bubble and the colour; a popping bubble is handed the mod's five pictures where it picks one (`<init>` and `tick`) |
+
+A difference in behaviour: while Rain look or the bubbles are on, the mod's pictures win over a resource pack that
+changes the game's rain or bubbles. Before, the higher pack in the list won. And a resource pack's haze ring file
+now always lies above the mod's.
+
+| Check | Result |
+| --- | --- |
+| `TestWater` (new) | passes: the four settings are on at first; the rain picture is exchanged for the game's rain only, with the setting on and without the Polytone pack; a popping bubble's picture number equals the game's formula for lifetimes 1 to 8; the files lie under the mod's name and nothing under `assets/minecraft`; one pack folder is left |
+| `TestWater`, the game's code (26.4.1) | `WeatherEffectRenderer.prepare` asks `TextureManager.getTexture` twice, for `RAIN_LOCATION` then `SNOW_LOCATION`; `BubblePopParticle` calls `setSpriteFromAge` once in `<init>` and once in `tick`; `SingleQuadParticle` has `setSprite(TextureAtlasSprite)` |
+| The 26.4 pack's other mods, 144 jars read (26 Dec) | none mentions `BubblePopParticle`. Five hook `WeatherEffectRenderer`: Flashback, Tweakeroo and MoreCulling in `extractRenderState`; Iris the vertex format and the `prepareInstances` call in `prepare`, and `render`; Presentation Tweaks 1.0.0 `prepareInstances`. None hooks the two `getTexture` calls |
+| `TestSky`, `TestEndVeil` | pass with the haze ring file at its new place and End Veil as a setting |
+
+**End Veil: a second nebula below the horizon.** Asked for: "i would like to see nebulae at the bottom hemisphere as
+well". The same kind of band as the one above, on a line of its own (its middle between 9 and 47 degrees below the
+horizon), strong and weak in other places and tinted in another rhythm, so it is no mirror image; with soft wisps
+around it. It reads the dust fields the shader works out anyway, so it costs a few exponentials per pixel and no
+more noise. What it would spill upwards fades out between 7 degrees below and 5 degrees above the horizon.
+
+**End Veil: the flash.** Asked for in three messages: "end flashes should be stronger, more purple and light up the
+nebulae strongly before them"; then "if the end flash is behid the nebula, you do not need to drow the flash. you
+need to redrow that part of the nebual with strong light like the cluds during sunrise"; then "only in the circle
+of the flash". So: the light is purple (152, 66, 235 where the game's picture is 123, 91, 147) and stays inside the
+flash's circle, with the falloff of the game's picture. Behind a nebula the flash itself is not drawn and that part
+of the nebula is drawn in strong light, thick parts in their own colours, thin parts and edges in a light purple,
+gaps dark. In open sky the flash shows, with three times the light before the holding back below white. What counts
+as open sky goes by the nebula's smooth outline, so a gap inside a nebula does not let the flash through and the
+flash fades out evenly towards a nebula (a first form that went by the nebula's fine structure drew outlines).
+`evVeil` now also returns the amount of nebula and that outline.
+
+| Check | Result |
+| --- | --- |
+| `tools/compare_end_veil.py` (define `END_VEIL_PACK_LOOK`) | still the pack's picture without a flash: 0 differing channels at 128, 512 and 1024 pixels a face, both star forms |
+| The new shader against the one before, whole sky, no flash | from 5 degrees above the horizon upwards not one channel differs; below that the sky changes, as meant |
+| `tools/end_flash_test.py`, rewritten | 32 of 32: a flash only adds light; under 1 % of the pixels near white; nothing 45 degrees away but single-pixel rounding; half the strength a quarter of the light. The flash function by itself: purple and more blue than the game's in open sky; nothing at all through a gap of a nebula; a nebula ever brighter from thin to thick; an even fade towards a nebula's outline; the game's falloff |
+| `tools/end_pillars_test.py` | 7 of 7 |
+| `TestEndVeil --shaders` | the game's shader compiler accepts the shader in both depth modes, both star forms |
+
+**Not checked:** anything in the game. Not on a graphics card: the rain picture's blur setting on a picture under
+the mod's name, the grey pictures in the particle atlas (the mod's dust and rain ring pictures get there the same
+way and were seen in the game), the hooks loading beside the pack's other mods, and the look of the nebula and the
+flash (software-rendered pictures were looked at and sent). The tooltip of Sky, fog and colours still says the haze
+ring needs Presentation Tweaks, which has not been true since 25 December; not changed, since a changed text needs
+all 17 languages.
 
 ## RTX 5090, Minecraft 26.4.1
 

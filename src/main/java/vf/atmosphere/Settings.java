@@ -15,6 +15,12 @@ final class Settings {
     private Path file;
     boolean sandstorm = true;
     boolean rainRings = true;
+    /**
+     * Sky, fog and colours; the End sky with nebulae; slim rain streaks and coloured rain drops; bubbles in the
+     * colour of the water. These four were resource packs inside the mod until 26 December 2026. A resource pack
+     * profile lists its packs one by one, so applying one switched all four off.
+     */
+    boolean skyAndFog = true, endVeil = true, rainLook = true, bubbles = true;
     /** The haze in the air. Left to the mod Atmospherics while that is installed. */
     boolean netherHaze = true, endHaze = true, overworldHaze = true;
     /** The game's clouds with soft edges, and the sun's and the moon's light on them (which uses the soft clouds). */
@@ -62,6 +68,10 @@ final class Settings {
         }
         sandstorm = !"false".equalsIgnoreCase(p.getProperty("sandstorm", Boolean.toString(sandstorm)).trim());
         rainRings = !"false".equalsIgnoreCase(p.getProperty("rain_rings", Boolean.toString(rainRings)).trim());
+        skyAndFog = flag(p, "sky_and_fog", skyAndFog);
+        endVeil = flag(p, "end_veil", endVeil);
+        rainLook = flag(p, "rain_look", rainLook);
+        bubbles = flag(p, "bubbles", bubbles);
         netherHaze = flag(p, "nether_haze", netherHaze);
         endHaze = flag(p, "end_haze", endHaze);
         overworldHaze = flag(p, "overworld_haze", overworldHaze);
@@ -99,6 +109,10 @@ final class Settings {
         Properties p = new Properties();
         p.setProperty("sandstorm", Boolean.toString(sandstorm));
         p.setProperty("rain_rings", Boolean.toString(rainRings));
+        p.setProperty("sky_and_fog", Boolean.toString(skyAndFog));
+        p.setProperty("end_veil", Boolean.toString(endVeil));
+        p.setProperty("rain_look", Boolean.toString(rainLook));
+        p.setProperty("bubbles", Boolean.toString(bubbles));
         p.setProperty("nether_haze", Boolean.toString(netherHaze));
         p.setProperty("end_haze", Boolean.toString(endHaze));
         p.setProperty("overworld_haze", Boolean.toString(overworldHaze));
@@ -117,7 +131,7 @@ final class Settings {
         try {
             Files.createDirectories(file.getParent());
             try (Writer out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                p.store(out, "Atmosphere. sandstorm, rain_rings, nether_haze, end_haze, overworld_haze, soft_clouds, cloud_light, haze_ring, black_rain and sun_in_rain: true or false. The three amounts: 0 to 100 (percent). end_veil_stars: texture or tables. gpu_upload: tick or frame. end_flash: veil or game.");
+                p.store(out, "Atmosphere. sandstorm, rain_rings, sky_and_fog, end_veil, rain_look, bubbles, nether_haze, end_haze, overworld_haze, soft_clouds, cloud_light, haze_ring, black_rain and sun_in_rain: true or false. The three amounts: 0 to 100 (percent). end_veil_stars: texture or tables. gpu_upload: tick or frame. end_flash: veil or game.");
             }
         } catch (IOException e) {
             Atmosphere.LOG.warn("Could not write {}", file, e);

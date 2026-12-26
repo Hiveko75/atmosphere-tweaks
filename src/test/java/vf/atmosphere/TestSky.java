@@ -104,9 +104,9 @@ public final class TestSky {
         Sky.choose(false, false, true);
         assert Sky.chosen() == null;
 
-        // The haze ring's file in the mod's own pack is read by the ring's reader, and gives a ring by day and at night.
+        // The mod's own haze ring file is read by the ring's reader, and gives a ring by day and at night.
         HazeSettings ring = new HazeSettings();
-        try (var reader = Files.newBufferedReader(Path.of("src/main/resources/resourcepacks/sky_and_fog/assets/sky-fade/haze.json"))) {
+        try (var reader = Files.newBufferedReader(Path.of("src/main/resources/assets/vf_atmosphere/atmosphere/haze.json"))) {
             ring.add(reader, "test");
         }
         assert !ring.isEmpty() && ring.biomeCount() >= 50 : ring.biomeCount();

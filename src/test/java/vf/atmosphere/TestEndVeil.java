@@ -68,7 +68,9 @@ public final class TestEndVeil {
         stars();
 
         Path resources = Path.of("src/main/resources");
-        assert Files.isRegularFile(resources.resolve("resourcepacks/end_veil/assets/vf_atmosphere/end_veil/enabled.json"));
+        // End Veil is a setting, on at first; no resource pack switches it.
+        assert new Settings().endVeil;
+        assert !Files.exists(resources.resolve("resourcepacks/end_veil"));
         try (var files = Files.walk(resources)) {
             assert files.noneMatch(path -> path.toString().replace('\\', '/').contains("/assets/minecraft/shaders/core/position_tex_color."));
         }

@@ -57,7 +57,7 @@ def main():
         vertex = expand((NEW / "assets/vf_atmosphere/shaders/core/end_veil.vsh").read_text(), game)
         fragment = (NEW / "assets/vf_atmosphere/shaders/core/end_veil.fsh").read_text()
         mod = ctx.program(vertex_shader=vertex, fragment_shader=expand(fragment, game))
-        pack = ctx.program(vertex_shader=vertex, fragment_shader=expand(with_define(fragment, "END_VEIL_PACK_PILLARS"), game))
+        pack = ctx.program(vertex_shader=vertex, fragment_shader=expand(with_define(fragment, "END_VEIL_PACK_LOOK"), game))
     identity = mat4(((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
     transforms = ctx.buffer(reserve=160)
     projection = ctx.buffer(identity)

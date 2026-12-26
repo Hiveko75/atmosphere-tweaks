@@ -2,6 +2,7 @@ package vf.atmosphere;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -30,7 +31,8 @@ import org.joml.Vector4f;
 
 /**
  * The haze ring: a soft band of colour around the horizon, per biome, from the resource packs'
- * {@code assets/sky-fade/haze.json} ({@link HazeSettings}); the mod's own "Sky, fog and colours" pack carries one.
+ * the mod's own file ({@code assets/vf_atmosphere/atmosphere/haze.json}, used while "Sky, fog and colours" is on)
+ * and from {@code assets/sky-fade/haze.json} of resource packs on top of it ({@link HazeSettings}).
  * It came from Presentation Tweaks' sky fade, which drew it until 25 December 2026.
  *
  * <p>The ring is part of the sky picture the game's Improved Fog fades the terrain into. It is drawn as the game
@@ -297,17 +299,32 @@ public final class HazeRing {
         }
     }
 
-    /** Reads the haze files again when the list of loaded resource packs is not the one it was read from. */
+    /** A setting changed: look at the haze files again on the next frame, not only at the next regular check. */
+    static void settingsChanged() {
+        packsCheckedAt = 0;
+    }
+
+    /** The mod's own ring. It lies under the mod's name, so no resource pack has to be switched on for it. */
+    private static final Identifier OWN = Identifier.parse("vf_atmosphere:atmosphere/haze.json");
+
+    /**
+     * Reads the haze files again when the list of loaded resource packs is not the one it was read from, or when
+     * "Sky, fog and colours" was switched. The mod's own file is the bottom one and only counts while that setting
+     * is on; a resource pack's {@code assets/sky-fade/haze.json} is read on top of it either way.
+     */
     private static void reloadIfPacksChanged() {
         long now = System.currentTimeMillis();
         if (now - packsCheckedAt < PACKS_MS) return;
         packsCheckedAt = now;
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
-        int key = resources.listPacks().mapToInt(System::identityHashCode).reduce(17, (a, b) -> a * 31 + b);
+        boolean own = Atmosphere.settings().skyAndFog;
+        int key = resources.listPacks().mapToInt(System::identityHashCode).reduce(own ? 17 : 19, (a, b) -> a * 31 + b);
         if (key == packsKey) return;
         packsKey = key;
         HazeSettings read = new HazeSettings();
-        List<Resource> files = resources.getResourceStack(Identifier.fromNamespaceAndPath("sky-fade", "haze.json"));
+        List<Resource> files = new ArrayList<>();
+        if (own) resources.getResource(OWN).ifPresent(files::add);
+        files.addAll(resources.getResourceStack(Identifier.fromNamespaceAndPath("sky-fade", "haze.json")));
         for (Resource file : files) {
             try (BufferedReader reader = file.openAsReader()) {
                 read.add(reader, file.sourcePackId());
@@ -317,9 +334,9 @@ public final class HazeRing {
         }
         settings = read;
         if (read.isEmpty()) {
-            Atmosphere.LOG.info("Haze ring: no resource pack has assets/sky-fade/haze.json; no haze ring");
+            Atmosphere.LOG.info("Haze ring: \"Sky, fog and colours\" is off and no resource pack has assets/sky-fade/haze.json; no haze ring");
         } else {
-            Atmosphere.LOG.info("Haze ring: haze ring settings for {} biomes from {} resource pack file(s)",
+            Atmosphere.LOG.info("Haze ring: haze ring settings for {} biomes from {} file(s)",
                     read.biomeCount(), files.size());
         }
     }

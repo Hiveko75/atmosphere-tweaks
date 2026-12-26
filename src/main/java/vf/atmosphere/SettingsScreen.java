@@ -19,9 +19,10 @@ import java.util.function.Supplier;
 /**
  * The settings screen, built on the game's own options screen as in Presentation Tweaks: a title, one wide widget
  * per setting in a list that scrolls when the window is short, and Done. Every widget's tooltip says what the
- * setting does. A change is used at once. Switches and amounts are written to config/atmosphere.properties; the
- * parts that are resource packs inside the mod are switched in the game's list of resource packs. Opened from Mod Menu's
- * Configure button or with /atmosphere settings. Names and tooltips are those of the Atmosphere resource pack.
+ * setting does. A change is used at once and written to config/atmosphere.properties. Only "Settings for
+ * Atmospherics" is a resource pack inside the mod and is switched in the game's list of resource packs. Opened
+ * from Mod Menu's Configure button or with /atmosphere settings. Names and tooltips are those of the Atmosphere
+ * resource pack.
  */
 public final class SettingsScreen extends OptionsSubScreen {
     /** As wide as the game's own full-width option buttons (two columns of 150 and the gap of 10). */
@@ -36,7 +37,12 @@ public final class SettingsScreen extends OptionsSubScreen {
         Settings settings = Atmosphere.settings();
         PackRepository packs = minecraft.getResourcePackRepository();
         // Sky, fog and haze are left to the mod Atmospherics while that is installed, so their switches are not shown then.
-        if (!Atmosphere.atmosphericsInstalled()) row(pack(packs, "sky_and_fog", Sky.PACK_ID));
+        if (!Atmosphere.atmosphericsInstalled()) {
+            row(toggle("sky_and_fog", () -> settings.skyAndFog, on -> {
+                settings.skyAndFog = on;
+                settings.save();
+            }));
+        }
         // These three came from Presentation Tweaks. The ring is left to Atmospherics while that is installed.
         if (!Atmosphere.olderPresentationTweaks()) {
             if (!Atmosphere.atmosphericsInstalled()) {
@@ -62,7 +68,10 @@ public final class SettingsScreen extends OptionsSubScreen {
             settings.cloudLight = on;
             settings.save();
         }));
-        row(pack(packs, "rain", Water.RAIN_LOOK));
+        row(toggle("rain", () -> settings.rainLook, on -> {
+            settings.rainLook = on;
+            settings.save();
+        }));
         row(toggle("rain_rings", () -> settings.rainRings, on -> {
             settings.rainRings = on;
             settings.save();
@@ -74,7 +83,10 @@ public final class SettingsScreen extends OptionsSubScreen {
         row(new Amount("storm_grains", settings.stormGrains, v -> settings.stormGrains = v));
         row(new Amount("ground_grains", settings.groundGrains, v -> settings.groundGrains = v));
         row(new Amount("floating_dust", settings.floatingDust, v -> settings.floatingDust = v));
-        row(pack(packs, "bubbles", Water.BUBBLES));
+        row(toggle("bubbles", () -> settings.bubbles, on -> {
+            settings.bubbles = on;
+            settings.save();
+        }));
         if (!Atmosphere.atmosphericsInstalled()) {
             row(toggle("nether_haze", () -> settings.netherHaze, on -> {
                 settings.netherHaze = on;
@@ -89,7 +101,10 @@ public final class SettingsScreen extends OptionsSubScreen {
                 settings.save();
             }));
         }
-        row(pack(packs, "end_veil", EndVeilRenderer.PACK_ID));
+        row(toggle("end_veil", () -> settings.endVeil, on -> {
+            settings.endVeil = on;
+            settings.save();
+        }));
         // Only with the mod Atmospherics: it takes its settings from a resource pack when a world is joined.
         if (FabricLoader.getInstance().isModLoaded("atmospherics")) row(pack(packs, "atmospherics_preset", Atmosphere.ATMOSPHERICS_PRESET));
     }
@@ -99,8 +114,8 @@ public final class SettingsScreen extends OptionsSubScreen {
     }
 
     /**
-     * A switch for one of the resource packs inside the mod. Switching it saves the list of resource packs and
-     * loads them again, as the game's own Resource Packs screen does.
+     * A switch for the resource pack inside the mod. Switching it saves the list of resource packs and loads
+     * them again, as the game's own Resource Packs screen does.
      */
     private Button pack(PackRepository packs, String key, String id) {
         if (!packs.isAvailable(id)) return null;

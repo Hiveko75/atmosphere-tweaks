@@ -6,7 +6,7 @@ Requires moderngl + glcontext, EGL/OpenGL 3.3, the Minecraft 26.4.1 client jar, 
 Run at the repo root: python tools/compare_end_veil.py /path/to/26.4.1.jar
 Tests six cube faces at four clock phases using the same inputs and RGBA8 render target.
 The mod's pillars of light are its own (wide, soft, drifting); the comparison draws the native shader with the
-define END_VEIL_PACK_PILLARS, which gives the pack's pillars, so it covers everything but the new pillars.
+define END_VEIL_PACK_LOOK, which gives the pack's pillars, so it covers everything but the new pillars.
 The star picture is built here from the table file, on its own, in the layout EndVeilStars documents.
 """
 import argparse
@@ -102,7 +102,7 @@ def main():
         fragment = (NEW / "assets/vf_atmosphere/shaders/core/end_veil.fsh").read_text()
         # The mod's pillars are its own since 26 December 2026; with this define the shader draws the pack's,
         # so that everything else of the sky can still be compared with the pack pixel by pixel.
-        fragment = with_define(fragment, "END_VEIL_PACK_PILLARS")
+        fragment = with_define(fragment, "END_VEIL_PACK_LOOK")
         new = ctx.program(vertex_shader=expand(vertex, game, False), fragment_shader=expand(fragment, game, False))
         picture = ctx.program(
             vertex_shader=expand(with_define(vertex, "END_VEIL_STAR_TEXTURE"), game, False),

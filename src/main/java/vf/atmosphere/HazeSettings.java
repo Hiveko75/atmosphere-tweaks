@@ -10,7 +10,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 /**
- * The haze ring settings read from resource packs: {@code assets/sky-fade/haze.json}.
+ * The haze ring settings: the mod's own file and, on top of it, {@code assets/sky-fade/haze.json} of resource packs.
  *
  * <pre>
  * {
@@ -49,7 +49,7 @@ import com.google.gson.JsonParser;
  * the colour has turned (a ring that is already higher keeps its height). {@code twilight}: during its windows the
  * ring turns towards this colour on the side of the sun only.
  *
- * <p>Several packs can have the file: they are read from the lowest pack to the highest; a higher
+ * <p>Several packs can have the file: after the mod's own they are read from the lowest pack to the highest; a higher
  * pack's {@code "default"} values replace the lower ones value by value, and a biome entry replaces
  * the lower pack's entry for that biome as a whole.
  */

@@ -36,7 +36,7 @@ See the [project roadmap](ROADMAP.md) for what comes next.
   drops, more of them the harder it rains.
 - **Rain look.** Slimmer, lighter rain streaks, and rain drops in a colour per biome (greenish in swamps).
 - **Water-coloured bubbles.** Bubbles take the water colour of the biome they are in.
-- **End Veil.** An End sky with drifting nebulae and twinkling stars. It is rendered natively, with its own shader pipeline, including when Essential is installed. Iris shader packs take priority. Where the resource pack has thin, low pillars of light that stay in place, the mod has soft curtains of light around the horizon: irregular columns that drift slowly, pass each other and slowly change their width and height, and end at most 30 degrees above and below the horizon. Their look follows the End beams of the shader pack Complementary Unbound; the code is the mod's own. The End's flashes light the veil from behind: the nebulae around a flash brighten in their own colours, the flash itself shows through where the veil is thin, and the stars stay in front. The game's own flash picture, which it draws on top of the sky, is left out while End Veil is on; the flash's light on the world and its sound are the game's.
+- **End Veil.** An End sky with drifting nebulae and twinkling stars. It is rendered natively, with its own shader pipeline, including when Essential is installed. Iris shader packs take priority. Where the resource pack has thin, low pillars of light that stay in place, the mod has soft curtains of light around the horizon: irregular columns that drift slowly, pass each other and slowly change their width and height, and end at most 30 degrees above and below the horizon. Their look follows the End beams of the shader pack Complementary Unbound; the code is the mod's own. A second nebula lies below the horizon, on a line of its own, so it is no mirror image of the one above; the resource pack has none there. The End's flashes are a purple light behind the nebulae, and it stays inside the flash's own circle. Behind a nebula the flash itself is not drawn: that part of the nebula is drawn again in strong light, the way clouds in front of the low sun are lit, with its thick parts glowing in their own colours, its thin parts and edges in a light purple, and its gaps left dark. In open sky the flash shows as a soft purple light, and it fades out evenly towards a nebula. The stars stay in front. The game's own flash picture, a greyish lilac that it draws on top of the sky, is left out while End Veil is on; the flash's light on the world and its sound are the game's.
 
 - **Nether haze.** Coloured puffs in the air of the five Nether biomes, each in its own colour and strength. A
   puff has the colour of the biome it stands in, so flying from one biome into the next brings none of the old
@@ -74,34 +74,41 @@ The storm is on after installing. The settings screen opens from Mod Menu's Conf
 
 | Setting | Values | Kept in |
 | --- | --- | --- |
-| Sky, fog and colours | on, off | resource pack inside the mod |
-| Haze ring | on, off | `haze_ring` in `config/atmosphere.properties` |
+| Sky, fog and colours | on, off | `sky_and_fog` in `config/atmosphere.properties` |
+| Haze ring | on, off | `haze_ring` in the file |
 | Sun and moon in the rain | on, off | `sun_in_rain` in the file |
 | Black rain | on, off | `black_rain` in the file |
 | Soft clouds | on, off | `soft_clouds` in the file |
 | Sun and moon light on the clouds | on, off | `cloud_light` in the file |
-| Rain look | on, off | resource pack inside the mod |
-| Rain rings on water | on, off | `rain_rings` in `config/atmosphere.properties` |
+| Rain look | on, off | `rain_look` in the file |
+| Rain rings on water | on, off | `rain_rings` in the file |
 | Dust and sandstorms | on, off | `sandstorm` in the file |
 | Storm grains | 0 to 100 % | `storm_grains` in the file |
 | Ground grains | 0 to 100 % | `ground_grains` in the file |
 | Floating dust | 0 to 100 % | `floating_dust` in the file |
-| Water-coloured bubbles | on, off | resource pack inside the mod |
+| Water-coloured bubbles | on, off | `bubbles` in the file |
 | Nether haze | on, off | `nether_haze` in the file |
 | End haze | on, off | `end_haze` in the file |
 | Overworld haze | on, off | `overworld_haze` in the file |
-| End Veil | on, off | resource pack inside the mod |
+| End Veil | on, off | `end_veil` in the file |
 | End Veil's stars | texture, tables | `end_veil_stars` in the file, not on the settings screen |
 | Dust and haze on the graphics card | tick, frame | `gpu_upload` in the file, not on the settings screen |
 | The End flash with End Veil | veil, game | `end_flash` in the file, not on the settings screen |
 | Settings for Atmospherics | on, off | resource pack inside the mod, off at first |
 
-Rain look, bubbles and Atmospherics settings are carried as resource packs of their own. End Veil keeps the same
-built-in pack ID as its on/off switch; the mod's named sky shader is always available, but runs only when that
-switch is on.
-Their switches on the settings screen put them into, or take them out of, the game's resource pack list and reload
-the packs; they can also be switched in the game's Resource Packs screen. Everything but the Atmospherics settings
-is on after installing.
+Every part is a setting of the mod and is on after installing. None of them is a resource pack, so a resource
+pack profile (Packed Packs, for one) cannot switch a part off, and switching one does not load the resource packs
+again. Until 26 December 2026 Sky, fog and colours, Rain look, the bubbles and End Veil were four resource packs
+inside the mod; a profile lists its packs one by one, so applying one switched all four off. The only resource
+pack left inside the mod is the one with the settings for Atmospherics, off at first, because Atmospherics reads
+presets from resource packs.
+
+The pictures Rain look and the bubbles need lie under the mod's own name: the slim rain streaks in
+`assets/vf_atmosphere/textures/environment/rain.png`, the grey rain drops and bubbles in the mod's particle
+folder. While a switch is on, the mod's pictures are used whatever a resource pack says about the game's rain or
+bubbles; with the switch off, the game's own (or a resource pack's) are. The haze ring's numbers are in
+`assets/vf_atmosphere/atmosphere/haze.json`, used while Sky, fog and colours is on; a resource pack's
+`assets/sky-fade/haze.json` is read on top of it, with the switch on or off.
 
 End Veil changes only the End sky draw, not the shared vanilla shaders or the portal texture. It uses the same
 procedural artwork and normalized game clock as the animated resource pack. Test the native and resource-pack
@@ -173,12 +180,17 @@ kept the same way.
 
 Rain rings are game particles too, started from still water the same way and drawn flat on the surface. A ring
 never moves, so it looks up the light at its place once a tick, not for each of its two sides on every frame. The game's
-own rain drops and bubbles get their colour at the moment they are made, by five small mixins on those particle
-classes; a rain drop over water is hidden while rain rings are on.
+own rain drops and bubbles get the mod's grey picture and their colour at the moment they are made, by five small
+mixins on those particle classes; a popping bubble, which changes its picture as it ages, is handed the mod's five
+grey pictures in the two places where it picks one. A rain drop over water is hidden while rain rings are on. The
+falling rain itself is drawn from a picture the game asks its texture manager for by name on every frame; one more
+mixin exchanges that name for the mod's picture, and leaves the snow's alone.
 
 The End flash reaches End Veil's shader in a value the End sky draw has but does not use (the model offset of its
 per-draw values): the direction of the flash, as long as the flash is strong. Without a flash that value is zero,
-as the game leaves it, and the sky is exactly the one without this feature. With `end_flash=game` the game draws
+as the game leaves it, and the sky is exactly the one without this feature. The shader knows for every direction
+how much nebula lies there and where a nebula's smooth outline runs; inside the flash's circle it lights the
+nebula by the first and shows the flash itself only outside the second. With `end_flash=game` the game draws
 its flash picture on top of the veil, as it did before.
 
 The haze ring is four small meshes on a cylinder around the camera, made once; the band heights are set with the
@@ -201,8 +213,8 @@ packets.
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS
 locations. For a custom location use `java Build.java "/path/to/ModrinthApp" "/path/to/fabric-api-0.170.0+26.4.1.jar"`.
-It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky` and `TestClouds` with assertions and creates `build/atmosphere-0.1.0+26.4.1.jar`.
-Only Atmosphere's code, shaders, textures, sounds, texts, its resource packs and metadata go into that jar.
+It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds` and `TestWater` with assertions and creates `build/atmosphere-0.1.0+26.4.1.jar`.
+Only Atmosphere's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
 
 ## Tables and shaders taken from the resource pack
 
