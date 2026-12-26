@@ -16,7 +16,8 @@ import org.joml.Vector3f;
  * The band of fog colour at the horizon, part of "Sky, fog and colours": the sky has one flat colour, shaded into the
  * fog colour only in the lowest 10 degrees, and up to 28 degrees in the red dusk and dawn. The game's own shader
  * spreads the fog colour over the whole sky. The numbers are the resource pack's (its shaders/core/sky.*). Different
- * from the pack since 26 December 2026: in the red dusk and dawn the band sinks away from the sun, with the haze ring.
+ * from the pack since 26 December 2026: behind the haze ring the red dusk's and dawn's band sinks away from the sun and
+ * fades from the horizon up. With the ring off it is the pack's.
  *
  * <p>The game draws its sky disc as before, with this pipeline in place of its own. Not while an Iris shader pack is
  * in use, which draws its own sky.
@@ -59,8 +60,8 @@ public final class SkyBand {
     }
 
     /**
-     * What the game writes as this draw's model offset (nothing), with the red dusk's and dawn's share in x and the
-     * sun's side in y. Null where the band is not drawn: then the game's own call stays as it is.
+     * What the game writes as this draw's model offset (nothing), with the red dusk's and dawn's share in x and, while
+     * the haze ring is wanted, the sun's side in y. Null where the band is not drawn: then the game's own call stays as it is.
      */
     public static Vector3f offset() {
         if (!active()) return null;
@@ -69,7 +70,7 @@ public final class SkyBand {
         if (level == null) return null;
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float ticks = Math.floorMod(level.getOverworldClockTime(), 24000L) + partial;
-        return new Vector3f(redTime(ticks), sunSide(ticks), 0f);
+        return new Vector3f(redTime(ticks), HazeRing.wanted() ? sunSide(ticks) : 0f, 0f);
     }
 
     /** The side the sun is on at a time of day in ticks: 1 for the east (+x), from midnight to noon, -1 for the west. */

@@ -145,8 +145,8 @@ public final class TestSky {
         float[] angles = state.ringAngles();
         assert angles.length == 3 && angles[0] < angles[1] && angles[1] < angles[2];
         // Dusk and dawn since 26 December 2026: the red ring and the orange side start 500 ticks earlier at sunset
-        // and end 500 ticks later at sunrise, and the red ring's top rises to 45 degrees, but goes to 10 opposite the sun.
-        assert ring.violet.top == 45f && ring.violet.topAway == 10f : ring.violet.top + " " + ring.violet.topAway;
+        // and end 500 ticks later at sunrise, and the red ring's top rises to 65 degrees, but goes to 10 opposite the sun.
+        assert ring.violet.top == 65f && ring.violet.topAway == 10f : ring.violet.top + " " + ring.violet.topAway;
         assert ring.violet.at(11500f) == 0f && ring.violet.at(11750f) == 0.5f && ring.violet.at(12000f) == 1f;
         assert ring.violet.at(13000f) == 1f && ring.violet.at(13500f) == 0f;
         assert ring.violet.at(22000f) == 0f && ring.violet.at(22500f) == 1f && ring.violet.at(23500f) == 1f;
@@ -156,10 +156,10 @@ public final class TestSky {
         assert ring.twilight.at(600f) == 1f && ring.twilight.at(850f) == 0.5f && ring.twilight.at(1100f) == 0f;
         HazeState dusk = new HazeState();
         dusk.ring(ring.look("minecraft:plains"), 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, 0f, 0f);
-        assert dusk.ringAngles()[2] == 45f : dusk.ringAngles()[2];
+        assert dusk.ringAngles()[2] == 65f : dusk.ringAngles()[2];
         HazeState desert = new HazeState();
         desert.ring(ring.look("minecraft:desert"), 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, 0f, 0f);
-        assert desert.ringAngles()[2] == 45f : desert.ringAngles()[2];
+        assert desert.ringAngles()[2] == 65f : desert.ringAngles()[2];
         // The height opposite the sun: 10 degrees in the full red dusk in both, whether the biome's ring is lower or higher by
         // day; half way there at half the red; one height all the way round by day and for a file without "top_away".
         for (String biome : new String[]{"minecraft:plains", "minecraft:desert"}) {
@@ -171,18 +171,19 @@ public final class TestSky {
                 HazeState at = new HazeState();
                 at.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, red[i], ring.violet.top, ring.violet.topAway, 0f, 0f);
                 away[i] = at.topAwayAngle();
+                assert Math.abs(at.red - Math.min(1f, red[i] * 1.35f)) < 1e-6f : at.red;
                 sun[i] = at.ringAngles()[2];
             }
             assert away[0] == look.top && sun[0] == look.top : biome;
-            assert Math.abs(away[1] - (look.top + 10f) / 2f) < 1e-4f && Math.abs(sun[1] - (look.top + 45f) / 2f) < 1e-4f : biome + " " + away[1];
-            assert away[2] == 10f && sun[2] == 45f : biome + " " + away[2];
+            assert Math.abs(away[1] - (look.top + 10f) / 2f) < 1e-4f && Math.abs(sun[1] - (look.top + 65f) / 2f) < 1e-4f : biome + " " + away[1];
+            assert away[2] == 10f && sun[2] == 65f : biome + " " + away[2];
             HazeState even = new HazeState();
             even.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, Float.NaN, 0f, 0f);
-            assert even.topAwayAngle() == 45f : even.topAwayAngle();
+            assert even.topAwayAngle() == 65f : even.topAwayAngle();
             // In rain there is no red, so nothing rises or sinks.
             HazeState wet = new HazeState();
             wet.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, ring.violet.topAway, 1f, 0f);
-            assert wet.topAwayAngle() == look.top && wet.ringAngles()[2] == look.top : biome;
+            assert wet.red == 0f && wet.topAwayAngle() == look.top && wet.ringAngles()[2] == look.top : biome;
         }
         // The sun sets in the west (-x) and rises in the east, in all of the hours in which the ring is red or orange.
         for (float ticks = 11300f; ticks <= 13500f; ticks += 50f) assert SkyBand.sunSide(ticks) == -1f : ticks;
@@ -225,9 +226,9 @@ public final class TestSky {
      * drawn with until 26 December 2026.
      */
     private static void ringMesh() {
-        assert HazeRing.PIECES == 144 && HazeRing.BAND_VERTICES == 864;
+        assert HazeRing.PIECES == 576 && HazeRing.BAND_VERTICES == 3456;
         int[] list = HazeRing.triangleList();
-        assert list.length == 864;
+        assert list.length == 3456;
         for (int piece = 0; piece < HazeRing.PIECES; piece++) {
             int first = piece * 4;
             // Vulkan's triangle fan over the vertices first .. first + 3: triangle i is (i + 1, i + 2, 0).
@@ -240,7 +241,7 @@ public final class TestSky {
         for (boolean up : new boolean[]{true, false}) {
             for (boolean oneSide : new boolean[]{true, false}) {
                 float[] corners = HazeRing.corners(up, oneSide);
-                assert corners.length == 144 * 4 * 4;
+                assert corners.length == 576 * 4 * 4;
                 double area = 0;
                 for (int piece = 0; piece < HazeRing.PIECES; piece++) {
                     int at = piece * 16;
@@ -257,13 +258,13 @@ public final class TestSky {
                     assert corners[at] == corners[at + 12] && corners[at + 4] == corners[at + 8];
                     area += Math.abs(corners[at + 9] - corners[at + 1]);
                 }
-                // 48 pieces around in each of 3 rows that together are 1 high.
+                // 48 pieces around in each of 12 rows that together are 1 high.
                 assert Math.abs(area - 48.0) < 1e-4 : area;
             }
         }
         // Seen from the middle, both bands turn the same way (so both face the camera, or neither).
         assert turn(HazeRing.corners(true, false)) == turn(HazeRing.corners(false, false));
-        System.out.println("The haze ring's bands: 4 lists of 288 triangles");
+        System.out.println("The haze ring's bands: 4 lists of 1152 triangles");
     }
 
     private static double smooth(double u) {

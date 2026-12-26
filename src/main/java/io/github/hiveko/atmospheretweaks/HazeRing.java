@@ -50,7 +50,8 @@ import org.joml.Vector4f;
 public final class HazeRing {
     /** Enough of them that the curve of the top edge has no corners to see. */
     private static final int SEGMENTS = 48;
-    private static final int ROWS = 3;
+    /** Enough of them that the curve of the opacity has no corners to see either (3 until test build 22). */
+    private static final int ROWS = 12;
     /** The four-cornered pieces of a band, and the corners of one in the order of its two triangles. */
     static final int PIECES = SEGMENTS * ROWS;
     /** As a triangle fan over the corners 0 1 2 3 gives them: 1 2 0 and 2 3 0. */
@@ -130,13 +131,18 @@ public final class HazeRing {
         }
     }
 
+    /** Whether the mod draws the ring at all: switched on, not failed, and not left to another mod. */
+    static boolean wanted() {
+        return !failed && AtmosphereTweaks.settings().hazeRing && !AtmosphereTweaks.atmosphericsInstalled()
+            && !AtmosphereTweaks.olderPresentationTweaks();
+    }
+
     /**
      * Draws the haze ring into the sky pass. {@code sunAngle} in radians, 0 at noon; {@code fogColor} is the fog
      * colour the game hands to its own sky drawing.
      */
     public static void draw(RenderPass pass, float sunAngle, Vector4f fogColor) {
-        if (failed || fogColor == null || !AtmosphereTweaks.settings().hazeRing || AtmosphereTweaks.atmosphericsInstalled()
-                || AtmosphereTweaks.olderPresentationTweaks() || EndVeilRenderer.shaderPackInUse()) return;
+        if (fogColor == null || !wanted() || EndVeilRenderer.shaderPackInUse()) return;
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
         try {
@@ -170,8 +176,8 @@ public final class HazeRing {
             Vector3f below = new Vector3f(angles[0], angles[0], middle);
             Vector3f above = new Vector3f(angles[2], STATE.topAwayAngle(), middle);
             Vector4f color = new Vector4f(STATE.r, STATE.g, STATE.b, STATE.strength);
-            band(pass, bandUp, base, below, color);
-            band(pass, bandDown, base, above, color);
+            band(pass, bandUp, base, below, 0f, color);
+            band(pass, bandDown, base, above, STATE.red, color);
             // Twilight: the ring turned towards the twilight colour, fully towards the sun and less and less away from it.
             HazeSettings.Tint twilight = settings.twilight;
             float glow = twilight == null ? 0f : twilight.at(dayTicks);
@@ -182,8 +188,8 @@ public final class HazeRing {
                     Vector4f tint = new Vector4f(((twilight.color >> 16) & 255) / 255f,
                             ((twilight.color >> 8) & 255) / 255f, (twilight.color & 255) / 255f,
                             amount * Math.min(1f, STATE.strength));
-                    band(pass, sideUp, base, below, tint);
-                    band(pass, sideDown, base, above, tint);
+                    band(pass, sideUp, base, below, 0f, tint);
+                    band(pass, sideDown, base, above, STATE.red, tint);
                 }
             }
             pass.popDebugGroup();
@@ -205,9 +211,12 @@ public final class HazeRing {
         return new float[] {fogR + (STATE.r - fogR) * a, fogG + (STATE.g - fogG) * a, fogB + (STATE.b - fogB) * a};
     }
 
-    /** One band, in one draw call. {@code heights}: what the vertex shader reads from the model offset. */
-    private static void band(RenderPass pass, GpuBuffer buffer, Matrix4f base, Vector3f heights, Vector4f color) {
-        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(base, color, heights, new Matrix4f());
+    /**
+     * One band, in one draw call. {@code heights}: what the vertex shader reads from the model offset; {@code byAngle}:
+     * how far the opacity fades by angle (0 to 1), handed over in the texture matrix, which this draw does not use otherwise.
+     */
+    private static void band(RenderPass pass, GpuBuffer buffer, Matrix4f base, Vector3f heights, float byAngle, Vector4f color) {
+        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(base, color, heights, new Matrix4f().m30(byAngle));
         pass.setUniform("DynamicTransforms", slice);
         pass.setVertexBuffer(0, buffer.slice());
         pass.draw(BAND_VERTICES, 1, 0, 0);

@@ -15,6 +15,8 @@ public final class HazeState {
     public float strength;
     /** Heights in degrees. {@code top} is the one towards the sun, {@code topAway} the one opposite it. */
     public float bottom = -6f, middle = 0f, top = 10f, topAway = 10f;
+    /** How far the ring has turned to the red of dusk and dawn, 0 to 1. */
+    public float red;
     /** Horizon cover: clear above {@code coverStart}, solid from {@code coverEnd} down (degrees). */
     public float coverStart = -1f, coverEnd = -8f;
     private boolean ringSet;
@@ -118,6 +120,7 @@ public final class HazeState {
             wantAway = Float.isNaN(violetAway) ? wantTop : wantAway + (violetAway - wantAway) * violetShare;
             top += (wantTop - top) * kLook;
             topAway += (wantAway - topAway) * kLook;
+            red += (violetShare - red) * kLook;
         }
         strength += (wantStrength - strength) * k;
         ringSet = true;

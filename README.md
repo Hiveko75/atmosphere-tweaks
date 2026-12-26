@@ -59,17 +59,18 @@ over on the first start.
 - **Sky, fog and colours.** Sky, fog and cloud colours for every biome by time of day, rain and thunder, the fog
   distances, the brightness of the stars (also a few by day) and an orange sunrise. The sky keeps its colour down to
   about 10 degrees above the horizon and turns into the fog colour below that; in the red dusk and dawn the band
-  reaches up to 28 degrees towards the sun and sinks to its 10 degrees of the day opposite it. There are about twice as many stars as in the plain game, each a little smaller. Colours
+  reaches up to 28 degrees, behind the haze ring only towards the sun. There are about twice as many stars as in the plain game, each a little smaller. Colours
   and distances blend between biomes as the game's own do and follow a change over about two seconds. Left to the mod
   Atmospherics while that is installed; an Iris shader pack draws its own sky.
 - **Haze ring.** A soft band of colour around the horizon, per biome. At dusk and dawn it turns red, and orange towards
   the sun. It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to Atmospherics while that is
-  installed. Different from the resource pack on purpose: the ring stands high towards the sun (its top at 45 degrees)
+  installed. Different from the resource pack on purpose: the ring stands high towards the sun (its top at 65 degrees)
   and sinks evenly to 10 degrees on the other side of the sky, where the pack has 30 all the way round; the orange
   turns into the red over that whole half circle, where in the pack it ends at the sun's sides; and it lasts longer.
   The red runs from 11500 to 13500 and from 22000 to 24000 ticks of the day (the pack: 12000 to 13500 and 22000 to
   23500), the orange from 11300 to 13300 and from 23100 to 1100 (the pack: 11800 to 13300 and 23100 to 600). The red
-  band of fog colour in the sky behind the ring sinks with it. The colours are the pack's.
+  band of fog colour in the sky behind the ring sinks with it, and both fade evenly from the horizon up, where the
+  pack's fog band is solid up to 12 degrees. The colours are the pack's. With the ring switched off the sky is the pack's.
 - **Sun and moon in the rain.** In rain the sun and the moon stay faintly visible; in a thunderstorm they go out.
 - **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
   Presentation Tweaks as well and work beside Atmospherics.

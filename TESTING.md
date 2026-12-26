@@ -643,6 +643,17 @@ degrees in place of 16, so northwest 38, north and south 22, northeast 12, and t
 nothing of its rise there, which leaves the 10 degrees it has by day. Lower than that the fog's band would show above the
 ring. The same checks pass.
 
+After test build 22 (19:42, "we can try 65, but the gradient should be smoother from bottom up. I see a sudden chenge at
+arouznd 15-20 degrees"): the top towards the sun 65 degrees in place of 45, so northwest 53, north and south 29, northeast
+13, opposite 10 as before. The sudden change was the fog colour's band behind the ring: solid up to 12 degrees and gone by 28, a dark red that showed
+through where the ring gets thinner. Behind the ring it now fades from the horizon up. The ring's own opacity fades evenly by
+angle in the red dusk and dawn (before: by height on its cylinder, which keeps a high ring solid far up), and the meshes have
+12 rows in place of 3, so the curve has no corners. By day and at night the ring differs by the finer rows only. With the
+ring switched off the red band is the resource pack's again, the same height all the way round.
+
+`tools/haze_ring_test.py` now also checks that from the horizon up the sky only gets lighter: 1.2 of 255 at the most
+the other way. Calculated for the same sky, test build 22 had a strip 15 of 255 darker than the sky below it.
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.
