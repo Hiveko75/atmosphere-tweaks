@@ -41,6 +41,7 @@ final class Pipelines {
     /** Small squares in the world: tested against the depth, not written to it, lit and in the game's fog. */
     private static RenderPipeline.Builder squares(String name, String shader, boolean picture, BlendFunction blend, String... values) {
         RenderPipeline.Builder builder = builder(name, "atmosphere-tweaks:core/" + shader, "atmosphere-tweaks:core/" + shader, values)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
             .withUniform("Fog", UniformType.UNIFORM_BUFFER)
             .withSampler("Sampler2")
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)

@@ -9,8 +9,6 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -34,7 +32,7 @@ final class SpawnDraw {
     static final long BLOCK = 16384;
     static final int SPAWNS = (int) BLOCK / (SpawnStore.RECORD * Float.BYTES);
     /** Bytes of the block with the camera, the time and the ring. */
-    static final long VIEW_BYTES = 176;
+    static final long VIEW_BYTES = 112;
 
     private final String name, blockName;
     private final Identifier pictureId;
@@ -80,12 +78,12 @@ final class SpawnDraw {
     }
 
     /** The kinds to draw, in the order of the buffer's rings. */
-    void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span... spans) {
+    void draw(Scene scene, SpawnStore.Packet packet, SpawnStore.Span... spans) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
-        if (picture == null || !Compat.hasDepth(Compat.target(ctx.gameRenderer())) || fog == null) return;
+        if (picture == null || !Compat.hasDepth(Compat.target()) || fog == null) return;
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && buffer.fits()) {
             try {
-                draw(ctx, packet, spans, fog, true);
+                draw(scene, packet, spans, fog, true);
                 return;
             } catch (RuntimeException | LinkageError e) {
                 residentFailed = true;
@@ -93,15 +91,13 @@ final class SpawnDraw {
                 AtmosphereTweaks.LOG.warn("The {} could not be kept on the graphics card; it is uploaded on every frame from now on", name, e);
             }
         }
-        draw(ctx, packet, spans, fog, false);
+        draw(scene, packet, spans, fog, false);
     }
 
     private record Call(GpuBufferSlice view, GpuBufferSlice spawns, int count) {}
 
-    private void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet, SpawnStore.Span[] spans, GpuBufferSlice fog, boolean resident) {
-        var target = Compat.target(ctx.gameRenderer());
-        CameraRenderState camera = ctx.levelState().cameraRenderState;
-        float partial = Compat.partial(ctx.levelState());
+    private void draw(Scene scene, SpawnStore.Packet packet, SpawnStore.Span[] spans, GpuBufferSlice fog, boolean resident) {
+        var target = Compat.target();
         var device = RenderSystem.getDevice();
         var encoder = device.createCommandEncoder();
         FrameMemory memory = new FrameMemory(encoder);
@@ -115,10 +111,10 @@ final class SpawnDraw {
             for (int i = 0; i < spans.length; i++) {
                 SpawnStore.Span span = spans[i];
                 if (span.count() == 0) continue;
-                calls.add(new Call(view(memory, camera, partial, packet, buffer.base(i), span.first(), span.ring().limit), null, span.count()));
+                calls.add(new Call(view(memory, scene, packet, buffer.base(i), span.first(), span.ring().limit), null, span.count()));
             }
         } else {
-            GpuBufferSlice view = view(memory, camera, partial, packet, 0, 0, Integer.MAX_VALUE);
+            GpuBufferSlice view = view(memory, scene, packet, 0, 0, Integer.MAX_VALUE);
             for (SpawnStore.Span span : spans) {
                 for (Block block : blocks(memory, span)) calls.add(new Call(view, block.data, block.spawns));
             }
@@ -127,8 +123,10 @@ final class SpawnDraw {
         try (RenderPass pass = Compat.pass(encoder, "Atmosphere Tweaks " + name, target)) {
             Compat.use(pass, resident ? residentPipeline : pipeline);
             pass.setUniform("Fog", fog);
+            // The game's own, with the bobbing of the view and the tilt of a hit in it, as for its particles.
+            pass.setUniform("Projection", RenderSystem.getProjectionMatrixBuffer());
             Compat.picture(pass, "Sampler0", picture, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            Compat.picture(pass, "Sampler2", ctx.gameRenderer().levelLightmap(),
+            Compat.picture(pass, "Sampler2", Compat.lightMap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             if (resident) pass.setUniform(blockName + "Data", buffer.data());
             for (Call call : calls) {
@@ -144,15 +142,14 @@ final class SpawnDraw {
      * ring starts in the buffer that stays on the card, first and limit say which of them comes first and after how
      * many the ring starts over (the older way hands over the spawns in their order).
      */
-    private static GpuBufferSlice view(FrameMemory memory, CameraRenderState camera, float partial,
+    private static GpuBufferSlice view(FrameMemory memory, Scene scene,
                                        SpawnStore.Packet packet, int base, long first, int limit) {
         SpawnStore store = packet.store();
         return memory.write(VIEW_BYTES, bytes -> {
-            camera.projectionMatrix.get(0, bytes);
-            camera.viewRotationMatrix.get(64, bytes);
-            bytes.position(128);
-            bytes.putFloat((float) (store.x - camera.pos.x)).putFloat((float) (store.y - camera.pos.y))
-                .putFloat((float) (store.z - camera.pos.z)).putFloat(partial);
+            scene.view().get(0, bytes);
+            bytes.position(64);
+            bytes.putFloat((float) (store.x - scene.camera().x)).putFloat((float) (store.y - scene.camera().y))
+                .putFloat((float) (store.z - scene.camera().z)).putFloat(scene.partial());
             bytes.putFloat(packet.now()).putFloat(0).putFloat(0).putFloat(0);
             bytes.putInt((int) (first % limit)).putInt(limit).putInt(base).putInt(0);
         });

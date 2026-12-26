@@ -34,6 +34,7 @@ final class Pipelines {
             .withLocation(id("pipeline/" + name))
             .withVertexShader(id("core/" + shader))
             .withFragmentShader(id("core/" + shader))
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.FOG)
             .withBindGroupLayout(picture ? BindGroupLayouts.SAMPLER0_SAMPLER2 : BindGroupLayouts.SAMPLER2)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_STRIP)

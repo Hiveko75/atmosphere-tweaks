@@ -30,7 +30,7 @@ RING_LIMIT = constant('SpawnStore.java', 'RING_LIMIT')
 SHELTERED_BASE = OPEN_LIMIT * 4
 HEIGHTS_BASE = SHELTERED_BASE + SHELTERED_LIMIT * 4
 DUST_TEXELS = HEIGHTS_BASE + 1024
-DEFINE = re.search(r'RESIDENT_DEFINE = "(\w+)"', open(JAVA + 'SpawnDraw.java').read()).group(1)
+DEFINE = re.search(r'RESIDENT_DEFINE = "(\w+)"', open(JAVA + 'Pipelines.java').read()).group(1)
 
 ctx = moderngl.create_standalone_context(backend='egl')
 
@@ -123,10 +123,10 @@ NOW = 1234                    # the time in ticks
 
 
 def dust_view(box, per_spawn, hide, grain_base, partial, first=0, limit=2 ** 31 - 1):
-    data = P.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('4f', *OFFSET, partial)
+    data = np.eye(4, dtype='f4').tobytes() + struct.pack('4f', *OFFSET, partial)
     data += struct.pack('4f', *box, NOW) + struct.pack('4i', *ORIGIN, HEIGHTS_BASE) + struct.pack('4i', HEIGHT_BASE, hide, per_spawn, grain_base)
     data += struct.pack('4i', first, limit, ORIGIN[0] - 60, ORIGIN[2] - 66)   # and the height map's first column
-    assert len(data) == constant('DustRenderer.java', 'VIEW_BYTES') == 208
+    assert len(data) == constant('DustRenderer.java', 'VIEW_BYTES') == 144
     return data
 
 
@@ -161,7 +161,7 @@ def dust(open_spawns, sheltered_spawns, heights, partial, resident, hide=1, firs
         kept = bind_texels(prog, 'DustData', bytes(data))
         for box, per_spawn, hides, base, records, slot, limit in kinds:
             if records:
-                kept = [kept] + bind_blocks(prog, {'DustView': dust_view(box, per_spawn, hides, base, partial, slot, limit), 'Fog': fog})
+                kept = [kept] + bind_blocks(prog, {'DustView': dust_view(box, per_spawn, hides, base, partial, slot, limit), 'Projection': P.T.tobytes(), 'Fog': fog})
                 instances(prog, len(records) * per_spawn)
     else:
         in_blocks(prog, kinds, heights, dust_view, partial)
@@ -173,16 +173,16 @@ def in_blocks(prog, kinds, heights, view, partial):
         for first in range(0, len(records), 256):
             part = records[first:first + 256]
             grains = b''.join(part)
-            kept = bind_blocks(prog, {'DustView': view(box, per_spawn, hides, 0, partial), 'Fog': fog,
+            kept = bind_blocks(prog, {'DustView': view(box, per_spawn, hides, 0, partial), 'Projection': P.T.tobytes(), 'Fog': fog,
                                       'DustGrains': grains + b'\0' * (BLOCK - len(grains)), 'DustHeights': heights})
             instances(prog, len(part) * per_spawn)
 
 
 # --- the haze and the rain rings --------------------------------------------------------------------------------------
 def picture_view(partial, base=0, first=0, limit=2 ** 31 - 1):
-    data = P.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('4f', *OFFSET, partial) + struct.pack('4f', NOW, 0, 0, 0)
+    data = np.eye(4, dtype='f4').tobytes() + struct.pack('4f', *OFFSET, partial) + struct.pack('4f', NOW, 0, 0, 0)
     data += struct.pack('4i', first, limit, base, 0)
-    assert len(data) == constant('SpawnDraw.java', 'VIEW_BYTES') == 176
+    assert len(data) == constant('SpawnDraw.java', 'VIEW_BYTES') == 112
     return data
 
 
@@ -215,14 +215,14 @@ def pictures(name, block, blend, kinds, limits, partial, resident, first=0):
         kept, base = [bind_texels(prog, block + 'Data', data)], 0
         for records, limit, slot in zip(kinds, limits, slots):
             if records:
-                kept.append(bind_blocks(prog, {block + 'View': picture_view(partial, base, slot, limit), 'Fog': fog}))
+                kept.append(bind_blocks(prog, {block + 'View': picture_view(partial, base, slot, limit), 'Projection': P.T.tobytes(), 'Fog': fog}))
                 instances(prog, len(records))
             base += limit * 4
     else:
         for records in kinds:
             for begin in range(0, len(records), 256):
                 part = b''.join(records[begin:begin + 256])
-                kept = bind_blocks(prog, {block + 'View': picture_view(partial), 'Fog': fog, block + 'Spawns': part + b'\0' * (BLOCK - len(part))})
+                kept = bind_blocks(prog, {block + 'View': picture_view(partial), 'Projection': P.T.tobytes(), 'Fog': fog, block + 'Spawns': part + b'\0' * (BLOCK - len(part))})
                 instances(prog, len(part) // 64)
     return picture_drawn()
 

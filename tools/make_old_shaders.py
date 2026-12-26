@@ -11,8 +11,8 @@ import importlib.util, os, re, sys
 
 SOURCE = "src/main/resources/assets/atmosphere-tweaks/shaders"
 TARGET = "platform/blaze3d/resources/assets/atmosphere-tweaks/shaders"
-# 26.1.2 knows buffers of texels only with four bytes a texel: the shaders that read the mod's put four together.
-BYTES = "platform/mc26.1.2/resources/assets/atmosphere-tweaks/shaders"
+# 26.1.2 and older know buffers of texels only with four bytes a texel: the shaders that read the mod's put four together.
+BYTES = "platform/before26.2/resources/assets/atmosphere-tweaks/shaders"
 BYTE_TEXELS = """// Four texels of four bytes each as the four 32-bit numbers they were written from (the graphics card hands every byte
 // over as a share of 255).
 uint atmosphereNumber(samplerBuffer data, int index) {

@@ -3,13 +3,7 @@ package io.github.hiveko.atmospheretweaks;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
-import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,10 +12,9 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,9 +41,8 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     /** A resource pack inside the mod that holds Atmosphere's settings for the mod Atmospherics. Off at first. */
     static final String ATMOSPHERICS_PRESET = "atmosphere-tweaks:atmospherics_preset";
 
-    private record Frame(SpawnStore.Packet spawns, Benchmark.Sample sample) {}
+    record Frame(SpawnStore.Packet spawns, Benchmark.Sample sample) {}
 
-    private static final RenderStateDataKey<Frame> KEY = RenderStateDataKey.create(() -> "atmosphere-tweaks:dust");
     private static volatile Air air = Air.CALM;
     private static volatile Vec3 viewer = Vec3.ZERO;
     private static volatile boolean packsLoaded = true;
@@ -128,15 +120,14 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("absent"));
         // The one resource pack inside the mod: Atmospherics takes its settings from resource packs only.
         FabricLoader.getInstance().getModContainer("atmosphere-tweaks").ifPresent(mod ->
-            pack(mod, ATMOSPHERICS_PRESET, "atmospherics_preset", PackActivationType.NORMAL));
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(Identifier.parse("atmosphere-tweaks:settings"),
-            (ResourceManagerReloadListener) manager -> {
-                EndVeilRenderer.reload(manager);
-                HazeRenderer.DRAW.reload(manager);
-                RainRingRenderer.DRAW.reload(manager);
-                Sky.reload(manager);
-                packsLoaded = true;
-            });
+            Compat.pack(mod, Identifier.parse(ATMOSPHERICS_PRESET), Component.translatable("config.atmosphere-tweaks.atmospherics_preset")));
+        Compat.reloads(Identifier.parse("atmosphere-tweaks:settings"), manager -> {
+            EndVeilRenderer.reload(manager);
+            HazeRenderer.DRAW.reload(manager);
+            RainRingRenderer.DRAW.reload(manager);
+            Sky.reload(manager);
+            packsLoaded = true;
+        });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
             literal("atmosphere-tweaks").executes(c -> {
                 settings.load();
@@ -165,11 +156,8 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 return 1;
             }))));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-        Compat.frames(state -> ((FabricRenderState) state).setData(KEY, frame), ctx -> toDraw = ctx);
+        Compat.frames(() -> frame);
     }
-
-    /** Set between the game's main render pass and the end of its main stage, see {@link #afterMainStage}. */
-    private static LevelTerrainRenderContext toDraw;
 
     /**
      * Draws the rain rings, the haze and the dust. Called at the end of the game's main stage of a frame: after water
@@ -177,29 +165,21 @@ public final class AtmosphereTweaks implements ClientModInitializer {
      * pass of its own. That is where the resource pack's particles are drawn too.
      */
     public static void afterMainStage() {
-        LevelTerrainRenderContext ctx = toDraw;
-        toDraw = null;
-        if (ctx == null || failed) return;
-        Frame current = ((FabricRenderState) ctx.levelState()).getData(KEY);
-        if (current == null) return;
+        Scene scene = Compat.scene();
+        if (scene == null || failed) return;
         try {
-            SpawnStore.Packet spawns = current.spawns;
+            SpawnStore.Packet spawns = scene.frame().spawns;
             if (spawns != null) {
-                if (spawns.hasRings()) RainRingRenderer.draw(ctx, spawns);
-                if (spawns.hasHaze()) HazeRenderer.draw(ctx, spawns);
-                if (spawns.hasDust()) DustRenderer.draw(ctx, spawns);
+                if (spawns.hasRings()) RainRingRenderer.draw(scene, spawns);
+                if (spawns.hasHaze()) HazeRenderer.draw(scene, spawns);
+                if (spawns.hasDust()) DustRenderer.draw(scene, spawns);
             }
-            if (current.sample != null) current.sample.frame(System.nanoTime());
+            if (scene.frame().sample != null) scene.frame().sample.frame(System.nanoTime());
         } catch (RuntimeException | LinkageError e) {
             failed = true;
             packsLoaded = true;   // without rings the rain drops on water come back
             LOG.error("Drawing the dust, the haze or the rain rings failed. They are off until the game is restarted", e);
         }
-    }
-
-    private static void pack(ModContainer mod, String id, String name, PackActivationType type) {
-        ResourceLoader.registerBuiltinPack(Identifier.parse(id), mod,
-            Component.translatable("config.atmosphere-tweaks." + name), type);
     }
 
     /** Works out again which effects are on: after resource packs were loaded and after a setting changed. */
@@ -270,7 +250,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         if (client.isPaused()) return;
         if (benchmark != null && benchmark.done()) {
             for (String line : benchmark.results()) LOG.info("{}", line);
-            client.player.sendSystemMessage(Component.translatable("atmosphere-tweaks.test.done"));
+            Compat.tell(client.player, Component.translatable("atmosphere-tweaks.test.done"));
             benchmark = null;
         }
         boolean on = !packDraws && (benchmark != null ? benchmark.dust() : settings.sandstorm);

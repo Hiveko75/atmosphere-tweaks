@@ -7,8 +7,9 @@
 // - in over the first 2 ticks, and out towards the end of its life by the square of its age.
 // A ring is four vec4: place and time of birth; nothing and lifetime; colour; light.
 
+#moj_import <minecraft:projection.glsl>
+
 layout(std140) uniform RingView {
-    mat4 projection;
     mat4 viewRotation;
     vec4 originAndPartial;  // the store's block minus the camera, and the part of the tick that has passed
     vec4 time;              // x: the time in ticks
@@ -66,5 +67,5 @@ void main() {
     ringColor = vec4(part(spawn * 4 + 2).rgb * light, clamp(strength, 0.0, 1.0));
     sphericalDistance = length(fromCamera);
     cylindricalDistance = max(length(fromCamera.xz), abs(fromCamera.y));
-    gl_Position = projection * (viewRotation * vec4(fromCamera, 1.0));
+    gl_Position = ProjMat * (viewRotation * vec4(fromCamera, 1.0));
 }

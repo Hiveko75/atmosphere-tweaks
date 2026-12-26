@@ -4,8 +4,9 @@
 // A spawn is four vec4: place and time of birth, speed and lifetime, colour and seed, light. Its grains fly straight
 // with a slight fall, spread over a box around the spawn's path. A spawn that is over is still there and not drawn.
 
+#moj_import <minecraft:projection.glsl>
+
 layout(std140) uniform DustView {
-    mat4 projection;
     mat4 viewRotation;
     vec4 originAndPartial;  // the store's block minus the camera, and the part of the tick that has passed
     vec4 box;               // the box one spawn's grains are spread over; w: the time in ticks
@@ -95,7 +96,7 @@ void main() {
     vec4 eye = viewRotation * vec4(fromCamera, 1.0);
     vec2 corner = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1) * 2.0 - 1.0;
     eye.xy += corner * HALF_SIZE;
-    gl_Position = projection * eye;
+    gl_Position = ProjMat * eye;
 
     vec3 corner3 = transpose(mat3(viewRotation)) * eye.xyz;
     sphericalDistance = length(corner3);

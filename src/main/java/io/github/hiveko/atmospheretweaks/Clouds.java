@@ -53,7 +53,7 @@ public final class Clouds {
             Vector3f fog = eveningFog(client, level, partial);
             values = new FrameMemory(RenderSystem.getDevice().createCommandEncoder()).write(32L, bytes -> bytes
                 .putFloat((float) (sunAngle - Math.PI / 2))
-                .putFloat((float) (level.getOverworldClockTime() % 192000L) + partial)
+                .putFloat((float) (Compat.time(level) % 192000L) + partial)
                 .putFloat(Sky.lightNumber()).putFloat(0f)
                 .putFloat(fog.x).putFloat(fog.y).putFloat(fog.z).putFloat(0f));
         } catch (RuntimeException | LinkageError e) {

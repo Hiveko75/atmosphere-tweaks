@@ -96,7 +96,7 @@ public final class HazeRing {
         fogR = fogColor.x();
         fogG = fogColor.y();
         fogB = fogColor.z();
-        dayTicks = (float) (level.getOverworldClockTime() % 24000L);
+        dayTicks = (float) (Compat.time(level) % 24000L);
         rain = Math.max(0f, Math.min(1f, level.getRainLevel(1f)));
         thunder = Math.max(0f, Math.min(1f, level.getThunderLevel(1f)));
         if (level != lastLevel) {

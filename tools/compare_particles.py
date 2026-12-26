@@ -127,11 +127,11 @@ def pack_picture(prog, blend, texture, spawns, camera, view, partial, settings):
 
 def mod_picture(prog, blend, texture, records, camera, view, partial, block, per_view):
     begin(prog, blend, texture)
-    head = P.T.tobytes() + view.T.tobytes() + struct.pack('4f', *(-c for c in camera), partial)
+    head = view.T.tobytes() + struct.pack('4f', *(-c for c in camera), partial)
     for first in range(0, len(records), 256):
         part = b''.join(records[first:first + 256])
         kept = blocks(prog, {block + 'View': head + per_view, block + ('Grains' if block == 'Dust' else 'Spawns'): part + b'\0' * (16384 - len(part)),
-                             'DustHeights': b'\0' * 16384, 'Fog': FOG})
+                             'DustHeights': b'\0' * 16384, 'Projection': P.T.tobytes(), 'Fog': FOG})
         ctx.vertex_array(prog, []).render(moderngl.TRIANGLE_STRIP, vertices=4, instances=len(part) // 64)
     return drawn()
 

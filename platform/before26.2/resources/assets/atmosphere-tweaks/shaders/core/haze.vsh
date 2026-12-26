@@ -11,8 +11,9 @@
 // Biome numbers: 0 nether wastes, 1 crimson forest, 2 warped forest, 3 soul sand valley, 4 basalt deltas,
 // 5 the End, 6 pale garden, 7 swamp, 8 mangrove swamp, 9 sulfur caves, 10 ice caves.
 
+#moj_import <minecraft:projection.glsl>
+
 layout(std140) uniform HazeView {
-    mat4 projection;
     mat4 viewRotation;
     vec4 originAndPartial;  // the store's block minus the camera, and the part of the tick that has passed
     vec4 time;              // x: the time in ticks
@@ -126,7 +127,7 @@ void main() {
 
     vec4 eye = viewRotation * vec4(fromCamera, 1.0);
     eye.xy += vec2(turned.x, turned.y * shape.z) * flight.w;
-    gl_Position = projection * eye;
+    gl_Position = ProjMat * eye;
 
     vec3 corner3 = (transpose(mat3(viewRotation)) * eye.xyz);
     sphericalDistance = length(corner3);

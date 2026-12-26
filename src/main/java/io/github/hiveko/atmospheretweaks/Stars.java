@@ -56,7 +56,7 @@ public final class Stars {
      * The seed and the order of the rolls are the game's, so its own stars are all there and the others are added.
      */
     static MeshData mesh(ByteBufferBuilder bytes, int rolls, float size) {
-        RandomSource random = RandomSource.createThreadLocalInstance(10842L);
+        RandomSource random = Compat.random(10842L);
         BufferBuilder builder = Compat.quads(bytes, DefaultVertexFormat.POSITION);
         for (int i = 0; i < rolls; i++) {
             float x = random.nextFloat() * 2f - 1f;

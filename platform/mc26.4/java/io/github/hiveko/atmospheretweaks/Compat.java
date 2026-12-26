@@ -16,12 +16,18 @@ import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
@@ -31,10 +37,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.attribute.GaussianSampler;
@@ -45,6 +55,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -57,7 +68,7 @@ import org.joml.Vector4fc;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** The calls that differ between the Minecraft versions, all in one place. This one is for 26.4. */
 final class Compat {
@@ -94,13 +105,33 @@ final class Compat {
         return Minecraft.getInstance().gameRenderer.mainCamera();
     }
 
-    /** What the frame being drawn knows about its camera. */
-    static CameraRenderState cameraState() {
+    private static CameraRenderState cameraState() {
         return Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
     }
 
-    static RenderTarget target(GameRenderer renderer) {
-        return renderer.mainRenderTarget();
+    /** Is the camera in the air? Under water, in lava and in powder snow the fog has a colour of another kind. */
+    static boolean fogOfTheAir() {
+        FogType fog = cameraState().fogType;
+        return fog == FogType.NONE || fog == FogType.ATMOSPHERIC;
+    }
+
+    /** The fog colour of the frame being drawn. */
+    static Vector4fc fogColour() {
+        return cameraState().fogData.color;
+    }
+
+    /** The way the camera looks, as the game's fog asks for it. */
+    static Vector3fc looking(Camera camera) {
+        return camera.isPanoramicMode() ? camera.panoramicForwards() : camera.forwardVector();
+    }
+
+    static RenderTarget target() {
+        return Minecraft.getInstance().gameRenderer.mainRenderTarget();
+    }
+
+    /** The picture with the light of every block light and sky light. */
+    static GpuTextureView lightMap() {
+        return Minecraft.getInstance().gameRenderer.levelLightmap();
     }
 
     /** How strong night vision is at the moment, 0 to 1. */
@@ -116,7 +147,7 @@ final class Compat {
         return target.hasDepth();
     }
 
-    static float partial(LevelRenderState state) {
+    private static float partial(LevelRenderState state) {
         return state.worldPartialTicks;
     }
 
@@ -186,10 +217,51 @@ final class Compat {
         return RenderSystem.getModelViewMatrixCopy();
     }
 
-    /** Called with what a frame draws from when the game has put it together, and before its main stage ends. */
-    static void frames(Consumer<LevelRenderState> put, Consumer<LevelTerrainRenderContext> main) {
-        LevelExtractionEvents.END_EXTRACTION.register(ctx -> put.accept(ctx.levelState()));
-        LevelRenderEvents.AFTER_RENDER_PASS.register(main::accept);
+    private static final RenderStateDataKey<AtmosphereTweaks.Frame> KEY = RenderStateDataKey.create(() -> "atmosphere-tweaks:dust");
+    private static LevelTerrainRenderContext drawing;
+
+    /** now: what the last tick left to draw. The game carries it from where a frame is put together to where it is drawn. */
+    static void frames(Supplier<AtmosphereTweaks.Frame> now) {
+        LevelExtractionEvents.END_EXTRACTION.register(ctx -> ((FabricRenderState) ctx.levelState()).setData(KEY, now.get()));
+        LevelRenderEvents.AFTER_RENDER_PASS.register(ctx -> drawing = ctx);
+    }
+
+    /** The frame whose main stage has just ended, or null if there is nothing to draw. Asked for once a frame. */
+    static Scene scene() {
+        LevelTerrainRenderContext ctx = drawing;
+        drawing = null;
+        AtmosphereTweaks.Frame frame = ctx == null ? null : ((FabricRenderState) ctx.levelState()).getData(KEY);
+        if (frame == null) return null;
+        CameraRenderState camera = ctx.levelState().cameraRenderState;
+        return new Scene(frame, camera.viewRotationMatrix, camera.pos, partial(ctx.levelState()));
+    }
+
+    static void reloads(Identifier id, ResourceManagerReloadListener listener) {
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(id, listener);
+    }
+
+    /** A resource pack inside the mod, off at first. */
+    static void pack(ModContainer mod, Identifier id, Component name) {
+        ResourceLoader.registerBuiltinPack(id, mod, name, PackActivationType.NORMAL);
+    }
+
+    static void tell(LocalPlayer player, Component text) {
+        player.sendSystemMessage(text);
+    }
+
+    /** The time of day in the Overworld, in ticks, with the days before. */
+    static long time(Level level) {
+        return level.getOverworldClockTime();
+    }
+
+    /** The time this world's sky goes by. */
+    static long skyTime(Level level) {
+        return level.getDefaultClockTime();
+    }
+
+    /** The random numbers the game places its stars with. */
+    static RandomSource random(long seed) {
+        return RandomSource.createThreadLocalInstance(seed);
     }
 
     /** A sky or fog colour at the camera, 0 to 1; its fourth part is 1 where the game's value has none. */

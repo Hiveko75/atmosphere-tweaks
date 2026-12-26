@@ -382,7 +382,7 @@ public final class Sky {
                 if (colour == null) return base;
                 unpack(colour, v);
             }
-            double time = Math.floorMod(level.getDefaultClockTime(), 24000L);
+            double time = Math.floorMod(Compat.skyTime(level), 24000L);
             double rain = 0.5 * level.getRainLevel(1f) + 0.5 * level.getThunderLevel(1f);
             if (value == CLOUDS && blended) {
                 mix(LIGHT, time, rain, v, one, sum);

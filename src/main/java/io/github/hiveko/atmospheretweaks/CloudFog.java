@@ -3,12 +3,11 @@ package io.github.hiveko.atmospheretweaks;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.material.FogType;
+
 import org.joml.Vector3f;
 import org.joml.Vector4fc;
 
@@ -32,13 +31,12 @@ final class CloudFog {
 
     /** What the clouds' fog colour has more (or less) than the fog colour of this frame; all zero in the morning. */
     static Vector3f shift(Minecraft client, ClientLevel level, float partial) {
-        CameraRenderState state = Compat.cameraState();
         // Under water, in lava and in powder snow the fog has a colour of another kind.
-        if (state.fogType != FogType.NONE && state.fogType != FogType.ATMOSPHERIC) return new Vector3f();
+        if (!Compat.fogOfTheAir()) return new Vector3f();
         Camera camera = Compat.camera();
         float night = camera.entity() instanceof LivingEntity seeing && seeing.hasEffect(MobEffects.NIGHT_VISION)
             && !seeing.hasEffect(MobEffects.DARKNESS) ? Compat.nightVision(seeing, partial) : 0;
-        return shift(camera, state.fogData.color, night, client.options.getEffectiveRenderDistance(), level, partial);
+        return shift(camera, Compat.fogColour(), night, client.options.getEffectiveRenderDistance(), level, partial);
     }
 
     /** The same for a camera; drawn: the fog colour of this frame, as the game's shaders get it; night: see below. */
@@ -53,7 +51,7 @@ final class CloudFog {
         float towards = 0;
         if (distance >= 4) {
             float side = Mth.sin(probe.getValue(EnvironmentAttributes.SUN_ANGLE, partial) * 0.017453292f) > 0 ? -1 : 1;
-            towards = (camera.isPanoramicMode() ? camera.panoramicForwards() : camera.forwardVector()).dot(side, 0, 0);
+            towards = Compat.looking(camera).dot(side, 0, 0);
         }
         float share = Math.min(probe.getValue(EnvironmentAttributes.SKY_FOG_END_DISTANCE, partial) / 16f, distance);
         share = 1 - (float) Math.pow(Mth.clampedLerp(share / 32f, 0.25f, 1f), 0.25);
