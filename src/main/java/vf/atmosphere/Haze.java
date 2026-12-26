@@ -195,7 +195,7 @@ final class Haze {
     private boolean moved;
     private boolean near;
     private int untilLook;
-    private long tick;
+    private long tick, lastStart = -1000;
 
     void reset() {
         deep.clear();
@@ -232,6 +232,7 @@ final class Haze {
                 look(level, settings, px, pz, bx, by, bz, 32, mx, rise, mz, speed);
             }
         }
+        if (tick - lastStart >= LIFE) return null;   // the last puff is over
         int count = deep.alive(tick, bx, by, bz, out, 0);
         count = haze.alive(tick, bx, by, bz, out, count);
         count = mist.alive(tick, bx, by, bz, out, count);
@@ -291,6 +292,7 @@ final class Haze {
         }
         int light = level.isOutsideBuildHeight(probe) ? LightCoordsUtil.pack(0, 15) : LightCoordsUtil.getLightCoords(level, probe);
         Ring ring = kind.where == Where.MIST ? mist : kind.where == Where.HAZE ? haze : deep;
+        lastStart = tick;
         ring.add(tick, x, y, z, drift(), kind.where == Where.MIST ? 0 : 0.001, drift(), kind, light);
     }
 

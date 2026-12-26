@@ -2,10 +2,14 @@
 
 The two ways: a tick's data in uniform blocks of 256 entries, one draw call a block (written on every frame), and
 the same data in one buffer of texels that stays on the graphics card, one draw call for all of it. They have to
-give the same picture, bit for bit.
+give the same picture, bit for bit. In the buffer the dust lies in a ring: a spawn stays where it was written, and
+the first one can be anywhere.
+
+With a third argument, a folder with an older dust.vsh, which was given each spawn's age instead of its time of
+birth, that one is drawn too and has to give the same picture.
 
 Run from the repository's folder:
-    PYOPENGL_PLATFORM=egl python3 tools/resident_buffer_test.py <path to the Minecraft 26.4.1 client jar>
+    PYOPENGL_PLATFORM=egl python3 tools/resident_buffer_test.py <path to the Minecraft 26.4.1 client jar> [<folder>]
 Needs moderngl, PyOpenGL and numpy and an EGL software renderer (llvmpipe). The game's shader includes are read
 from the jar; the sizes are read from the mod's Java source.
 """
@@ -23,7 +27,7 @@ def constant(file, name):
     return int(re.search(r'\b' + name + r' = (\d+)', open(JAVA + file).read()).group(1))
 
 
-OPEN_LIMIT, SHELTERED_LIMIT = constant('AirDust.java', 'OPEN_LIMIT'), constant('AirDust.java', 'SHELTERED_LIMIT')
+OPEN_LIMIT, SHELTERED_LIMIT = constant('DustStore.java', 'OPEN_LIMIT'), constant('DustStore.java', 'SHELTERED_LIMIT')
 HAZE_LIMIT = sum(constant('Haze.java', n) for n in ('DEEP_LIMIT', 'HAZE_LIMIT', 'MIST_LIMIT'))
 SHELTERED_BASE = OPEN_LIMIT * 4
 HEIGHTS_BASE = SHELTERED_BASE + SHELTERED_LIMIT * 4
@@ -33,11 +37,11 @@ DEFINE = re.search(r'RESIDENT_DEFINE = "(\w+)"', open(JAVA + 'DustRenderer.java'
 ctx = moderngl.create_standalone_context(backend='egl')
 
 
-def source(name, ext, resident):
+def source(name, ext, resident, folder='src/main/resources/assets/vf_atmosphere/shaders/core'):
     def include(text):
         return re.sub(r'#include <([^:>]+):([^>]+)>',
                       lambda m: include(jar.read(f'assets/{m.group(1)}/shaders/include/{m.group(2)}').decode()), text)
-    text = include(open(f'src/main/resources/assets/vf_atmosphere/shaders/core/{name}.{ext}').read())
+    text = include(open(f'{folder}/{name}.{ext}').read())
     text = text.replace('gl_InstanceIndex', 'gl_InstanceID').replace('gl_VertexIndex', 'gl_VertexID')
     # The game puts a pipeline's defines right after the #version line.
     return re.sub(r'(#version[^\n]*\n)', r'\1#define ' + DEFINE + '\n', text, count=1) if resident else text
@@ -117,12 +121,14 @@ LIGHTNING = (moderngl.SRC_ALPHA, moderngl.ONE)
 ORIGIN = (3, 70, -5)          # the packet's block
 OFFSET = (0.3, -1.2, 0.4)     # the packet's block minus the camera
 HEIGHT_BASE = 60
+NOW = 1234                    # the time in ticks
 
 
-def dust_view(box, per_spawn, hide, grain_base, partial):
+def dust_view(box, per_spawn, hide, grain_base, partial, first=0, limit=2 ** 31 - 1):
     data = P.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('4f', *OFFSET, partial)
-    data += struct.pack('4f', *box, 0) + struct.pack('4i', *ORIGIN, HEIGHTS_BASE) + struct.pack('4i', HEIGHT_BASE, hide, per_spawn, grain_base)
-    assert len(data) == 192
+    data += struct.pack('4f', *box, NOW) + struct.pack('4i', *ORIGIN, HEIGHTS_BASE) + struct.pack('4i', HEIGHT_BASE, hide, per_spawn, grain_base)
+    data += struct.pack('4i', first, limit, 0, 0)
+    assert len(data) == constant('DustRenderer.java', 'VIEW_BYTES') == 208
     return data
 
 
@@ -131,34 +137,57 @@ def spawns(rng, count):
     for _ in range(count):
         place = (rng.uniform(-14, 14), rng.uniform(-6, 8), rng.uniform(-30, -3))
         life = rng.uniform(40, 120)
-        out.append(struct.pack('16f', *place, rng.uniform(0, life * 1.05), rng.uniform(-.1, .1), rng.uniform(-.02, .02),
+        out.append(struct.pack('16f', *place, NOW - rng.randrange(int(life * 1.05)), rng.uniform(-.1, .1), rng.uniform(-.02, .02),
                                rng.uniform(-.1, .1), life, rng.random(), rng.random(), rng.random(), rng.uniform(0, 100),
                                0, rng.randrange(16) * 16, rng.randrange(16) * 16, 0))
     return out
 
 
-def dust(open_spawns, sheltered_spawns, heights, partial, resident, hide=1):
-    kinds = (((3, 1.5, 3), 4, hide, 0, open_spawns), ((1, 0.5, 1), 3, 0, SHELTERED_BASE, sheltered_spawns))
+def ringed(records, limit, first):
+    """The spawns in their ring: the first one in this slot, going on at the ring's start when its end is reached."""
+    ring = bytearray(b'\xff' * (limit * 64))   # what lies in the other slots must not matter
+    for i, record in enumerate(records):
+        slot = (first + i) % limit
+        ring[slot * 64:slot * 64 + 64] = record
+    return ring
+
+
+def dust(open_spawns, sheltered_spawns, heights, partial, resident, hide=1, first=(0, 0)):
+    kinds = (((3, 1.5, 3), 4, hide, 0, open_spawns, first[0], OPEN_LIMIT),
+             ((1, 0.5, 1), 3, 0, SHELTERED_BASE, sheltered_spawns, first[1], SHELTERED_LIMIT))
     prog = program('dust', resident)
     start(prog, TRANSLUCENT, {'Sampler2': lightmap})
     if resident:
-        data = bytearray(DUST_TEXELS * 16)
-        data[0:len(open_spawns) * 64] = b''.join(open_spawns)
-        data[SHELTERED_BASE * 16:SHELTERED_BASE * 16 + len(sheltered_spawns) * 64] = b''.join(sheltered_spawns)
-        data[HEIGHTS_BASE * 16:] = heights
+        data = ringed(open_spawns, OPEN_LIMIT, first[0]) + ringed(sheltered_spawns, SHELTERED_LIMIT, first[1]) + heights
+        assert len(data) == DUST_TEXELS * 16
         kept = bind_texels(prog, 'DustData', bytes(data))
-        for box, per_spawn, hides, base, records in kinds:
+        for box, per_spawn, hides, base, records, slot, limit in kinds:
             if records:
-                kept = [kept] + bind_blocks(prog, {'DustView': dust_view(box, per_spawn, hides, base, partial), 'Fog': fog})
+                kept = [kept] + bind_blocks(prog, {'DustView': dust_view(box, per_spawn, hides, base, partial, slot, limit), 'Fog': fog})
                 instances(prog, len(records) * per_spawn)
     else:
-        for box, per_spawn, hides, base, records in kinds:
-            for first in range(0, len(records), 256):
-                part = records[first:first + 256]
-                grains = b''.join(part)
-                kept = bind_blocks(prog, {'DustView': dust_view(box, per_spawn, hides, 0, partial), 'Fog': fog,
-                                          'DustGrains': grains + b'\0' * (BLOCK - len(grains)), 'DustHeights': heights})
-                instances(prog, len(part) * per_spawn)
+        in_blocks(prog, kinds, heights, dust_view, partial)
+    return picture_drawn()
+
+
+def in_blocks(prog, kinds, heights, view, partial):
+    for box, per_spawn, hides, _, records, _, _ in kinds:
+        for first in range(0, len(records), 256):
+            part = records[first:first + 256]
+            grains = b''.join(part)
+            kept = bind_blocks(prog, {'DustView': view(box, per_spawn, hides, 0, partial), 'Fog': fog,
+                                      'DustGrains': grains + b'\0' * (BLOCK - len(grains)), 'DustHeights': heights})
+            instances(prog, len(part) * per_spawn)
+
+
+def older_dust(folder, open_spawns, sheltered_spawns, heights, partial):
+    """The same spawns with the older shader: their age in place of their time of birth, no ring, no time."""
+    def aged(records):
+        return [record[:12] + struct.pack('f', NOW - struct.unpack_from('f', record, 12)[0]) + record[16:] for record in records]
+    prog = ctx.program(vertex_shader=source('dust', 'vsh', False, folder), fragment_shader=source('dust', 'fsh', False))
+    start(prog, TRANSLUCENT, {'Sampler2': lightmap})
+    in_blocks(prog, (((3, 1.5, 3), 4, 1, 0, aged(open_spawns), 0, 0), ((1, 0.5, 1), 3, 0, 0, aged(sheltered_spawns), 0, 0)),
+              heights, lambda *a: dust_view(*a)[:192], partial)
     return picture_drawn()
 
 
@@ -222,9 +251,15 @@ for name, n_open, n_sheltered, heights, partial in (
         ('only sheltered spawns', 0, 300, open_air, 0.5),
         ('the most a packet can hold', OPEN_LIMIT, SHELTERED_LIMIT, low_roofs, 0.9)):
     o, s = spawns(rng, n_open), spawns(rng, n_sheltered)
-    per_frame, kept_on_card = dust(o, s, heights, partial, False), dust(o, s, heights, partial, True)
-    check(f'dust, {name}: same picture', np.array_equal(per_frame, kept_on_card) and changed(per_frame) > 30,
-          f'{changed(per_frame)} pixels drawn, largest difference {float(np.abs(per_frame - kept_on_card).max())}')
+    per_frame = dust(o, s, heights, partial, False)
+    for where, first in (('from the start of the ring', (0, 0)), ('over the end of the ring', (OPEN_LIMIT - 17, SHELTERED_LIMIT - 5))):
+        kept_on_card = dust(o, s, heights, partial, True, first=first)
+        check(f'dust, {name}, {where}: same picture', np.array_equal(per_frame, kept_on_card) and changed(per_frame) > 30,
+              f'{changed(per_frame)} pixels drawn, largest difference {float(np.abs(per_frame - kept_on_card).max())}')
+    if len(sys.argv) > 2:
+        older = older_dust(sys.argv[2], o, s, heights, partial)
+        check(f'dust, {name}: as the older shader', np.array_equal(per_frame, older),
+              f'largest difference {float(np.abs(per_frame - older).max())}')
 o, s = spawns(rng, 700), spawns(rng, 0)
 roofed, unroofed = dust(o, s, low_roofs, 0.3, True), dust(o, s, open_air, 0.3, True)
 check('dust: the height map in the buffer hides grains under roofs', changed(roofed) < changed(unroofed),

@@ -130,7 +130,8 @@ that, which can make the End sky very slow. The value `tables` is kept so the tw
 The dust in the air and the haze change once a tick. With `gpu_upload=tick`, the setting after installing, the mod
 writes them to the graphics card once a tick and they stay there; a frame draws each kind in one call. With
 `gpu_upload=frame` everything is written anew on every frame and drawn in many small calls, as the mod did before.
-Both draw the same picture. The mod goes back to `frame` by itself, with a line in the log, when the graphics card
+Of the dust, only the spawns that are new in a tick are written, a few kilobytes. Both draw the same picture. The
+mod goes back to `frame` by itself, with a line in the log, when the graphics card
 cannot read a buffer of that size in a shader or the new way fails. The value `frame` is kept to compare the two and
 as a way out: change the line and run `/atmosphere`.
 
@@ -158,31 +159,44 @@ rain rings and colours to the pack, so nothing is drawn twice.
 
 For the test, stand outdoors in a desert during a thunderstorm and keep the camera still. Each of the four parts
 lasts 15 seconds; the first 3 seconds of each are left out. Frame times are the intervals between the game's world
-render calls and include the whole game. The tick time covers only this mod's own work on the client tick.
+render calls and include the whole game. "Own tick work" is this mod's work on the client tick, "background" its
+search for places where dust starts, which runs beside the client tick. The work of the storm and ground grains is
+done by the game's particle engine (or AsyncParticles) and shows only in the frame times.
 
 ## How it works
 
 Storm grains, ground grains and tumbleweeds are ordinary particles of the game. The mod creates them on the client tick and hands
-them to the game's particle engine, which ticks, lights and draws them and collides them with blocks. The grains
-override none of the game's drawing methods, so AsyncParticles can use its fast drawing for them, and they count
-against limits of their own (1,680 storm grains, 1,600 ground grains, 8 tumbleweeds) through the game's particle limit. To find the blocks
-that give off grains, the mod looks at random blocks around the player each tick, as often and as far as the game
-does for its own block effects. With rain rings alone (no desert, badlands or savanna near), those looks wait until
-water can be in reach: twice a second the mod asks the chunk sections within 48 blocks whether their lists of blocks
-hold water at all.
+them to the game's particle engine, which ticks, fogs and draws them. The grains override none of the game's drawing
+methods, so AsyncParticles ticks them on its own threads and draws them on the graphics card, and they count
+against limits of their own (1,680 storm grains, 1,600 ground grains, 8 tumbleweeds) through the game's particle limit.
+
+A grain works out its collisions with blocks itself, with the same result as the game's collision code but far
+fewer looks at blocks. High above the ground it asks only the mod's height map; near a block it looks at the blocks
+its way touches; slabs, fences and other shapes that are not full blocks are left to the game's code. It looks up its
+light every second or fourth tick, when it also adjusts its speed to the wind.
+
+Where dust starts is worked out beside the client tick, on one of the game's background threads. The client tick
+hands over what it knows about the player and the weather, and on the next tick takes the finished list and makes the
+particles from it. The search picks random columns around the player and looks at their top blocks, with the same
+chance for every block as the 1,334 random blocks a tick the game looks at for its own effects. If a search is not
+done by the next tick, that tick starts no dust; nothing waits for it. Rain rings start the same way. With no
+desert, badlands or savanna within 32 blocks and no rain rings wanted, the search runs once a second.
 
 The dust in the air never touches a block, so nothing is simulated for it. A spawn is written down once: place,
 speed, lifetime, colour and the light at its place. The vertex shader works out where its grains are in each frame.
 Up to 5,400 open and 3,000 sheltered spawns are kept, four and three grains each; when full, the oldest gives way.
-For the roofs, the mod keeps the height of every column within 64 blocks of the camera and hands it to the shader.
+For the roofs, the mod keeps the height of every column in the 8 × 8 chunks around the camera and hands it to the
+shader, which hides dust under a roof up to 56 blocks away.
 The grains are drawn after the game's main pass, depth-tested against the world, with the game's light map and fog.
 
-A tick's spawns and height map are written once into a buffer on the graphics card, which the shader reads as a
-buffer of texels (four 32-bit numbers each, the way the game's terrain shader reads its vertices). The buffers are
-three in a ring, the game's own `MappableRingBuffer`, used as the game's cloud renderer uses it for its cloud
-faces: a new tick goes into the next buffer, so a frame still being drawn from the last one is never written to.
-A frame writes only the small block with the camera and the part of the tick that has passed. The haze puffs are
-kept the same way.
+The spawns and the height map lie in one buffer on the graphics card, which the shader reads as a buffer of texels
+(four 32-bit numbers each, the way the game's terrain shader reads its vertices). A spawn carries the time it
+started, not its age, so it is written once and stays as it is; each tick adds its new spawns, and of the height map
+the rows of chunks in which a height changed. A frame writes only the small block with the camera and the time.
+
+The haze puffs are written as a whole once a tick, into three buffers in turn, the game's own `MappableRingBuffer`,
+used as the game's cloud renderer uses it for its cloud faces: a new tick goes into the next buffer, so a frame still
+being drawn from the last one is never written to.
 
 Rain rings are game particles too, started from still water the same way and drawn flat on the surface. A ring
 never moves, so it looks up the light at its place once a tick, not for each of its two sides on every frame. The game's
@@ -203,13 +217,18 @@ The haze ring is four small meshes on a cylinder around the camera, made once; t
 transform. Each band is a list of triangles drawn with one call, two calls a frame and four while the twilight tint
 is on, through a pipeline that is the game's sunrise pipeline with triangles in place of a fan.
 
-Nothing hooks the game's particle engine. There are no calls into AsyncParticles and no worker threads. The world
-is only read on the client tick and by the particles themselves; the drawing only sees finished, unchangeable
-packets.
+Nothing hooks the game's particle engine. There are no calls into AsyncParticles, and the mod has no threads of its
+own. The world is read on the client tick, by the particles themselves and by the search on the game's background
+thread, which only reads. The game may change a chunk while it is read; if a reading fails for that reason, that
+tick's new dust is dropped, and after 40 failures in a row the search moves to the client tick.
 
 ## Known limits
 
 - The light of a grain in the air is the light at the place where it was spawned.
+- Storm and ground grains fly through ladders, heads, end rods and scaffolding that hang more than 1.5 blocks above
+  the top block of their column. The game's height map does not count these blocks.
+- After a block is placed or broken it can take 8 ticks until the grains high above the ground and the dust in the
+  air know about it.
 - The dust in the air is drawn after the game's main pass. With the game's improved transparency, water and other
   see-through blocks are drawn later and can cover grains in front of them.
 - Shader packs have not been tried.
@@ -219,7 +238,7 @@ packets.
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS
 locations. For a custom location use `java Build.java "/path/to/ModrinthApp" "/path/to/fabric-api-0.170.0+26.4.1.jar"`.
-It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds` and `TestWater` with assertions and creates `build/atmosphere-0.1.0+26.4.1.jar`.
+It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-0.1.0+26.4.1.jar`.
 Only Atmosphere's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
 
 ## Tables and shaders taken from the resource pack

@@ -503,6 +503,67 @@ Still different from the pack, known and not changed: puffs beyond 32 blocks and
 pack's haze follows both), the player's speed on the ground (the mod measures the way really moved: more haze and
 dust while sprinting), a puff's rise and the smoothing of its picture.
 
+## The sandstorm's work per tick (26 December 2026, after test build 18)
+
+The storm did more on every tick than it had to, and some of it on the client thread. **The new code has not run in
+the game yet, and no frame times were measured.**
+
+What AsyncParticles (26.4.5.1-alpha.1, read from its classes, with the settings of the 26.4 pack) does with the storm:
+
+- **Storm and ground grains:** ticked on its own threads and drawn on the graphics card. Its condition for that
+  drawing is a square that faces the camera and none of the drawing methods overridden, which the grains meet.
+- **Tumbleweeds and rain rings:** ticked on its threads, drawn the game's ordinary way, because they are not squares
+  that face the camera. There are at most 8 tumbleweeds.
+- **Dust in the air:** not its business. The mod draws it on the graphics card itself, and AsyncParticles has nothing
+  a mod could hand such dust over to. The tick work for it ran on the client thread until now.
+
+What changed:
+
+1. **Search beside the client tick** (`StormWork`). Where dust, grains, tumbleweeds, sounds and rain rings start is
+   worked out on the game's background thread and taken over on the next tick.
+2. **Columns in place of blocks** (`GroundEmitter`). About 63 columns a tick, looked at from the top, in place of
+   1,334 random blocks, with the same chance for every block.
+3. **Only new spawns are sent** (`DustStore`, `DustRenderer`). A spawn carries its time of birth instead of its age.
+4. **Height map by chunk** (`Heights`). Compared with the chunk's own every eight ticks, read again only when it
+   changed; used for the roofs, for the start of dust and by the grains.
+5. **Cheaper collisions and light** (`Grain`). Own collision code for full blocks, none at all well above the ground;
+   the light every second or fourth tick.
+6. **Haze** (`Haze`). Away from haze its list of 9,000 puffs is no longer walked through on every tick.
+
+Times for one tick of a thunderstorm in a test world of real chunks (dunes, pillars, walls, a roof), without the
+game, on the Linux machine the mod is written on (2 cores, JDK 25); 6,000 ticks, three runs, medians:
+
+| Work | Where | Before | Now |
+| --- | --- | --- | --- |
+| Search, spawns and height map | client thread | 281 to 292 µs | 9 to 10 µs |
+| The same | background thread | none | 24 to 27 µs |
+| About 3,580 grains: tick and light | AsyncParticles' threads (here one after the other) | 1.9 to 2.0 ms | 0.29 to 0.34 ms |
+| Sent to the graphics card | render thread | 199 KB | 2.4 KB |
+
+The time for making the grains is part of the first row; handing them to the particle engine and the game's own
+drawing are not. Where most of a frame goes into drawing, these numbers will not change the frame rate much.
+
+| Check (`TestStorm`, new) | Result |
+| --- | --- |
+| Collisions against the game's `Entity.collideBoundingBox`: on the ground, at walls, corners, slabs, fences, cactus, also from inside a block | 400,000 cases, 113,797 with a hit, all equal to 0.0000001 blocks |
+| 3,000 whole flights | none enters a block, all end |
+| Start rate against the old rule worked out block by block, 60,000 ticks | 38.0 ground grains a tick (old rule 38.0), 28.8 storm grains (29.0); each quarter around the player within 3 % |
+| Rain rings on a sea | 111.0 a tick of 112.0 |
+| Height map against the chunks, walking 120 blocks | equal; a placed block is known within 8 ticks; only its row of chunks is sent |
+| The buffer after each of 400 ticks with walking, a fast flight and left-out frames | holds what the store holds, bit for bit; a second frame of a tick sends nothing |
+| The search in the background | one at a time; a result is used once; nothing arrives from a world that was left; failures are caught, after 40 in a row it moves to the client thread |
+
+`tools/resident_buffer_test.py`: 24 checks pass. The picture is the same bit for bit from the buffer, from the older
+way, wherever the ring starts, and from the shader of test build 18.
+
+**Small differences from test build 18:** new dust appears one tick later. No grains start from sand under a glass
+roof, a fence or a cactus. Dust under roofs is hidden up to 56 blocks away (it was 62). A storm grain has the colour
+of the biome below it. Grains fly through ladders, heads, end rods and scaffolding high above the ground.
+
+The game decides by a block tag what counts for this height map (`blocks_motion_in_heightmap`, read in 26.4.1). Of
+the blocks with collisions outside that tag, only those four, chorus plants, cocoa and ice crystals can be more than
+1.5 blocks above the top of their column.
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.

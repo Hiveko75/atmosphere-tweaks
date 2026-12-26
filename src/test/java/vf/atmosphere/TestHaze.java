@@ -48,27 +48,8 @@ public final class TestHaze {
         for (int i = 0; i < 2 * Haze.RECORD; i++) assert buffer.getInt(i * 4) == Float.floatToRawIntBits(puffs[i]) : i;
         assert buffer.getInt(2 * Haze.RECORD * 4) == 0 : "only the puffs counted are written";
         assert buffer.position() == 0 : "the buffer itself is left as it was";
-
-        float[] open = new float[5 * AirDust.RECORD], sheltered = new float[4 * AirDust.RECORD];
-        for (int i = 0; i < open.length; i++) open[i] = 1f + i;
-        for (int i = 0; i < sheltered.length; i++) sheltered[i] = -1f - i;
-        int[] heights = new int[AirDust.COLUMNS / 4];
-        for (int i = 0; i < heights.length; i++) heights[i] = i * 0x01020305;
-        buffer = java.nio.ByteBuffer.allocateDirect(DustRenderer.TEXELS * 16).order(order);
-        DustRenderer.write(buffer, new AirDust.Packet(0, 0, 0, open, 4, sheltered, 3, heights, 60));
-        for (int i = 0; i < 4 * AirDust.RECORD; i++) assert buffer.getFloat(i * 4) == open[i] : i;
-        assert buffer.getInt(4 * AirDust.RECORD * 4) == 0 : "only the open spawns counted are written";
-        int at = DustRenderer.SHELTERED_BASE * 16;
-        for (int i = 0; i < 3 * AirDust.RECORD; i++) assert buffer.getFloat(at + i * 4) == sheltered[i] : i;
-        assert buffer.getInt(at + 3 * AirDust.RECORD * 4) == 0;
-        at = DustRenderer.HEIGHTS_BASE * 16;
-        // The shader reads the height word of column index as texel (index >> 4), part (index >> 2) & 3.
-        for (int index = 0; index < AirDust.COLUMNS; index += 37) {
-            assert buffer.getInt(at + (index >> 4) * 16 + ((index >> 2) & 3) * 4) == heights[index >> 2] : index;
-        }
-        assert at + heights.length * 4 == buffer.capacity() : "the height map ends the buffer";
+        // What the dust sends to its buffer is checked in TestStorm.
     }
-
 
     private static void near(double value, double expected, String what) {
         assert Math.abs(value - expected) < 1e-4 : what + ": " + value + " instead of " + expected;

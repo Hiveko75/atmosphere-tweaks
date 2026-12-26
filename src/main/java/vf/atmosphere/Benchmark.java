@@ -5,9 +5,10 @@ import java.util.Locale;
 
 /**
  * Four legs of 15 seconds at 20 ticks per second: dust off, on, on, off. The first 3 seconds of each leg are left
- * out. Frame times are the intervals between the game's world render calls, so they include the whole game; the
- * tick time is this mod's own work on the client tick (the grains that collide are ticked by the game's particle
- * engine and show only in the frame times).
+ * out. Frame times are the intervals between the game's world render calls, so they include the whole game. The
+ * tick time is this mod's own work on the client thread, the background time that of its search for places where
+ * dust starts, on another thread. The grains that collide are ticked by the game's particle engine and show only in
+ * the frame times.
  */
 final class Benchmark {
     static final int LEG = 300, WARM = 60;
@@ -28,10 +29,11 @@ final class Benchmark {
     }
 
     /** Counts one client tick; returns the sample that the frames of this tick belong to, or null while warming up. */
-    Sample record(long nanos, int spawns) {
+    Sample record(long nanos, long background, int spawns) {
         Sample s = tick % LEG < WARM ? null : samples[leg()];
         if (s != null) {
             s.ticks[tick % LEG - WARM] = nanos;
+            s.background[tick % LEG - WARM] = background;
             s.spawns += spawns;
         }
         tick++;
@@ -45,7 +47,7 @@ final class Benchmark {
     }
 
     static final class Sample {
-        final long[] ticks = new long[LEG - WARM];
+        final long[] ticks = new long[LEG - WARM], background = new long[LEG - WARM];
         private long[] frames = new long[16384];
         private long previous, spawns;
         private int n;
@@ -66,12 +68,13 @@ final class Benchmark {
             String name = "Atmosphere test " + (i + 1) + ", dust " + (DUST[i] ? "on" : "off");
             if (n < 2) return name + ": no frames";
             long[] f = Arrays.copyOf(frames, n);
-            long[] t = ticks.clone();
+            long[] t = ticks.clone(), b = background.clone();
             Arrays.sort(f);
             Arrays.sort(t);
+            Arrays.sort(b);
             return String.format(Locale.ROOT,
-                "%s | frame p50/95/99 %.2f/%.2f/%.2f ms | own tick work p95 %.3f ms | %d spawns in the air | %d frames",
-                name, percentile(f, .5), percentile(f, .95), percentile(f, .99), percentile(t, .95), spawns / ticks.length, n);
+                "%s | frame p50/95/99 %.2f/%.2f/%.2f ms | own tick work p50/95 %.3f/%.3f ms | background p50/95 %.3f/%.3f ms | %d spawns in the air | %d frames",
+                name, percentile(f, .5), percentile(f, .95), percentile(f, .99), percentile(t, .5), percentile(t, .95), percentile(b, .5), percentile(b, .95), spawns / ticks.length, n);
         }
     }
 }

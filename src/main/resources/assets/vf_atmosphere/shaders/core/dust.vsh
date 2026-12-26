@@ -2,24 +2,25 @@
 #extension GL_ARB_separate_shader_objects : require
 
 // Atmosphere: the dust in the air. One instance is one grain, drawn as a small square that faces the camera.
-// A spawn is four vec4: place and age, speed and lifetime, colour and seed, light. Its grains fly straight with a
-// slight fall, spread over a box around the spawn's path.
+// A spawn is four vec4: place and time of birth, speed and lifetime, colour and seed, light. Its grains fly straight
+// with a slight fall, spread over a box around the spawn's path. A spawn that is over is still there and not drawn.
 
 #include <minecraft:sample_lightmap.glsl>
 
 layout(std140) uniform DustView {
     mat4 projection;
     mat4 viewRotation;
-    vec4 originAndPartial;  // the packet's block minus the camera, and the part of the tick that has passed
-    vec4 box;               // the box one spawn's grains are spread over
-    ivec4 originBlock;      // the packet's block; w: the texel where the height map starts in DustData
+    vec4 originAndPartial;  // the store's block minus the camera, and the part of the tick that has passed
+    vec4 box;               // the box one spawn's grains are spread over; w: the time in ticks
+    ivec4 originBlock;      // the store's block; w: the texel where the height map starts in DustData
     ivec4 kind;             // height of height value 0, 1 to hide grains under roofs, grains per spawn;
                             // w: the texel where this kind's spawns start in DustData
+    ivec4 ring;             // which spawn comes first, and after how many they start over
 };
 
 #ifdef ATMOSPHERE_RESIDENT_BUFFER
-// One tick's spawns and height map in one buffer that stays on the graphics card. A texel is four 32-bit numbers;
-// the floats are stored bit for bit, as the game's terrain shader reads its vertices.
+// The spawns and the height map in one buffer that stays on the graphics card. A texel is four 32-bit numbers; the
+// floats are stored bit for bit, as the game's terrain shader reads its vertices.
 uniform usamplerBuffer DustData;
 vec4 grain(int index) { return uintBitsToFloat(texelFetch(DustData, kind.w + index)); }
 uvec4 heightWords(int index) { return texelFetch(DustData, originBlock.w + index); }
@@ -57,12 +58,16 @@ void main() {
     int perSpawn = max(kind.z, 1);
     int spawn = gl_InstanceIndex / perSpawn;
     int piece = gl_InstanceIndex - spawn * perSpawn;
+    spawn += ring.x;
+    if (spawn >= ring.y) {
+        spawn -= ring.y;
+    }
     vec4 place = grain(spawn * 4);
     vec4 flight = grain(spawn * 4 + 1);
     vec4 tint = grain(spawn * 4 + 2);
     vec4 light = grain(spawn * 4 + 3);
 
-    float age = place.w + originAndPartial.w;
+    float age = box.w - place.w + originAndPartial.w;
     float life = flight.w;
     if (life <= 0.0 || age >= life) {
         return;
@@ -74,8 +79,8 @@ void main() {
     centre += (vec3(scatter(seed, 1.0), scatter(seed, 2.0), scatter(seed, 3.0)) - 0.5) * box.xyz;
     vec3 fromCamera = centre + originAndPartial.xyz;
 
-    // Under a roof or below the ground: not drawn. The height map reaches 64 blocks from the camera.
-    if (kind.y != 0 && abs(fromCamera.x) < 62.0 && abs(fromCamera.z) < 62.0) {
+    // Under a roof or below the ground: not drawn. The height map reaches at least 56 blocks from the camera.
+    if (kind.y != 0 && abs(fromCamera.x) < 56.0 && abs(fromCamera.z) < 56.0) {
         ivec2 column = (originBlock.xz + ivec2(floor(centre.xz))) & 127;
         int index = column.x + 128 * column.y;
         uint word = heightWords(index >> 4)[(index >> 2) & 3];

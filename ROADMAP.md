@@ -35,7 +35,7 @@ The initial idea was a sky-only port to Sky Fade. The project moved to a standal
 ## What exists
 
 * **Atmosphere 0.1.0** uses mod ID `vf_atmosphere`, Java 25, Fabric and Minecraft 26.4.1. Since the rewrite of 25 December it has the commands `/atmosphere`, `on`, `off` and `test`, and keeps its settings in `config/atmosphere.properties`. It is on after installing and follows the weather in deserts, badlands and savannas.
-* **Storm grains and ground grains** are ordinary particles of the game with the reference pack's rules. The game's particle engine ticks, collides, lights and draws them; AsyncParticles handles them like any other particle. They are spawned from random blocks around the player, as often as the game looks at blocks for its own effects.
+* **Storm grains and ground grains** are ordinary particles of the game with the reference pack's rules. The game's particle engine ticks and draws them; AsyncParticles ticks them on its threads and draws them on the graphics card. Since 26 December they work out their own collisions with full blocks. They start on the top blocks of random columns around the player, as often as the game's own looks at blocks would find them, in a search on the game's background thread.
 * **Dust in the air** (open and sheltered) is drawn by the mod: a spawn is recorded once and the vertex shader computes the flight. A height map of 128 × 128 columns hides open grains under roofs. The game's light map and fog apply.
 * **Tumbleweeds and wind sounds** follow the reference pack too: tumbleweeds are game particles with their own collisions, drawn as the game's dead bush, two crossed planes 1.27 times as wide as high; the wind sounds are the pack's nine files.
 * **Settings screen** on the game's own options screen, opened from Mod Menu or `/atmosphere settings`, with the pack's names and descriptions. It also has the switch for the pack's Atmospherics settings, which the mod carries as a built-in resource pack.
@@ -60,7 +60,7 @@ Seven of the reference pack's ten custom particle definitions already use Polyto
 | Bubbles and ordinary rain drops | Minecraft particles modified by the pack | Retain the normal Minecraft particle path and AsyncParticles eligibility |
 | Future particle rain and snow | Proposed | Test GPU simulation and rendering separately from existing droplets |
 
-Since 25 December the mod has the four grain kinds of the table as separate things: open and sheltered dust in the air on the GPU, ground and storm grains and tumbleweeds as ordinary CPU particles of the game. The GPU grains are computed from their spawn record each frame; nothing is kept on the device.
+Since 25 December the mod has the four grain kinds of the table as separate things: open and sheltered dust in the air on the GPU, ground and storm grains and tumbleweeds as ordinary CPU particles of the game. The GPU grains are computed from their spawn record each frame; the records stay on the graphics card and a tick only adds its new ones.
 
 ### Sandstorm physics and cost controls
 
@@ -110,7 +110,7 @@ The 26.3 column records the old pack baseline. Atmosphere 0.1.0 targets 26.4.1 o
 
 ### Thread safety and integration
 
-1. Read loaded terrain on the client tick only. Never force chunk loads or pass live world objects to a worker. Publish an immutable frame to Fabric's level render state. Draw that frame on the rendering path.
+1. Never force chunk loads. Until 26 December 2026 the rule here was to read terrain on the client tick only. The search for places where dust starts (`StormWork`) now reads it on the game's background thread, as AsyncParticles' threads do for every particle: it changes nothing in the world, catches a reading that fails because a chunk changes, and hands plain numbers back to the client tick, which makes the particles. Drawing still sees only what the client tick has finished.
 2. Keep dust separate from vanilla particle queues, AsyncParticles internals and its weather hooks. Avoid additional worker pools and particle engine mixins. Keep GPU and hybrid work bounded. The current cap is 4,096 grains with a 32-tick lifetime.
 3. Keep the off switch and clear stale state across level changes. Check pause, world exit, rejoin, resource reload, teleport, dimension travel and rapid switching. Confirm an active benchmark cancels when the level changes.
 4. Repeat checks with concurrent vanilla particles and weather. Cover SPLIT, SEQUENTIAL and DISABLE tick modes, GPU acceleration on and off, and a control without AsyncParticles in separate test instances. Record only the combinations actually exercised. Check for crashes, concurrent access errors, flicker, duplicate emissions, missing particles and persistent buffers.

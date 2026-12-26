@@ -5,8 +5,11 @@ import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleLimit;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -15,8 +18,14 @@ import java.util.Optional;
 
 /**
  * A dust grain that collides with blocks. It is an ordinary particle of the game: the game's particle engine ticks,
- * lights, fogs and draws it, and AsyncParticles treats it like any other particle. The grain only reads the world
- * and the wind of the current tick, and changes nothing but itself. It overrides none of the drawing methods.
+ * fogs and draws it. It overrides none of the drawing methods, so AsyncParticles draws it on the graphics card and
+ * ticks it on its own threads. The grain only reads the world and the wind of the current tick, and changes nothing
+ * but itself.
+ *
+ * <p>Up to 3,280 grains are ticked 20 times a second, so a tick does as little as it can. A grain well above the
+ * ground asks the height map whether anything can be in its way; only one near a block looks at the blocks it would
+ * touch. Its box is worked out from its place when it is needed. Its light is looked up when its speed is, every two
+ * or four ticks, and not once for every picture.
  */
 abstract class Grain extends SingleQuadParticle {
     /** Half the edge of the square: one pixel of a block texture. */
@@ -25,14 +34,25 @@ abstract class Grain extends SingleQuadParticle {
     private static final float LIFT = 0.035f;
     /** What the game takes off the sideways speed of a particle on the ground, each tick. */
     private static final float GROUND_DRAG = 0.7f;
-    /** Above this speed (100 blocks per tick, squared) the game does not look for blocks in a particle's way. */
-    private static final double NO_COLLISION_SPEED_SQUARED = 10000;
+    /**
+     * So far above a column's first free height nothing is in a grain's way. A fence reaches half a block above its
+     * own block, and small things the height map leaves out (a carpet, a flower pot, snow) take up to one. Of those
+     * only a few can hang higher, on a wall or on each other: ladders, heads, end rods, scaffolding. A grain flies
+     * through them there.
+     */
+    private static final double CLEAR = 1.5;
+    /** The game's allowance in its collisions, and how near counts as touching a block. */
+    private static final double SLACK = 1.0e-7, TOUCHING = 1.0e-9;
+    /** The most blocks along an axis that are looked at one by one: each has a bit of a 64-bit number. */
+    private static final int CELLS = 4;
 
-    private final ParticleLimit limit;
+    private final Optional<ParticleLimit> limit;
     private final int interval;
+    /** The game's light value at the grain's place, as it was looked up last. */
+    private int light;
 
     Grain(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
-          TextureAtlasSprite sprite, ParticleLimit limit, int interval) {
+          TextureAtlasSprite sprite, int light, Optional<ParticleLimit> limit, int interval) {
         super(level, x, y, z, sprite);
         // A speed of exactly 0 along x or z means "stopped by a block" (see blocked), so a grain never starts with one.
         this.xd = xd == 0 ? 0.000001 : xd;
@@ -40,6 +60,7 @@ abstract class Grain extends SingleQuadParticle {
         this.zd = zd == 0 ? 0.000001 : zd;
         this.limit = limit;
         this.interval = interval;
+        this.light = light;
         this.quadSize = SIZE;
         this.alpha = 0;
         this.gravity = 0;
@@ -77,6 +98,7 @@ abstract class Grain extends SingleQuadParticle {
             zd *= GROUND_DRAG;
         }
         if (age % interval == 0) {
+            light = lookUpLight();
             steer(Atmosphere.air());
             if (removed) return;
         }
@@ -91,39 +113,134 @@ abstract class Grain extends SingleQuadParticle {
     @Override
     public void move(double xa, double ya, double za) {
         double wantedX = xa, wantedY = ya, wantedZ = za;
-        if (hasPhysics && (xa != 0 || ya != 0 || za != 0) && xa * xa + ya * ya + za * za < NO_COLLISION_SPEED_SQUARED) {
-            Vec3 free = collide(new Vec3(xa, ya, za));
-            xa = free.x;
-            ya = free.y;
-            za = free.z;
+        if (hasPhysics && (xa != 0 || ya != 0 || za != 0)) {
+            Vec3 free = collide(xa, ya, za);
+            if (free != null) {
+                xa = free.x;
+                ya = free.y;
+                za = free.z;
+            }
         }
-        if (xa != 0 || ya != 0 || za != 0) {
-            setBoundingBox(getBoundingBox().move(xa, ya, za));
-            setLocationFromBoundingbox();
-        }
+        x += xa;
+        y += ya;
+        z += za;
         onGround = wantedY != ya && wantedY < 0;
         if (wantedX != xa) xd = 0;
         if (wantedZ != za) zd = 0;
     }
 
-    /** How far the grain gets of the way it wants to go, with the blocks around it. */
-    Vec3 collide(Vec3 wanted) {
-        return Entity.collideBoundingBox(CollisionContext.positionContext(y), wanted, getBoundingBox(), level, List.of());
-    }
-
-    /** True when nothing is between the grain and the sky. */
-    boolean seesSky() {
-        return level.canSeeSky(BlockPos.containing(x, y, z));
-    }
-
     /**
-     * The game puts a particle at the bottom of its box. Drawing it a little higher is done here and not in the
-     * drawing methods: AsyncParticles only uses its fast drawing for particles that leave those methods alone.
+     * How far the grain gets of the way it wants to go, with the blocks around it; null when nothing is in its way.
+     * Gives what the game's own Entity.collideBoundingBox gives (checked in TestStorm), which looks at the blocks
+     * around the grain's as well, 19 at least. Here those are looked at only where the grain can touch them: the
+     * blocks its box passes, and the ones below, because of fences.
      */
+    Vec3 collide(double xa, double ya, double za) {
+        double half = bbWidth / 2f, bottom = y - LIFT;
+        double minX = x - half, minZ = z - half, maxX = x + half, maxZ = z + half, top = bottom + bbHeight;
+        int x0 = Mth.floor(minX + Math.min(xa, 0) - SLACK), x1 = Mth.floor(maxX + Math.max(xa, 0) + SLACK);
+        int z0 = Mth.floor(minZ + Math.min(za, 0) - SLACK), z1 = Mth.floor(maxZ + Math.max(za, 0) + SLACK);
+        if (Heights.clear(x0, x1, z0, z1, bottom + Math.min(ya, 0), CLEAR)) return null;
+        int y0 = Mth.floor(bottom + Math.min(ya, 0) - SLACK), y1 = Mth.floor(top + Math.max(ya, 0) + SLACK);
+        if (x1 - x0 >= CELLS || y1 - y0 >= CELLS || z1 - z0 >= CELLS) return byTheGame(xa, ya, za);
+
+        // One bit for every full block that the box passes. Any other shape is left to the game.
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        long full = 0;
+        for (int bz = z0; bz <= z1; bz++) {
+            for (int bx = x0; bx <= x1; bx++) {
+                if (level.getBlockState(pos.set(bx, y0 - 1, bz)).hasLargeCollisionShape()) return byTheGame(xa, ya, za);
+                for (int by = y0; by <= y1; by++) {
+                    BlockState state = level.getBlockState(pos.set(bx, by, bz));
+                    if (state.isAir()) continue;
+                    if (state.isCollisionShapeFullBlock(level, pos)) full |= 1L << cell(bx - x0, by - y0, bz - z0);
+                    else if (!state.getCollisionShape(level, pos).isEmpty()) return byTheGame(xa, ya, za);
+                }
+            }
+        }
+        if (full == 0) return null;
+
+        // As the game does it: up and down first, then the longer way of the other two, then the last.
+        double gotX = 0, gotZ = 0;
+        double gotY = ya;
+        for (long left = full; left != 0 && gotY != 0; left &= left - 1) {
+            int cell = Long.numberOfTrailingZeros(left);
+            if (beside(minX, maxX, x0 + (cell & 3)) && beside(minZ, maxZ, z0 + (cell >> 4))) gotY = until(gotY, bottom, top, y0 + (cell >> 2 & 3));
+        }
+        bottom += gotY;
+        top += gotY;
+        boolean zFirst = Math.abs(xa) < Math.abs(za);
+        for (int turn = 0; turn < 2; turn++) {
+            if (zFirst == (turn == 0)) {
+                gotZ = za;
+                for (long left = full; left != 0 && gotZ != 0; left &= left - 1) {
+                    int cell = Long.numberOfTrailingZeros(left);
+                    if (beside(minX, maxX, x0 + (cell & 3)) && beside(bottom, top, y0 + (cell >> 2 & 3))) gotZ = until(gotZ, minZ, maxZ, z0 + (cell >> 4));
+                }
+                minZ += gotZ;
+                maxZ += gotZ;
+            } else {
+                gotX = xa;
+                for (long left = full; left != 0 && gotX != 0; left &= left - 1) {
+                    int cell = Long.numberOfTrailingZeros(left);
+                    if (beside(minZ, maxZ, z0 + (cell >> 4)) && beside(bottom, top, y0 + (cell >> 2 & 3))) gotX = until(gotX, minX, maxX, x0 + (cell & 3));
+                }
+                minX += gotX;
+                maxX += gotX;
+            }
+        }
+        return new Vec3(gotX, gotY, gotZ);
+    }
+
+    private static int cell(int x, int y, int z) {
+        return x | y << 2 | z << 4;
+    }
+
+    /** Is the box, along this axis, level with the block that starts at this number? */
+    private static boolean beside(double min, double max, int block) {
+        return min + SLACK < block + 1 && max - SLACK >= block;
+    }
+
+    /** How much of a way along an axis is left when a full block starting at this number is in line with the box. */
+    private static double until(double way, double min, double max, int block) {
+        if (Math.abs(way) < SLACK) return 0;
+        // A grain that touches the block has no way left at all, not the last digit's error of its place: a grain
+        // that does not move any more is gone (see tick).
+        if (way > 0) {
+            double gap = block - max;
+            if (Math.abs(gap) < TOUCHING) gap = 0;
+            return max - SLACK < block && gap >= -SLACK ? Math.min(way, gap) : way;
+        }
+        double gap = block + 1 - min;
+        if (Math.abs(gap) < TOUCHING) gap = 0;
+        return min + SLACK >= block + 1 && gap <= SLACK ? Math.max(way, gap) : way;
+    }
+
+    /** The game's own answer, for shapes that are not full blocks. */
+    private Vec3 byTheGame(double xa, double ya, double za) {
+        return Entity.collideBoundingBox(CollisionContext.positionContext(y), new Vec3(xa, ya, za), getBoundingBox(), level, List.of());
+    }
+
+    /** The grain's box around its place now. The one the game keeps for a particle is not kept up to date. */
     @Override
-    protected void setLocationFromBoundingbox() {
-        super.setLocationFromBoundingbox();
-        y += LIFT;
+    public AABB getBoundingBox() {
+        double half = bbWidth / 2f, bottom = y - LIFT;
+        return new AABB(x - half, bottom, z - half, x + half, bottom + bbHeight, z + half);
+    }
+
+    /** The light at the grain's place. Its own method because the checks run without a world. */
+    int lookUpLight() {
+        return LightCoordsUtil.getLightCoords(level, BlockPos.containing(x, y, z));
+    }
+
+    @Override
+    protected int getLightCoords(float partial) {
+        return light;
+    }
+
+    /** True when nothing is between the grain and the sky: its light is the sky's full light. */
+    final boolean seesSky() {
+        return LightCoordsUtil.sky(light) == 15;
     }
 
     @Override
@@ -133,16 +250,16 @@ abstract class Grain extends SingleQuadParticle {
 
     @Override
     public Optional<ParticleLimit> getParticleLimit() {
-        return Optional.of(limit);
+        return limit;
     }
 
     /** Hops off the ground in the colour of its block, falls back and drifts on along the ground until it fades. */
     static class OnGround extends Grain {
-        static final ParticleLimit LIMIT = new ParticleLimit(1600);
+        static final Optional<ParticleLimit> LIMIT = Optional.of(new ParticleLimit(1600));
 
         OnGround(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
-                 TextureAtlasSprite sprite, float red, float green, float blue) {
-            super(level, x, y, z, xd, yd, zd, sprite, LIMIT, 2);
+                 TextureAtlasSprite sprite, float red, float green, float blue, int light) {
+            super(level, x, y, z, xd, yd, zd, sprite, light, LIMIT, 2);
             lifetime = 25 + random.nextInt(36);
             friction = 0.98f;
             setColor(red, green, blue);
@@ -172,14 +289,14 @@ abstract class Grain extends SingleQuadParticle {
     }
 
     /** Flies with the wind well above the ground. A wall stops it; it then slides down and fades. */
-    static final class InStorm extends Grain {
-        static final ParticleLimit LIMIT = new ParticleLimit(1680);
+    static class InStorm extends Grain {
+        static final Optional<ParticleLimit> LIMIT = Optional.of(new ParticleLimit(1680));
         /** Ticks to fly; once a wall has stopped the grain, minus the age at which that happened, minus 1. */
         private float flight;
 
         InStorm(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
-                TextureAtlasSprite sprite, float red, float green, float blue, float flight) {
-            super(level, x, y, z, xd, yd, zd, sprite, LIMIT, 4);
+                TextureAtlasSprite sprite, float red, float green, float blue, int light, float flight) {
+            super(level, x, y, z, xd, yd, zd, sprite, light, LIMIT, 4);
             this.flight = flight;
             lifetime = 300;
             friction = 1f;
@@ -212,9 +329,9 @@ abstract class Grain extends SingleQuadParticle {
                 return;
             }
             alpha = Math.clamp(age / 8f, 0f, 1f) * Math.clamp((end - age) / 15f, 0f, 1f) * 0.9f;
-            double swirl = air.swirl(x, z);
-            xd = toward(xd, air.flowX(swirl) * 0.85, 0.76);
-            zd = toward(zd, air.flowZ(swirl) * 0.85, 0.76);
+            double swirl = air.swirl(x, z), cos = Math.cos(swirl), sin = Math.sin(swirl);
+            xd = toward(xd, (air.windX() * cos - air.windZ() * sin) * 0.85, 0.76);
+            zd = toward(zd, (air.windX() * sin + air.windZ() * cos) * 0.85, 0.76);
             yd = yd * 0.656 + Mth.lerp(random.nextDouble(), -0.0069, 0.0052);
         }
     }

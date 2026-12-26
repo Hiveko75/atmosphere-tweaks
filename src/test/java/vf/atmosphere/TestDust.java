@@ -8,8 +8,6 @@ import java.lang.reflect.Field;
 public final class TestDust {
     public static void main(String[] args) throws Exception {
         wind();
-        ring();
-        heights();
         stormGrain();
         groundGrain();
         rainRingLight();
@@ -89,65 +87,28 @@ public final class TestDust {
         assert new Air(0, 0, -0.12, 0, 0).calm() == 1.8f && Math.abs(new Air(1, 0, -0.36, 0, 0).calm() - 1f) < 1e-6f;
     }
 
-    private static void ring() {
-        AirDust.Ring ring = new AirDust.Ring(3);
-        float[] out = new float[3 * AirDust.RECORD];
-        assert ring.alive(10, 0, 0, 0, out) == 0;
-        int light = 9 * 16 | 15 * 16 << 16;   // block light 9, sky light 15
-        ring.add(10, 1000.5, 70.25, -2000.75, 0.25, -0.5, 0.125, 20f, 0.8f, 0.7f, 0.5f, 42f, light);
-        assert ring.alive(10, 1000, 64, -2001, out) == 1;
-        float[] expected = {0.5f, 6.25f, 0.25f, 0f, 0.25f, -0.5f, 0.125f, 20f, 0.8f, 0.7f, 0.5f, 42f, 0f, 144f, 240f, 0f};
-        for (int i = 0; i < expected.length; i++) assert out[i] == expected[i] : i + " " + out[i];
-        assert ring.alive(29, 1000, 64, -2001, out) == 1 && out[3] == 19f;
-        assert ring.alive(30, 1000, 64, -2001, out) == 0 : "gone when its life is over";
-        // Far from the world's centre the places stay exact, because they are stored relative to a near block.
-        ring.add(30, 29_999_000.375, 70, -29_999_000.625, 0, 0, 0, 5f, 1, 1, 1, 0, 0);
-        assert ring.alive(30, 29_999_000, 70, -29_999_001, out) == 1 && out[0] == 0.375f && out[2] == 0.375f;
-        // When full, the oldest spawn gives way.
-        for (int i = 0; i < 4; i++) ring.add(40 + i, i, 0, 0, 0, 0, 0, 100f, 1, 1, 1, 0, 0);
-        assert ring.alive(44, 0, 0, 0, out) == 3;
-        float sum = out[0] + out[AirDust.RECORD] + out[2 * AirDust.RECORD];
-        assert sum == 6f : "spawns 1, 2 and 3 are left, 0 was replaced: " + sum;
-        ring.clear();
-        assert ring.alive(44, 0, 0, 0, out) == 0;
-    }
-
-    private static void heights() {
-        int[] height = new int[AirDust.COLUMNS];
-        height[0] = 70;
-        height[1] = -5000;              // far below: 0
-        height[2] = 5000;               // far above: 255
-        height[3] = 64 + 255;
-        height[5] = 65;
-        height[AirDust.COLUMNS - 1] = Integer.MIN_VALUE;
-        int[] packed = AirDust.pack(height, 64);
-        assert packed.length == 4096;
-        assert packed[0] == (6 | 0 << 8 | 255 << 16 | 255 << 24) : Integer.toHexString(packed[0]);
-        assert packed[1] == (0 | 1 << 8);
-        assert packed[4095] >>> 24 == 0;
-    }
-
     /** A ground grain with a floor under it and, when asked for, a wall in its way. No game is running. */
     private static final class Hopper extends Grain.OnGround {
         private final double floor;
         private boolean wall;
 
         Hopper(double up, double floor) {
-            super(null, 0, 80, 0, -0.06, up, 0, null, 0.8f, 0.7f, 0.5f);
+            super(null, 0, 80, 0, -0.06, up, 0, null, 0.8f, 0.7f, 0.5f, 15 << 20);
             this.floor = floor;
             lifetime = 60;
         }
 
         @Override
-        net.minecraft.world.phys.Vec3 collide(net.minecraft.world.phys.Vec3 wanted) {
+        net.minecraft.world.phys.Vec3 collide(double xa, double ya, double za) {
             double bottom = getBoundingBox().minY;
-            double down = Math.max(wanted.y, floor - bottom);
-            return new net.minecraft.world.phys.Vec3(wall ? 0 : wanted.x, wanted.y < 0 ? Math.min(down, 0) : wanted.y, wanted.z);
+            // On the floor the way down is exactly nothing, as the grain's own collisions have it.
+            double gap = Math.abs(floor - bottom) < 1e-9 ? 0 : floor - bottom;
+            return new net.minecraft.world.phys.Vec3(wall ? 0 : xa, ya < 0 ? Math.min(Math.max(ya, gap), 0) : ya, za);
         }
 
         @Override
-        boolean seesSky() {
-            return true;
+        int lookUpLight() {
+            return 15 << 20;   // open sky
         }
     }
 
@@ -266,7 +227,12 @@ public final class TestDust {
         y.setAccessible(true);
         Air calm = Atmosphere.air();   // no game is running: -0.12 blocks per tick towards the west
 
-        Grain grain = new Grain.InStorm(null, 0, 80, 0, calm.windX() * 0.8, 0.002, 0, null, 0.8f, 0.7f, 0.5f, 90f);
+        Grain grain = new Grain.InStorm(null, 0, 80, 0, calm.windX() * 0.8, 0.002, 0, null, 0.8f, 0.7f, 0.5f, 15 << 20, 90f) {
+            @Override
+            int lookUpLight() {
+                return 15 << 20;
+            }
+        };
         physics.setBoolean(grain, false);
         float brightest = 0;
         int ticks = 0;
@@ -285,7 +251,12 @@ public final class TestDust {
         assert Math.abs(y.getDouble(grain) - 80) < 1.5 : "stays near its height: " + y.getDouble(grain);
         assert x.getDouble(grain) < -8 && x.getDouble(grain) > -10 : "about 0.1 blocks per tick: " + x.getDouble(grain);
 
-        grain = new Grain.InStorm(null, 0, 80, 0, calm.windX() * 0.8, 0.002, 0, null, 0.8f, 0.7f, 0.5f, 90f);
+        grain = new Grain.InStorm(null, 0, 80, 0, calm.windX() * 0.8, 0.002, 0, null, 0.8f, 0.7f, 0.5f, 15 << 20, 90f) {
+            @Override
+            int lookUpLight() {
+                return 15 << 20;
+            }
+        };
         physics.setBoolean(grain, false);
         for (int i = 0; i < 30; i++) grain.tick();
         double before = y.getDouble(grain);
