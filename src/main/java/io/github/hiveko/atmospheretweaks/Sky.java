@@ -50,6 +50,8 @@ public final class Sky {
      * in rain and the light goes out in it all the same ("cloud_light" in the table file).
      */
     static final int LIGHT = VALUES;
+    /** Two more values on their way over time: the evening's fog colour and glow for the clouds ({@link CloudFog}). */
+    private static final int CLOUD_FOG = VALUES + 1, CLOUD_GLOW = VALUES + 2;
     static final String[] NAMES = {"sky_color", "fog_color", "fog_start_distance", "fog_end_distance", "star_brightness",
         "sunrise_sunset_color", "cloud_color"};
 
@@ -193,6 +195,8 @@ public final class Sky {
     private static final Program[] NONE = new Program[VALUES + 1];
     /** The rain number for the light on the clouds, 1 to 255 as in clouds_lit.vsh, or 0 while there is none. */
     private static volatile int lightNumber;
+    /** What the camera sees of the fog colour and of the glow, each followed by what the clouds should have of it. */
+    private static volatile double[] eveningFog, eveningGlow;
 
     // The last look at the biomes around a place: all values of one frame are asked for at the same place.
     private static Level sampledLevel;
@@ -246,7 +250,7 @@ public final class Sky {
         }
     }
 
-    private static final Fade[] fades = new Fade[VALUES + 1];
+    private static final Fade[] fades = new Fade[VALUES + 3];
     /** Only while "Sky, fog and colours" is on; without it the colours are the game's and change as the game does it. */
     private static volatile boolean fading;
     private static Level fadeLevel;
@@ -332,6 +336,7 @@ public final class Sky {
         sampledLevel = null;
         sampledAt = null;
         lightNumber = 0;
+        eveningFog = eveningGlow = null;
         // A setting or a resource pack changed: the new values show at once.
         for (Fade fade : fades) fade.forget();
     }
@@ -357,7 +362,7 @@ public final class Sky {
     }
 
     @SuppressWarnings("unchecked")
-    private static synchronized <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
+    static synchronized <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
         Table table = active;
         if (table == null || base == null) return base;
         if (value == CLOUDS && noClouds(base)) {
@@ -391,9 +396,22 @@ public final class Sky {
                 if (fading) fade(level, LIGHT, sum);
                 lightNumber = channel(sum[3]);
             }
+            double[] evening = null;
+            if (blended && (value == FOG || value == SUNRISE)) {
+                int parts = value == FOG ? 3 : 4;
+                evening = new double[2 * parts];
+                mix(value, CloudFog.morning(time), rain, v, one, sum);
+                if (fading) fade(level, value == FOG ? CLOUD_FOG : CLOUD_GLOW, sum);
+                System.arraycopy(sum, 0, evening, parts, parts);
+            }
             mix(value, time, rain, v, one, sum);
             // Only what the camera sees is blended (it is the one that hands over the game's biome blend).
             boolean moving = blended && fading && fade(level, value, sum);
+            if (evening != null) {
+                System.arraycopy(sum, 0, evening, 0, evening.length / 2);
+                if (value == FOG) eveningFog = evening;
+                else eveningGlow = evening;
+            }
             if (!any && !moving) return base;
             if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
             // A colour of the sky or the fog has no alpha of its own.
@@ -402,6 +420,7 @@ public final class Sky {
         } catch (RuntimeException e) {
             active = null;
             lightNumber = 0;
+            eveningFog = eveningGlow = null;
             AtmosphereTweaks.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
             return base;
         }
@@ -424,6 +443,16 @@ public final class Sky {
     /** See {@link #lightNumber}. */
     static int lightNumber() {
         return lightNumber;
+    }
+
+    /** The fog colour of this tick (three numbers) and the one for the clouds; null while there is none. */
+    static double[] eveningFog() {
+        return eveningFog;
+    }
+
+    /** The sunrise and sunset colour of this tick (four numbers) and the one for the clouds; null while there is none. */
+    static double[] eveningGlow() {
+        return eveningGlow;
     }
 
     /** Lets a value follow its target over time; false when it is there. A world's first values show at once. */

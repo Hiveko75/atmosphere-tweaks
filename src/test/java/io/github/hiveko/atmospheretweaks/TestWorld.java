@@ -81,6 +81,8 @@ final class TestWorld {
     static final class Level extends ClientLevel {
         Chunks chunks;
         PalettedContainerFactory containers;
+        long clock;
+        net.minecraft.world.level.dimension.DimensionType type;
 
         private Level() {
             super(null, null, null, null, 0, 0, null, 0);
@@ -93,6 +95,8 @@ final class TestWorld {
         @Override public int getMinY() { return -64; }
         @Override public long getGameTime() { return 1000; }
         @Override public boolean isClientSide() { return true; }
+        @Override public long getDefaultClockTime() { return clock; }
+        @Override public net.minecraft.world.level.dimension.DimensionType dimensionType() { return type; }
 
         void set(int x, int y, int z, BlockState state) {
             LevelChunk chunk = chunks.chunk(x >> 4, z >> 4);

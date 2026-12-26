@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import org.joml.Vector3f;
 
 import java.nio.ByteOrder;
 
@@ -24,16 +25,17 @@ import java.nio.ByteOrder;
  * Soft clouds, and the sun's and the moon's light on them: the game's own clouds drawn with the resource pack's
  * shaders (based on Fluffy Fancy Clouds by Water_puddle). The mod swaps the pipeline in the one place where the
  * game draws its clouds; mesh, colour, fog and draw calls stay the game's. The light needs the sun angle, the day
- * time and the rain, which the mod hands over in a small block of values of its own.
+ * time and the rain, and both need the fog colour for the clouds of the evening ({@link CloudFog}); the mod hands
+ * them over in a small block of values of its own.
  */
 public final class Clouds {
     private static final RenderPipeline[] SOFT = {soft(false), soft(true)};
     private static final RenderPipeline[] LIT = {lit(false), lit(true)};
 
     private static volatile boolean soft, light;
-    private static boolean failed;
+    private static boolean failed, fogFailed;
     private static GpuBufferSlice values;
-    private static boolean drawingLit;
+    private static boolean drawing;
 
     private Clouds() {}
 
@@ -49,6 +51,7 @@ public final class Clouds {
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
             .withBindGroupLayout(BindGroupLayouts.FOG)
             .withBindGroupLayout(BindGroupLayouts.CLOUD_INFO)
+            .withBindGroupLayout(BindGroupLayout.builder().withUniform("AtmosphereSky", UniformType.UNIFORM_BUFFER).build())
             .withDepthStencilState(DepthStencilState.DEFAULT)
             .withCull(cull);
     }
@@ -58,9 +61,7 @@ public final class Clouds {
     }
 
     private static RenderPipeline lit(boolean cull) {
-        return like("clouds_lit", "clouds_lit", cull)
-            .withBindGroupLayout(BindGroupLayout.builder().withUniform("AtmosphereSky", UniformType.UNIFORM_BUFFER).build())
-            .build();
+        return like("clouds_lit", "clouds_lit", cull).build();
     }
 
     /** For the checks. */
@@ -72,7 +73,7 @@ public final class Clouds {
     static void set(boolean softClouds, boolean cloudLight) {
         soft = softClouds;
         light = cloudLight;
-        failed = false;
+        failed = fogFailed = false;
     }
 
     static boolean inUse() {
@@ -80,12 +81,12 @@ public final class Clouds {
     }
 
     /**
-     * Called before the clouds are drawn, outside any pass: writes the sun angle, the day time and the rain number
-     * where the shader finds them. Without them the clouds are drawn soft, without the light.
+     * Called before the clouds are drawn, outside any pass: writes the sun angle, the day time, the rain number and
+     * the evening's fog colour where the shaders find them. Without them the game's own clouds are drawn.
      */
     public static void prepare() {
         values = null;
-        if (!light || failed) return;
+        if (!inUse()) return;
         try {
             Minecraft client = Minecraft.getInstance();
             ClientLevel level = client.level;
@@ -93,13 +94,15 @@ public final class Clouds {
             float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             // The sun angle the game's own sky uses for this frame, in radians.
             float sunAngle = client.gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partial) * 0.017453292f;
+            Vector3f fog = eveningFog(client, level, partial);
             var device = RenderSystem.getDevice();
             int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
-            try (var block = device.createCommandEncoder().transientMemory().allocateGpuMapped(16L, align, GpuBuffer.USAGE_UNIFORM)) {
+            try (var block = device.createCommandEncoder().transientMemory().allocateGpuMapped(32L, align, GpuBuffer.USAGE_UNIFORM)) {
                 block.data().order(ByteOrder.nativeOrder())
                     .putFloat((float) (sunAngle - Math.PI / 2))
                     .putFloat((float) (level.getOverworldClockTime() % 192000L) + partial)
-                    .putFloat(Sky.lightNumber()).putFloat(0f);
+                    .putFloat(Sky.lightNumber()).putFloat(0f)
+                    .putFloat(fog.x).putFloat(fog.y).putFloat(fog.z).putFloat(0f);
                 values = block.slice();
             }
         } catch (RuntimeException | LinkageError e) {
@@ -108,25 +111,35 @@ public final class Clouds {
         }
     }
 
+    /** See {@link CloudFog}. If it fails the clouds keep the frame's fog colour and everything else goes on. */
+    private static Vector3f eveningFog(Minecraft client, ClientLevel level, float partial) {
+        if (!fogFailed) {
+            try {
+                return CloudFog.shift(client, level, partial);
+            } catch (RuntimeException | LinkageError e) {
+                fogFailed = true;
+                AtmosphereTweaks.LOG.error("Working out the evening's fog colour for the clouds failed. The clouds have the fog's own colour until the settings change", e);
+            }
+        }
+        return new Vector3f();
+    }
+
     /** Called where the game picks its cloud pipeline. Iris shader packs keep the game's. */
     public static RenderPipeline select(RenderPipeline vanilla, boolean cull) {
-        drawingLit = false;
-        if (failed || !(soft || light) || EndVeilRenderer.shaderPackInUse()) return vanilla;
-        if (light && values != null) {
-            drawingLit = true;
-            return LIT[cull ? 1 : 0];
-        }
-        return SOFT[cull ? 1 : 0];
+        drawing = false;
+        if (!inUse() || values == null || EndVeilRenderer.shaderPackInUse()) return vanilla;
+        drawing = true;
+        return (light ? LIT : SOFT)[cull ? 1 : 0];
     }
 
     /** Called after the game has bound its own values for the cloud pass. */
     public static void bind(RenderPass pass) {
-        if (drawingLit && values != null) pass.setUniform("AtmosphereSky", values);
+        if (drawing && values != null) pass.setUniform("AtmosphereSky", values);
     }
 
     public static void fail(Throwable e) {
         if (!failed) AtmosphereTweaks.LOG.error("The mod's clouds failed. The game's own clouds are drawn until the settings change", e);
         failed = true;
-        drawingLit = false;
+        drawing = false;
     }
 }

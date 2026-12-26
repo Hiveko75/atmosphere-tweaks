@@ -6,9 +6,10 @@ The pack replaces the game's cloud shaders; the mod draws the clouds with pipeli
 under the mod's own name: core/clouds_soft (Soft clouds) and core/clouds_lit (with the sun's and the moon's light).
 Two things change on the way: the includes point to the mod's copies, and the sun angle and the day time, which
 the pack takes from Polytone's block of values, come from the mod's block AtmosphereSky with the same two names.
-Two more are asked for by Hiveko (26 December 2026) and differ from the pack, see CHANGES: all clouds are 20 % less
-opaque, and in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear
-weather (make_sky_table.py sets that; the light needs the rain from somewhere else then).
+Three more are asked for by Hiveko (26 December 2026) and differ from the pack, see CHANGES: all clouds are 20 % less
+opaque; in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear
+weather (make_sky_table.py sets that; the light needs the rain from somewhere else then); and in the evening the clouds
+have the fog colour of the morning with the sun at the same height (CloudFog.java works out the difference).
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
 import importlib.util, os, re, shutil, sys
@@ -20,10 +21,19 @@ layout(std140) uniform AtmosphereSky {
     float PolySunAngle;   // the game's sun angle in radians, minus a quarter turn
     float PolyDayTime;    // the Overworld clock in ticks (not wrapped at the end of a day)
     float RainNumber;     // the resource pack's number for clouds and rain (see clouds_lit.vsh); 0: take the clouds' own
+    vec3 CloudFogShift;   // what the clouds' fog colour has more than FogColor in the evening; 0 in the morning
 };
 """
 # What is different from the pack on purpose: file, text of the pack, text of the mod.
 CHANGES = [
+    ("clouds.fsh", "#include <minecraft:fog.glsl>\n", "#include <minecraft:fog.glsl>\n#include <atmosphere-tweaks:atmosphere_globals.glsl>\n"),
+    ("clouds.fsh", "    color = clamp(mix(color, FogColor, 0.5), 0.0, 0.9);\n",
+     "    // In the evening the clouds have the morning's fog colour (Hiveko, 26 December 2026). FogColor.a is 0 while the\n"
+     "    // game's fog is switched off (F3 + F).\n"
+     "    vec4 cloudFog = vec4(FogColor.rgb + CloudFogShift * FogColor.a, FogColor.a);\n"
+     "    color = clamp(mix(color, cloudFog, 0.5), 0.0, 0.9);\n"),
+    ("clouds.fsh", "mix(vec3(1.3), FogColor.rgb, 0.25)", "mix(vec3(1.3), cloudFog.rgb, 0.25)"),
+    ("clouds.fsh", "mix(vec3(0.85, 0.9, 1.3), FogColor.rgb, 0.25)", "mix(vec3(0.85, 0.9, 1.3), cloudFog.rgb, 0.25)"),
     ("clouds.fsh", "void main() {\n", "// All clouds are 20 % less opaque than the resource pack's (Hiveko, 26 December 2026).\n"
      "const float CLOUD_OPACITY = 0.8;\n\nvoid main() {\n"),
     ("clouds.fsh", "    color.a *= CloudsLeft; // clear weather in the desert and the badlands: faint clouds\n",

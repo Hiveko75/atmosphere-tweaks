@@ -77,6 +77,8 @@ over on the first start.
 - **Soft clouds.** The game's clouds with soft edges and smooth sides. They are 20 % less opaque than in the
   resource pack. In the desert, the badlands and the eroded badlands they are faint, a quarter as dense as elsewhere,
   in every weather (in the pack only in clear weather). The wooded badlands have ordinary clouds.
+  In the evening the clouds have the fog colour of the morning with the sun at the same height, so sunset lights them up
+  as strongly as sunrise does (in the pack they are darker and redder at sunset).
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 
@@ -248,7 +250,7 @@ Two tools bring the pack's own files into the mod; both need the pack's reposito
 `python3 tools/make_sky_table.py <pack>` turns the pack's sky, fog and cloud formulas into
 `assets/atmosphere-tweaks/atmosphere/sky.json` and writes the expected values `TestSky` compares with.
 `python3 tools/make_cloud_shaders.py <pack>` copies the pack's cloud shaders for Minecraft 26.4.1 under the mod's own
-names. Both also make the changes that are different from the pack on purpose (the clouds' opacity), and
+names. Both also make the changes that are different from the pack on purpose (the clouds' opacity and their fog colour in the evening), and
 `tools/cloud_opacity_test.py` compares the two sides. The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT); the notice is in
 `LICENSE-Fluffy-Fancy-Clouds.txt` and goes into the jar.
 

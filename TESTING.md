@@ -654,6 +654,44 @@ ring switched off the red band is the resource pack's again, the same height all
 `tools/haze_ring_test.py` now also checks that from the horizon up the sky only gets lighter: 1.2 of 255 at the most
 the other way. Calculated for the same sky, test build 22 had a strip 15 of 255 darker than the sky below it.
 
+## The clouds at sunset as bright as at sunrise (26 December 2026, 19:56)
+
+Hiveko, with test build 23: "is it possible that the sunset cloud highlight is not as strong as sunrise?" It was, and
+the light is not the reason: it depends only on the height of the sun. About half of a cloud's colour is the fog colour,
+and that is not the same on both sides of the day.
+
+- The red fog #6B2B2B comes in from 12000 to 12375, with the sun still 12 to 6 degrees up. In the morning it is gone by
+  23500, with the sun 4.5 degrees up.
+- Towards the sun the game mixes its sunrise and sunset colour into the fog colour
+  (`AtmosphericFogEnvironment.getBaseColor`). Between 23100 and 23950 the pack replaces that colour with the orange
+  #FF9B00; in the evening it stays the game's darker one.
+
+`CloudFog` now works out, for the ticks 6000 to 18000, the fog colour that the game would have at the morning's tick with
+the sun at the same height (36000 minus the tick), in the same biome and weather and looking the same way, and hands the
+difference to the cloud shaders (`CloudFogShift`). Sky, fog and haze ring keep their colours. With "Sky, fog and
+colours" off the fog is the game's own, which is a mirror, and nothing changes. After sunset (from about 13200) the
+clouds also darken as late as they get lighter in the morning, so they stay a little redder for longer.
+
+Brightness of a cloud's underside in the jungle, of 255, looking at the sun with 16 chunks of render distance, before it
+is blended with the sky (worked out from the shader and the game's fog code, not measured in the game). The new evening
+is the morning's to within 1.
+
+| Sun | Tick | 10 degrees from the sun | 30 degrees | 60 degrees | Away from it |
+| --- | --- | --- | --- | --- | --- |
+| 6 degrees up | 12400 | 243, now 251 | 174, now 202 | 143, now 172 | 134, now 164 |
+| 3 degrees up | 12600 | 251, now 250 | 180, now 200 | 140, now 161 | 132, now 153 |
+| on the horizon | 12800 | 217, now 220 | 156, now 160 | 130, now 135 | 125, now 130 |
+| 10 degrees down | 13400 | 55, now 61 | 55, now 61 | 55, now 61 | 55, now 61 |
+
+| Check | Result |
+| --- | --- |
+| `TestClouds`: the mod's fog, glow and sky values for both moments through the game's own `AtmosphericFogEnvironment`, 58 biomes, five kinds of weather, the whole day, four ways to look and render distances | 167,040 cases: the evening's fog colour plus the shift is the morning's to within 0.84 of 255 (the game rounds colours to whole steps); from 18000 to 6000 the shift is nothing |
+| The same darkened (bottom of the world, boss) and with night vision at 0.3, 0.8 and 1 | the shift goes the same way |
+| `TestClouds --shaders` | the four cloud pipelines and their block of values are accepted by the game's shader compiler |
+| `tools/cloud_opacity_test.py` | both cloud shaders draw the shifted colour as if the fog had it; nothing changes while the game's fog is off (F3 + F); without a shift the 144 pictures are as before |
+
+Not run in the game yet. If the calculation fails there, the clouds keep the fog's own colour and the log has one line.
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.

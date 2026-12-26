@@ -3,4 +3,5 @@ layout(std140) uniform AtmosphereSky {
     float PolySunAngle;   // the game's sun angle in radians, minus a quarter turn
     float PolyDayTime;    // the Overworld clock in ticks (not wrapped at the end of a day)
     float RainNumber;     // the resource pack's number for clouds and rain (see clouds_lit.vsh); 0: take the clouds' own
+    vec3 CloudFogShift;   // what the clouds' fog colour has more than FogColor in the evening; 0 in the morning
 };

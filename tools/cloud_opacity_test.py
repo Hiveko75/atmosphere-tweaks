@@ -3,9 +3,9 @@
 Run from this repository's folder:
   python3 tools/cloud_opacity_test.py <Minecraft 26.4.1 client jar> <folder of the resource pack's repository>
 
-The mod differs from the pack in two things on purpose (Hiveko, 26 December 2026): all clouds are 20 % less opaque, and
-in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear weather. Everything
-else has to be the same: the colours, and the light of the sun and the moon with the way it goes out in rain, in those
+The mod differs from the pack in three things on purpose (Hiveko, 26 December 2026): all clouds are 20 % less opaque; in
+the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear weather; and in the
+evening they have the morning's fog colour (tested here apart from the rest). Everything else has to be the same: the colours, and the light of the sun and the moon with the way it goes out in rain, in those
 three biomes too. The wooded badlands have ordinary clouds, like the plains. The pack's side is
 what make_cloud_shaders.py makes without its list of changes. The fragment shaders run as they are; the parts of the
 vertex shader that turn the number in the cloud colour into opacity and weather are cut out of it.
@@ -71,8 +71,9 @@ def block(prog, name, data, slot):
         return buffer
 
 
-def draw(side, name, number, light, sun, day):
-    """number: what the biome files put into the cloud colour; light: the pack's number that the mod hands over."""
+def draw(side, name, number, light, sun, day, fog=(.75, .85, 1, 1), shift=(0, 0, 0)):
+    """number: what the biome files put into the cloud colour; light: the pack's number that the mod hands over; shift:
+    what the mod adds to the fog colour for the clouds of the evening."""
     prog, lit = programs[side, name]
     towards = np.array([-math.cos(sun), -math.sin(sun), 0.0])
     if towards[1] < 0.05:
@@ -83,8 +84,8 @@ def draw(side, name, number, light, sun, day):
     for key, value in (("CloudColor", (0.95, 0.97, 1.0, number / 255)), ("Middle", tuple(middle)), ("Right", tuple(right)), ("Up", tuple(up))):
         if key in prog:
             prog[key] = value
-    keep = [block(prog, "Fog", struct.pack("4f", .75, .85, 1, 1) + struct.pack("6f", 100, 600, 400, 800, 900, 700), 1),
-            block(prog, "AtmosphereSky", struct.pack("4f", sun, day, light, 0), 2)]
+    keep = [block(prog, "Fog", struct.pack("4f", *fog) + struct.pack("6f", 100, 600, 400, 800, 900, 700), 1),
+            block(prog, "AtmosphereSky", struct.pack("8f", sun, day, light, 0, *shift, 0), 2)]
     target.use(); target.clear(); ctx.disable(moderngl.BLEND)
     ctx.vertex_array(prog, []).render(moderngl.TRIANGLE_STRIP, vertices=4)
     out = np.frombuffer(target.read(components=4, dtype="f4"), "f4").reshape(-1, 4)
@@ -104,6 +105,19 @@ def smooth(a, b, x):
 def dry(rain):
     return 19 + 45 * min(rain / .3, 1) + 136 * rain * smooth(.15, .5, rain)
 
+
+# In the evening the mod hands over how the clouds' fog colour differs from the fog's (CloudFog.java). A picture with the
+# difference has to be the one the fog colour itself would give; with the game's fog switched off (all zero) it does nothing.
+red, orange = np.array([.42, .17, .17]), np.array([1, .61, .0])
+for name, (sun, day) in itertools.product(("clouds_soft", "clouds_lit"), ((-math.pi + .15, 12500), (-math.pi / 2, 6000))):
+    plain = draw("mod", name, 64, 64, sun, day, (*red, 1))
+    shifted = draw("mod", name, 64, 64, sun, day, (*red, 1), orange - red)
+    wanted = draw("mod", name, 64, 64, sun, day, (*orange, 1))
+    assert np.abs(shifted - wanted).max() * 255 < .02 and np.abs(plain - wanted).max() * 255 > 10, (name, day)
+    assert np.abs(plain - draw("pack", name, 64, 64, sun, day, (*red, 1)) * (1, 1, 1, .8)).max() * 255 < .02, (name, day)
+    off = [draw("mod", name, 64, 64, sun, day, (0, 0, 0, 0), s) for s in ((0, 0, 0), orange - red)]
+    assert np.abs(off[0] - off[1]).max() == 0, (name, day)
+print("the evening's fog colour reaches the clouds in both shaders, and not while the game's fog is off")
 
 checks, worst, faint = 0, 0.0, 1.0
 rains, suns = (0, .1, .3, .5, .75, 1), ((-math.pi / 2, 6000), (-math.pi + .15, 12500), (math.pi / 2, 18000), (-math.pi / 2 + .6, 3000))

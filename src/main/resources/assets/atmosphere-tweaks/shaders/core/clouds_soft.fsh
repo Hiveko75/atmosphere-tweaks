@@ -6,6 +6,7 @@
 // The 26.4 game's clouds.fsh has no OIT code.
 
 #include <minecraft:fog.glsl>
+#include <atmosphere-tweaks:atmosphere_globals.glsl>
 #include <atmosphere-tweaks:fluffy_soft_edges.glsl>
 
 layout(location = 0) in float vertexDistance;
@@ -24,7 +25,10 @@ const float CLOUD_OPACITY = 0.8;
 void main() {
     vec4 color = vertexColor;
 
-    color = clamp(mix(color, FogColor, 0.5), 0.0, 0.9);
+    // In the evening the clouds have the morning's fog colour (Hiveko, 26 December 2026). FogColor.a is 0 while the
+    // game's fog is switched off (F3 + F).
+    vec4 cloudFog = vec4(FogColor.rgb + CloudFogShift * FogColor.a, FogColor.a);
+    color = clamp(mix(color, cloudFog, 0.5), 0.0, 0.9);
 
     color.a *= 1.0f - linear_fog_value(vertexDistance, 0, FogCloudsEnd);
 
@@ -36,8 +40,8 @@ void main() {
     float fadeHeight = mix(topFadeHeight, bottomFadeHeight, clamp(fadeDirection, 0.2, 1.0));
     float fadeFinal = mix(1.0, fadeHeight, clamp(fadeIntensity, 0.0, 1.0));
 
-    vec3 topColor = mix(vec3(1.3), FogColor.rgb, 0.25);
-    vec3 bottomColor = mix(vec3(0.85, 0.9, 1.3), FogColor.rgb, 0.25);
+    vec3 topColor = mix(vec3(1.3), cloudFog.rgb, 0.25);
+    vec3 bottomColor = mix(vec3(0.85, 0.9, 1.3), cloudFog.rgb, 0.25);
 
     color.rgb *= mix(bottomColor, topColor, fadeFinal);
     color.a *= mix(1.0, 0.75, fadeFinal);
