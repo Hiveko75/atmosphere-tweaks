@@ -1,6 +1,6 @@
 # Atmosphere Tweaks
 
-Client-side mod for Minecraft Java 26.4.1 on Fabric. It brings the effects of the Atmosphere resource pack that
+Client-side mod for Minecraft Java 26.4.1, 26.3, 26.2, 26.1.2 and 1.21.11 on Fabric, one jar for each. It brings the effects of the Atmosphere resource pack that
 need Polytone there, without Polytone: sky, fog and cloud colours per biome, soft clouds with the sun's and the
 moon's light on them, dust and sandstorms, haze in the Nether, the End and five Overworld biomes, rain rings on
 water, rain and bubbles in the colour of their biome, and the End Veil sky. The amounts, speeds, colours and lifetimes are the pack's numbers; textures,
@@ -82,7 +82,7 @@ over on the first start.
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 
-Not in this version: the pack's cloud blur, which exists only for Minecraft 26.1.2 and 26.2.
+Not in the mod: the pack's switch "Cloud blur" for Minecraft 26.1.2 and 26.2, which is off at first there.
 
 ## Settings
 
@@ -236,7 +236,29 @@ tick's new spawns are dropped, and after 40 failures in a row the search moves t
 - After a roof is built or removed it can take 8 ticks until the dust in the air is hidden or shown under it.
 - Shader packs have not been tried.
 
+## Minecraft versions
+
+`src/main` is written for Minecraft 26.4.1. What another version calls or does differently is in `platform/`, and
+`versions/<version>.properties` names the folders a version takes, the later one first where both have a file.
+`versions/<version>.renames` lists the classes and methods that only have another name there.
+
+| | 26.4.1 | 26.3 | 26.2 | 26.1.2 | 1.21.11 |
+| --- | --- | --- | --- | --- | --- |
+| Tried in the game | yes | no | no | no | no |
+| Java | 25 | 25 | 25 | 25 | 21 |
+| Fabric API | 0.170.0 | 0.170.0 | 0.161.2 | 0.155.5 | 0.141.7 |
+
+Everything the mod does is in all of them. The haze of the sulfur caves exists from 26.2 on, because the biome does.
+
+## Build with Gradle
+
+`bash .github/mc-gradle.sh 26.4 build -Pmc=26.4` (or 26.3, 26.2, 26.1.2) and `./gradlew -p mc1.21.11 build` make one jar
+each; they need JDK 25. The workflow "Build" on GitHub makes all of them and is started by hand only. The test programs
+in `src/test` and `platform/*/test` are not part of it.
+
 ## Build from a local Modrinth installation
+
+This one is for 26.4.1 only.
 
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS

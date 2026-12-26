@@ -1,0 +1,36 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+ext.mc = '1.21.11'
+ext.modRoot = file('..')
+def rootProps = new Properties()
+new File(modRoot, 'gradle.properties').withInputStream { rootProps.load(it) }
+def v = new Properties()
+new File(modRoot, "versions/${mc}.properties").withInputStream { v.load(it) }
+
+version = "${rootProps.mod_version}+${v.minecraft_version}"
+group = rootProps.maven_group
+
+base {
+    archivesName = rootProps.archives_base_name
+}
+
+apply from: new File(modRoot, 'gradle/port.gradle')
+
+repositories {
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${v.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${v.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${v.fabric_api}"
+    // Mod Menu's API for the Configure button; not bundled, the button only appears with Mod Menu
+    modCompileOnly(v.modmenu) { transitive = false }
+}

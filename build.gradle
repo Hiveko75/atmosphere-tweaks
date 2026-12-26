@@ -1,0 +1,39 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+ext.mc = (findProperty('mc') ?: project.mc_default).toString()
+ext.modRoot = projectDir
+def v = new Properties()
+file("versions/${mc}.properties").withInputStream { v.load(it) }
+
+version = "${project.mod_version}+${v.minecraft_version}"
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+apply from: 'gradle/port.gradle'
+
+repositories {
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${v.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${v.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${v.fabric_api}"
+    // Mod Menu's API for the Configure button; not bundled, the button only appears with Mod Menu
+    compileOnly(v.modmenu) { transitive = false }
+}
+
+java {
+    if (JavaVersion.current() < JavaVersion.toVersion(25)) {
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
+    }
+}

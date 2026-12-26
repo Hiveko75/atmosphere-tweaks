@@ -1,0 +1,75 @@
+// Puts the source of one Minecraft version together: src/main with the names that changed (versions/<version>.renames),
+// then the folders of platform/ that versions/<version>.properties names, a later one replacing the same file of an
+// earlier one. tasks: portJava and portResources, into build/ported.
+def mc = ext.mc
+def root = ext.modRoot
+def v = new Properties()
+new File(root, "versions/${mc}.properties").withInputStream { v.load(it) }
+ext.v = v
+
+def folders = v.folders.split(' ') as List
+def renames = new File(root, "versions/${mc}.renames")
+def ported = layout.buildDirectory.dir("ported/${mc}")
+def base = new File(root, 'src/main')
+def extra = folders.collect { new File(root, "platform/${it}") }
+
+/** old=new for a class; the simple name follows if it changed too. A name without dots is a method's. */
+def renamed = { String text, List<String[]> names ->
+    names.each { pair ->
+        def (from, to) = pair as List
+        def word = { String name -> /(?<![\w.])/ + java.util.regex.Pattern.quote(name) + /(?!\w)/ }
+        if (!from.contains('.')) {
+            text = text.replaceAll(/(?<!\w)/ + java.util.regex.Pattern.quote(from) + /(?!\w)/, to)
+            return
+        }
+        boolean had = text =~ word(from)
+        text = text.replaceAll(word(from), java.util.regex.Matcher.quoteReplacement(to))
+        def (a, b) = [from.tokenize('.').last(), to.tokenize('.').last()]
+        if (had && a != b) text = text.replaceAll(word(a), b)
+    }
+    text
+}
+
+def port = { String kind ->
+    tasks.register("port${kind.capitalize()}") {
+        def out = ported.map { it.dir(kind) }
+        def from = [new File(base, kind)] + extra.collect { new File(it, kind) }
+        inputs.files(from.findAll { it.isDirectory() }.collect { fileTree(it) }).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(renames).optional()
+        inputs.property('folders', folders)
+        outputs.dir(out)
+        doLast {
+            def dest = out.get().asFile
+            delete(dest)
+            def names = kind == 'java' && renames.isFile() ? renames.readLines().findAll { it.contains('=') }.collect { it.trim().split('=') } : []
+            from.findAll { it.isDirectory() }.eachWithIndex { dir, i ->
+                fileTree(dir).visit { f ->
+                    if (f.directory) return
+                    def target = new File(dest, f.relativePath.pathString)
+                    target.parentFile.mkdirs()
+                    if (i == 0 && names) target.setText(renamed(f.file.getText('UTF-8'), names), 'UTF-8')
+                    else target.bytes = f.file.bytes
+                }
+            }
+        }
+    }
+}
+def java = port('java')
+def resources = port('resources')
+
+sourceSets.main {
+    it.java.srcDirs = [java]
+    it.resources.srcDirs = [resources]
+}
+
+processResources {
+    def props = [version: project.version, minecraft_version: v.minecraft_version, loader_min: v.loader_min,
+                 fabric_api_min: v.fabric_api.split(/\+/)[0], java_version: v.java]
+    inputs.properties props
+    filesMatching('fabric.mod.json') { expand props }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = v.java as int
+}

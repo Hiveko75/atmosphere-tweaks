@@ -25,6 +25,14 @@ public class Build {
         }
         run(cmd);
     }
+    /** fabric.mod.json with the numbers of versions/26.4.properties, as gradle/port.gradle fills them in. */
+    static String described(String text)throws Exception{
+        var v=new Properties();
+        try(var in=Files.newBufferedReader(Path.of("versions/26.4.properties"))){v.load(in);}
+        return text.replace("${version}","0.1.0+"+v.getProperty("minecraft_version")).replace("${minecraft_version}",v.getProperty("minecraft_version"))
+            .replace("${loader_min}",v.getProperty("loader_min")).replace("${java_version}",v.getProperty("java"))
+            .replace("${fabric_api_min}",v.getProperty("fabric_api").split("\\+")[0]);
+    }
     public static void main(String[] args)throws Exception{
         var home=args.length>0?Path.of(args[0]):Path.of(System.getenv().getOrDefault("APPDATA",
             System.getProperty("user.home")+"/Library/Application Support"),"ModrinthApp");
@@ -89,7 +97,10 @@ public class Build {
                 for(var path:files.filter(Files::isRegularFile).sorted().toList()){
                     var entry=new JarEntry(root.relativize(path).toString().replace('\\','/'));
                     entry.setTime(1700000000000L);
-                    z.putNextEntry(entry); Files.copy(path,z); z.closeEntry();
+                    z.putNextEntry(entry);
+                    if(path.endsWith("fabric.mod.json")) z.write(described(Files.readString(path)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    else Files.copy(path,z);
+                    z.closeEntry();
                 }
             }
         }

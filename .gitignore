@@ -1,4 +1,8 @@
 /build/
+/mc*/build/
+/.gradle/
+/mc*/.gradle/
+/run/
 *.class
 *.log
 .DS_Store
