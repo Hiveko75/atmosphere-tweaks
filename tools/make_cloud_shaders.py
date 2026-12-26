@@ -39,13 +39,13 @@ def main():
         return out
 
     sets = {"clouds_soft": pick({"soft_clouds", "soft_clouds_26_4"}), "clouds_lit": pick({"cloud_light", "cloud_light_26_4"})}
-    root = "src/main/resources/assets/vf_atmosphere/shaders"
+    root = "src/main/resources/assets/atmosphere-tweaks/shaders"
     includes = {"atmosphere_globals.glsl": GLOBALS}
 
     def rewrite(text):
         def include(m):
             name = m.group(1)
-            return "#include <vf_atmosphere:%s>" % name if name in OWN else m.group(0)
+            return "#include <atmosphere-tweaks:%s>" % name if name in OWN else m.group(0)
         text = re.sub(r"#include <minecraft:([^>]+)>", include, text)
         if "PolyGlobals" in text.replace("fills PolyGlobals", ""):
             raise SystemExit("make_cloud_shaders.py: a shader still names Polytone's block of values")

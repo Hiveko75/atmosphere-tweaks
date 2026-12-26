@@ -24,7 +24,7 @@ NEW = Path("src/main/resources/")
 RESOLUTION = 128   # pixels along a cube face; --resolution sets another number
 PHASES = (0.0, 0.125, 0.5, 0.99999)
 # Tile entries before the first star, as the shader and EndVeilStars have it.
-TILES = int(re.search(r"#define EV_TILES (\d+)", (NEW / "assets/vf_atmosphere/shaders/include/end_veil_sky.glsl").read_text()).group(1))
+TILES = int(re.search(r"#define EV_TILES (\d+)", (NEW / "assets/atmosphere-tweaks/shaders/include/end_veil_sky.glsl").read_text()).group(1))
 INCLUDE = re.compile(r"^\s*#include\s+<([^:>]+):([^>]+)>\s*$", re.M)
 
 
@@ -49,7 +49,7 @@ def expand(text, game, old):
 
 def star_picture(ctx):
     """The two star tables as RGBA pixels: 128 in a row, tiles first, one 32-bit entry per pixel, low byte in red."""
-    text = (NEW / "assets/vf_atmosphere/shaders/include/end_veil_tables.glsl").read_text(encoding="utf-8")
+    text = (NEW / "assets/atmosphere-tweaks/shaders/include/end_veil_tables.glsl").read_text(encoding="utf-8")
     entries = []
     for name, count in (("EV_TILE", TILES), ("EV_STARS", None)):
         body = re.search(r"const uvec4 %s\[\d+\] = uvec4\[\d+\]\((.*?);" % name, text, re.S).group(1)
@@ -98,8 +98,8 @@ def main():
         old = ctx.program(
             vertex_shader=expand(old_file("assets/minecraft/shaders/core/position_tex_color.vsh"), game, True),
             fragment_shader=expand(old_file("assets/minecraft/shaders/core/position_tex_color.fsh"), game, True))
-        vertex = (NEW / "assets/vf_atmosphere/shaders/core/end_veil.vsh").read_text()
-        fragment = (NEW / "assets/vf_atmosphere/shaders/core/end_veil.fsh").read_text()
+        vertex = (NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.vsh").read_text()
+        fragment = (NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.fsh").read_text()
         # The mod's pillars are its own since 26 December 2026; with this define the shader draws the pack's,
         # so that everything else of the sky can still be compared with the pack pixel by pixel.
         fragment = with_define(fragment, "END_VEIL_PACK_LOOK")

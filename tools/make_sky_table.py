@@ -5,7 +5,7 @@ Run from this repository's folder: python3 tools/make_sky_table.py <path to the 
 The pack keeps one formula per biome and value (sky colour, fog colour, fog distances, star brightness, sunrise
 colour, cloud colour) in its biome files. This tool takes the files a Minecraft 26.4.1 game gets (the pack's own
 build plan, pack format 104), turns each formula into a list of steps (operands first, then the operation) and
-writes assets/vf_atmosphere/atmosphere/sky.json. It also works every formula out at a few times and weathers with
+writes assets/atmosphere-tweaks/atmosphere/sky.json. It also works every formula out at a few times and weathers with
 Python's own arithmetic and writes those results to src/test/resources/sky_expected.json, which TestSky compares
 with what the mod's code gets from the steps.
 
@@ -185,7 +185,7 @@ def main():
 
     tables = {"sky": table(fog), "sky_plain_clouds": table(plain), "cloud_rain": table(rain_only)}
     doc = {"attributes": ATTRIBUTES, "programs": programs, "tables": tables}
-    target = "src/main/resources/assets/vf_atmosphere/atmosphere/sky.json"
+    target = "src/main/resources/assets/atmosphere-tweaks/atmosphere/sky.json"
     with open(target, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, separators=(",", ":"))
         f.write("\n")

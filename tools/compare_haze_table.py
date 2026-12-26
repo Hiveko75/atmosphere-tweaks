@@ -66,14 +66,14 @@ def read(emitter):
 
 
 def java_table():
-    text = open("src/main/java/vf/atmosphere/Haze.java", encoding="utf-8").read()
+    text = open("src/main/java/io/github/hiveko/atmospheretweaks/Haze.java", encoding="utf-8").read()
     rows = {}
     for match in re.finditer(r"^\s+([A-Z_]+)\((\d+), Where\.(\w+), ([^)]*)\)[,;]", text, re.M):
         name, number, where, rest = match.groups()
         values = [float(v.strip().rstrip("f")) for v in rest.split(",")]
         rows[name] = {"number": int(number), "where": where, "chance": values[0], "start": values[1], "perBlock": values[2],
                       "cap": values[3], "keep": values[4], "size": values[5], "colour": tuple(values[6:9])}
-    store = open("src/main/java/vf/atmosphere/SpawnStore.java", encoding="utf-8").read()
+    store = open("src/main/java/io/github/hiveko/atmospheretweaks/SpawnStore.java", encoding="utf-8").read()
     limits = {name: int(value) for name, value in re.findall(r"\b(\w+_LIMIT) = (\d+)[,;]", store)}
     # A puff's speed: the emitter's and the particle's, added. The mod writes the sums down.
     limits["RISE"] = {"MIST": 0.0, "OTHER": float(re.search(r"kind\.where == Where\.MIST \? 0 : ([0-9.]+), drift\(\)", text).group(1))}

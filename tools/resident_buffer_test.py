@@ -17,7 +17,7 @@ from OpenGL import GL
 W = H = 512
 BLOCK = 16384
 jar = zipfile.ZipFile(sys.argv[1])
-JAVA = 'src/main/java/vf/atmosphere/'
+JAVA = 'src/main/java/io/github/hiveko/atmospheretweaks/'
 
 
 def constant(file, name):
@@ -39,7 +39,7 @@ def source(name, ext, resident):
     def include(text):
         return re.sub(r'#include <([^:>]+):([^>]+)>',
                       lambda m: include(jar.read(f'assets/{m.group(1)}/shaders/include/{m.group(2)}').decode()), text)
-    text = include(open(f'src/main/resources/assets/vf_atmosphere/shaders/core/{name}.{ext}').read())
+    text = include(open(f'src/main/resources/assets/atmosphere-tweaks/shaders/core/{name}.{ext}').read())
     text = text.replace('gl_InstanceIndex', 'gl_InstanceID').replace('gl_VertexIndex', 'gl_VertexID')
     # The game puts a pipeline's defines right after the #version line.
     return re.sub(r'(#version[^\n]*\n)', r'\1#define ' + DEFINE + '\n', text, count=1) if resident else text

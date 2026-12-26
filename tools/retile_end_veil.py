@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-FILE = Path("src/main/resources/assets/vf_atmosphere/shaders/include/end_veil_tables.glsl")
+FILE = Path("src/main/resources/assets/atmosphere-tweaks/shaders/include/end_veil_tables.glsl")
 PLACES, BORDER = 1024, 5
 TABLE = r"const uvec4 %s\[\d+\] = uvec4\[\d+\]\(\n(.*?)\);\n"
 

@@ -1,4 +1,4 @@
-Sandstorm wind sounds (assets/vf_atmosphere/sounds/sandstorm/*.ogg)
+Sandstorm wind sounds (assets/atmosphere-tweaks/sounds/sandstorm/*.ogg)
 
 The nine sound files are cut from two sound effects on Pixabay, used under the Pixabay Content License
 (https://pixabay.com/service/license-summary/):

@@ -1,4 +1,4 @@
-# Atmosphere
+# Atmosphere Tweaks
 
 Client-side mod for Minecraft Java 26.4.1 on Fabric. It brings the effects of the Atmosphere resource pack that
 need Polytone there, without Polytone: sky, fog and cloud colours per biome, soft clouds with the sun's and the
@@ -12,6 +12,10 @@ against the game and passes the checks listed in [TESTING.md](TESTING.md). Only 
 tried in the game so far; the haze, the sky and fog colours and the clouds have not.
 
 See the [project roadmap](ROADMAP.md) for what comes next.
+
+Until 26 December 2026 the mod was called Atmosphere, with the id `vf_atmosphere`. The resource pack keeps the name
+Atmosphere and that id. Take the old `atmosphere-0.1.0+26.4.1.jar` out of the mods folder; its settings file is taken
+over on the first start.
 
 ## What you see
 
@@ -76,11 +80,11 @@ Not in this version: the pack's cloud blur, which exists only for Minecraft 26.1
 ## Settings
 
 The storm is on after installing. The settings screen opens from Mod Menu's Configure button or with
-`/atmosphere settings`. Its names and descriptions are those of the Atmosphere resource pack, in 17 languages.
+`/atmosphere-tweaks settings`. Its names and descriptions are those of the Atmosphere resource pack, in 17 languages.
 
 | Setting | Values | Kept in |
 | --- | --- | --- |
-| Sky, fog and colours | on, off | `sky_and_fog` in `config/atmosphere.properties` |
+| Sky, fog and colours | on, off | `sky_and_fog` in `config/atmosphere-tweaks.properties` |
 | Haze ring | on, off | `haze_ring` in the file |
 | Sun and moon in the rain | on, off | `sun_in_rain` in the file |
 | Black rain | on, off | `black_rain` in the file |
@@ -110,10 +114,10 @@ pack left inside the mod is the one with the settings for Atmospherics, off at f
 presets from resource packs.
 
 The pictures Rain look and the bubbles need lie under the mod's own name: the slim rain streaks in
-`assets/vf_atmosphere/textures/environment/rain.png`, the grey rain drops and bubbles in the mod's particle
+`assets/atmosphere-tweaks/textures/environment/rain.png`, the grey rain drops and bubbles in the mod's particle
 folder. While a switch is on, the mod's pictures are used whatever a resource pack says about the game's rain or
 bubbles; with the switch off, the game's own (or a resource pack's) are. The haze ring's numbers are in
-`assets/vf_atmosphere/atmosphere/haze.json`, used while Sky, fog and colours is on; a resource pack's
+`assets/atmosphere-tweaks/atmosphere/haze.json`, used while Sky, fog and colours is on; a resource pack's
 `assets/sky-fade/haze.json` is read on top of it, with the switch on or off.
 
 End Veil changes only the End sky draw, not the shared vanilla shaders or the portal texture. It uses the same
@@ -125,14 +129,14 @@ hands them to the shader as a small picture, one number in each pixel, read back
 they are part of the shader itself, as in the resource pack. Both draw the same sky, pixel for pixel. The picture is
 there because a shader built for Vulkan fills its tables in again for every pixel unless the graphics driver removes
 that, which can make the End sky very slow. The value `tables` is kept so the two can be compared: change the line in
-`config/atmosphere.properties` and run `/atmosphere`, which reads the file again.
+`config/atmosphere-tweaks.properties` and run `/atmosphere-tweaks`, which reads the file again.
 
 The dust in the air, the haze and the rain rings stay on the graphics card. With `gpu_upload=tick`, the setting after
 installing, each tick writes only what is new, a few kilobytes, and a frame draws each kind in one call. With
 `gpu_upload=frame` everything is written anew on every frame and drawn in many small calls, as the mod did at first.
 Both draw the same picture. The mod goes back to `frame` by itself, with a line in the log, when the graphics card
 cannot read a buffer of that size in a shader or the new way fails. The value `frame` is kept to compare the two and
-as a way out: change the line and run `/atmosphere`.
+as a way out: change the line and run `/atmosphere-tweaks`.
 
 **Settings for Atmospherics** is only shown while the mod Atmospherics is installed. The mod carries the Atmosphere
 pack's settings for Atmospherics as a resource pack of its own, off at first. Switching it on puts that pack into
@@ -141,10 +145,10 @@ world, once for each new version of them. It can also be switched in the game's 
 
 | Client command | Effect |
 | --- | --- |
-| `/atmosphere` | Reads the settings file again and shows whether the storm is on |
-| `/atmosphere settings` | Opens the settings screen |
-| `/atmosphere on`, `/atmosphere off` | Switches the storm and saves that |
-| `/atmosphere test` | Measures one minute: dust off, on, on, off. Results go to `logs/latest.log` |
+| `/atmosphere-tweaks` | Reads the settings file again and shows whether the storm is on |
+| `/atmosphere-tweaks settings` | Opens the settings screen |
+| `/atmosphere-tweaks on`, `/atmosphere-tweaks off` | Switches the storm and saves that |
+| `/atmosphere-tweaks test` | Measures one minute: dust off, on, on, off. Results go to `logs/latest.log` |
 
 The game's Particles setting applies to storm and ground grains, rain rings and the haze the way it does with the
 resource pack: Decreased drops one in three, Minimal leaves about one in fifteen. The dust in the air has its own
@@ -231,14 +235,14 @@ tick's new spawns are dropped, and after 40 failures in a row the search moves t
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS
 locations. For a custom location use `java Build.java "/path/to/ModrinthApp" "/path/to/fabric-api-0.170.0+26.4.1.jar"`.
-It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-0.1.0+26.4.1.jar`.
-Only Atmosphere's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
+It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-tweaks-0.1.0+26.4.1.jar`.
+Only the mod's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
 
 ## Tables and shaders taken from the resource pack
 
 Two tools bring the pack's own files into the mod; both need the pack's repository beside this one.
 `python3 tools/make_sky_table.py <pack>` turns the pack's sky, fog and cloud formulas into
-`assets/vf_atmosphere/atmosphere/sky.json` and writes the expected values `TestSky` compares with.
+`assets/atmosphere-tweaks/atmosphere/sky.json` and writes the expected values `TestSky` compares with.
 `python3 tools/make_cloud_shaders.py <pack>` copies the pack's cloud shaders for Minecraft 26.4.1 under the mod's own
 names. The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT); the notice is in
 `LICENSE-Fluffy-Fancy-Clouds.txt` and goes into the jar.

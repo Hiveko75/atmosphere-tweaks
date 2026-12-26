@@ -1,0 +1,21 @@
+{
+  "sandstorm.soft_wind": {
+    "sounds": [
+      "atmosphere-tweaks:sandstorm/soft1",
+      "atmosphere-tweaks:sandstorm/soft2",
+      "atmosphere-tweaks:sandstorm/soft3",
+      "atmosphere-tweaks:sandstorm/soft4",
+      "atmosphere-tweaks:sandstorm/soft5",
+      "atmosphere-tweaks:sandstorm/soft6"
+    ],
+    "subtitle": "subtitles.atmosphere-tweaks.sandstorm.soft_wind"
+  },
+  "sandstorm.strong_wind": {
+    "sounds": [
+      "atmosphere-tweaks:sandstorm/strong1",
+      "atmosphere-tweaks:sandstorm/strong2",
+      "atmosphere-tweaks:sandstorm/strong3"
+    ],
+    "subtitle": "subtitles.atmosphere-tweaks.sandstorm.strong_wind"
+  }
+}

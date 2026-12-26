@@ -76,10 +76,10 @@ def main():
     args = parser.parse_args()
     ctx = moderngl.create_standalone_context(require=330, backend="egl")
     with zipfile.ZipFile(args.client_jar) as game:
-        sky_source = expand((NEW / "assets/vf_atmosphere/shaders/include/end_veil_sky.glsl").read_text(), game)
+        sky_source = expand((NEW / "assets/atmosphere-tweaks/shaders/include/end_veil_sky.glsl").read_text(), game)
         program = ctx.program(
-            vertex_shader=expand((NEW / "assets/vf_atmosphere/shaders/core/end_veil.vsh").read_text(), game),
-            fragment_shader=expand((NEW / "assets/vf_atmosphere/shaders/core/end_veil.fsh").read_text(), game))
+            vertex_shader=expand((NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.vsh").read_text(), game),
+            fragment_shader=expand((NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.fsh").read_text(), game))
         flash_picture = None
         if args.picture:
             from PIL import Image

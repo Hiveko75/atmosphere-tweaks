@@ -9,7 +9,7 @@ jar=zipfile.ZipFile(sys.argv[1])
 def source(ext):
     def include(text):
         return re.sub(r'#include <([^:>]+):([^>]+)>', lambda m: include(jar.read(f'assets/{m.group(1)}/shaders/include/{m.group(2)}').decode()), text)
-    return include(open(f'src/main/resources/assets/vf_atmosphere/shaders/core/haze.{ext}').read())
+    return include(open(f'src/main/resources/assets/atmosphere-tweaks/shaders/core/haze.{ext}').read())
 ctx=moderngl.create_standalone_context(backend='egl')
 vs=source('vsh').replace('gl_InstanceIndex','gl_InstanceID').replace('gl_VertexIndex','gl_VertexID')
 fs=source('fsh')

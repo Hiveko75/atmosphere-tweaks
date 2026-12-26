@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.hiveko.atmospheretweaks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BubbleColumnUpParticleMixin",
+    "BubbleParticleMixin",
+    "BubblePopParticleMixin",
+    "WaterCurrentDownParticleMixin",
+    "WaterDropParticleMixin",
+    "SkyRendererMixin",
+    "EnvironmentAttributeSystemBuilderMixin",
+    "CloudRendererMixin",
+    "BlackRainMixin",
+    "BlackRainSplashMixin",
+    "RainLookMixin",
+    "QuadColorAccessor",
+    "SunInRainMixin",
+    "MainStageMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

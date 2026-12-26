@@ -1,19 +1,22 @@
 {
   "schemaVersion": 1,
-  "id": "vf_atmosphere",
+  "id": "atmosphere-tweaks",
   "version": "0.1.0+26.4.1",
-  "name": "Atmosphere",
-  "description": "Atmosphere effects without Polytone: dust and sandstorms with tumbleweeds and wind, rain rings on water, rain and bubbles in the colour of their biome, and an animated End sky. Client-side. Settings through Mod Menu or /atmosphere settings.",
+  "provides": [
+    "vf_atmosphere"
+  ],
+  "name": "Atmosphere Tweaks",
+  "description": "Atmosphere effects without Polytone: dust and sandstorms with tumbleweeds and wind, rain rings on water, rain and bubbles in the colour of their biome, and an animated End sky. Client-side. Settings through Mod Menu or /atmosphere-tweaks settings.",
   "authors": [
     "Hiveko75"
   ],
   "environment": "client",
   "entrypoints": {
     "client": [
-      "vf.atmosphere.Atmosphere"
+      "io.github.hiveko.atmospheretweaks.AtmosphereTweaks"
     ],
     "modmenu": [
-      "vf.atmosphere.ModMenuEntry"
+      "io.github.hiveko.atmospheretweaks.ModMenuEntry"
     ]
   },
   "depends": {
@@ -23,6 +26,6 @@
     "fabric-api": ">=0.170.0"
   },
   "mixins": [
-    "vf_atmosphere.mixins.json"
+    "atmosphere-tweaks.mixins.json"
   ]
 }

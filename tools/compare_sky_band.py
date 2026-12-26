@@ -50,7 +50,7 @@ def camera(pitch, yaw):
 
 
 ctx = moderngl.create_standalone_context(require=330, backend='egl')
-old, new = program(pack, 'sky', 'minecraft'), program(mod, 'sky_band', 'vf_atmosphere')
+old, new = program(pack, 'sky', 'minecraft'), program(mod, 'sky_band', 'atmosphere-tweaks')
 near, far, f = 0.05, 2048, 1 / math.tan(math.radians(35))
 projection = np.zeros((4, 4), 'f4')
 projection[0, 0], projection[1, 1] = f * H / W, f

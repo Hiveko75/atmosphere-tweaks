@@ -56,7 +56,7 @@ public class Build {
         }
         Files.createDirectories(out);
         // Fabric Loader ships MixinExtras nested in its jar. Only its compile-time API is needed here;
-        // the loader supplies it at runtime, so it is not included in the Atmosphere jar.
+        // the loader supplies it at runtime, so it is not included in the Atmosphere Tweaks jar.
         Path loader=meta.resolve("libraries/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar");
         try(var zip=new ZipFile(loader.toFile())){
             var entry=zip.stream().filter(e->e.getName().startsWith("META-INF/jars/mixinextras-")&&e.getName().endsWith(".jar"))
@@ -75,14 +75,14 @@ public class Build {
         Files.writeString(out.resolve("classpath.txt"),cp.toString());
         compile("src/main/java",classes);
         compile("src/test/java",tests);
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestDust"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestEndVeil"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestHaze"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestSky"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestClouds"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestWater"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"vf.atmosphere.TestStorm"));
-        Path jar=out.resolve("atmosphere-0.1.0+26.4.1.jar");
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestDust"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestEndVeil"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestHaze"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestSky"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestClouds"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestWater"));
+        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestStorm"));
+        Path jar=out.resolve("atmosphere-tweaks-0.1.0+26.4.1.jar");
         try(var z=new JarOutputStream(Files.newOutputStream(jar))){
             for(Path root:List.of(classes,Path.of("src/main/resources")))try(var files=Files.walk(root)){
                 for(var path:files.filter(Files::isRegularFile).sorted().toList()){

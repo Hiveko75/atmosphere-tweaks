@@ -76,7 +76,7 @@ P = perspective(math.radians(70), 0.05, 400)
 FOG = struct.pack('4f', 0.6, 0.5, 0.4, 1) + struct.pack('6f', 5, 60, 30, 70, 0, 0) + b'\0' * 8
 TRANSLUCENT = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
 ADDED = (moderngl.SRC_ALPHA, moderngl.ONE)
-MOD, CORE = 'src/main/resources/assets/vf_atmosphere/', '/assets/vf_atmosphere/shaders/core/'
+MOD, CORE = 'src/main/resources/assets/atmosphere-tweaks/', '/assets/vf_atmosphere/shaders/core/'
 ORIGIN_BLOCK = (120, 64, -300)
 NOW = 5000
 

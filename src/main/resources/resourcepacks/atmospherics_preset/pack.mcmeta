@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": {"translate": "config.vf_atmosphere.atmospherics_preset"},
+    "description": {"translate": "config.atmosphere-tweaks.atmospherics_preset"},
     "min_format": 104,
     "max_format": 104
   }

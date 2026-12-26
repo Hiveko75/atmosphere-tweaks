@@ -54,8 +54,8 @@ def main():
     args = parser.parse_args()
     ctx = moderngl.create_standalone_context(require=330, backend="egl")
     with zipfile.ZipFile(args.client_jar) as game:
-        vertex = expand((NEW / "assets/vf_atmosphere/shaders/core/end_veil.vsh").read_text(), game)
-        fragment = (NEW / "assets/vf_atmosphere/shaders/core/end_veil.fsh").read_text()
+        vertex = expand((NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.vsh").read_text(), game)
+        fragment = (NEW / "assets/atmosphere-tweaks/shaders/core/end_veil.fsh").read_text()
         mod = ctx.program(vertex_shader=vertex, fragment_shader=expand(fragment, game))
         pack = ctx.program(vertex_shader=vertex, fragment_shader=expand(with_define(fragment, "END_VEIL_PACK_LOOK"), game))
     identity = mat4(((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))

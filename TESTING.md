@@ -1,4 +1,7 @@
-# Atmosphere test notes
+# Atmosphere Tweaks test notes
+
+Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
+settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
 ## Rewrite of 25 December 2026
 
@@ -580,6 +583,13 @@ test` waits.
 
 What the resource pack does with `/tick freeze` is not known. `TestStorm` checks the standing clock of the store and
 the waiting frame time test; **not tried in the game yet.**
+
+## The new name (26 December 2026)
+
+Name, id, folders, text keys, commands, settings file, code package and jar. The pictures, sounds, shaders and numbers
+are the same files as before. Two places keep `vf_atmosphere` on purpose: the marker file by which the mod recognises
+the Atmosphere resource pack, and `provides` in `fabric.mod.json`, so that Fabric Loader starts only one of the two when
+the old jar is still there. `TestWater` checks the take-over of the settings file. **Not tried in the game yet.**
 
 ## RTX 5090, Minecraft 26.4.1
 
