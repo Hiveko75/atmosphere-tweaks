@@ -336,10 +336,13 @@ now always lies above the mod's.
 | `TestSky`, `TestEndVeil` | pass with the haze ring file at its new place and End Veil as a setting |
 
 **End Veil: a second nebula below the horizon.** Asked for: "i would like to see nebulae at the bottom hemisphere as
-well". The same kind of band as the one above, on a line of its own (its middle between 9 and 47 degrees below the
-horizon), strong and weak in other places and tinted in another rhythm, so it is no mirror image; with soft wisps
-around it. It reads the dust fields the shader works out anyway, so it costs a few exponentials per pixel and no
-more noise. What it would spill upwards fades out between 7 degrees below and 5 degrees above the horizon.
+well". First written as the same kind of band as the one above, on a wavy line of its own. After the preview:
+"the southern nebulae follows very similar sinus like pattern as the northern one. it should be more spread out to
+cover bigger part of the hemisphere". Now it is patches spread over the lower half of the sky, down to straight
+below: a slow noise of its own says where nebula stands, the dust fields the shader works out anyway give it its
+fine structure, and its colour swings between the same two tints by that noise, not by the direction around the
+sky (which has no meaning straight below). It starts 1 degree below the horizon and is at full strength from 24
+degrees below. Cost: two more noise values per pixel below the horizon, none above it.
 
 **End Veil: the flash.** Asked for in three messages: "end flashes should be stronger, more purple and light up the
 nebulae strongly before them"; then "if the end flash is behid the nebula, you do not need to drow the flash. you
@@ -355,7 +358,8 @@ flash fades out evenly towards a nebula (a first form that went by the nebula's 
 | Check | Result |
 | --- | --- |
 | `tools/compare_end_veil.py` (define `END_VEIL_PACK_LOOK`) | still the pack's picture without a flash: 0 differing channels at 128, 512 and 1024 pixels a face, both star forms |
-| The new shader against the one before, whole sky, no flash | from 5 degrees above the horizon upwards not one channel differs; below that the sky changes, as meant |
+| The new shader against the one before today (0e6db5a), whole sky, no flash | above the horizon not one channel differs; below it the sky changes, as meant |
+| The lower sky over the clock | closes when the 24,000 ticks start over (largest difference 1 level of 255); differs by 4 levels on average after a quarter |
 | `tools/end_flash_test.py`, rewritten | 32 of 32: a flash only adds light; under 1 % of the pixels near white; nothing 45 degrees away but single-pixel rounding; half the strength a quarter of the light. The flash function by itself: purple and more blue than the game's in open sky; nothing at all through a gap of a nebula; a nebula ever brighter from thin to thick; an even fade towards a nebula's outline; the game's falloff |
 | `tools/end_pillars_test.py` | 7 of 7 |
 | `TestEndVeil --shaders` | the game's shader compiler accepts the shader in both depth modes, both star forms |

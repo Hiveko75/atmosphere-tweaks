@@ -149,23 +149,22 @@ vec3 evVeil(vec3 r, float time, out float cloud, out float cover) {
     cloud = veil;
     cover = strength*rim;
 #ifndef END_VEIL_PACK_LOOK
-    // The mod's second nebula (26 December 2026), below the horizon: the same kind of band as the one above, on a
-    // line of its own, strong and weak in other places and tinted in another rhythm, so it is no mirror image.
-    // It reads the dust fields that are worked out above anyway, which are different down there. Its middle
-    // never comes closer to the horizon than 9 degrees; what it would spill upwards fades out between 7 degrees
-    // below and 5 degrees above the horizon, so the sky above that is as it was.
-    float lineLow = 0.44+0.20*sin(2.0*az-1.3)+0.085*cos(3.0*az+2.2);
-    float dLow = -y-lineLow+0.102*warp+0.054*lace;
-    float strengthLow = (0.58+0.36*cos(3.0*az+1.7)+0.15*sin(5.0*az+0.4))*smoothstep(0.0,0.2,1.0-abs(y));
-    float rimLow = 0.64*evBell(dLow/0.079)+0.42*evBell((dLow-0.135)/0.05)+0.26*evBell((dLow+0.07)/0.23);
-    float tintLow = 0.5+0.5*sin(az*3.0+warp*2.0+4.3);
-    float wispsLow = evBell((y+0.30)/0.42)*(0.48+0.42*warp+0.14*grain);
-    float coverLow = (1.0-smoothstep(-0.12,0.08,y))*strengthLow*rimLow;
-    float veilLow = coverLow*dust*dust;
-    sky += veilLow*vec3(46.0+59.0*tintLow,24.0+41.0*(1.0-tintLow),104.0)
-         + (1.0-smoothstep(-0.12,0.08,y))*wispsLow*vec3(20,8,36);
-    cloud += veilLow;
-    cover += coverLow;
+    // The mod's second nebula (26 December 2026), below the horizon. Not a band along a wavy line as the one
+    // above, but patches spread over the lower half of the sky, down to straight below: a slow noise of its own
+    // says where nebula stands, and the dust fields worked out above anyway (which are different down there)
+    // give it its fine structure. Its colour swings between the same two tints, by the noise and not by the
+    // direction around the sky, which has no meaning straight below. It starts 1 degree below the horizon and is
+    // at full strength from 24 degrees below; above the horizon nothing changes, and nothing is worked out.
+    if (y < 0.0) {
+        float field = evFractal(r*vec3(1.7,2.3,1.7)+vec3(11.3,-4.1,7.9),2) + 0.25*warp;
+        float coverLow = 0.55*smoothstep(0.02,0.40,-y)*smoothstep(-0.25,0.35,field);
+        float veilLow = coverLow*dust*dust;
+        float tintLow = 0.5+0.5*sin(6.0*field+2.0*warp+4.3);
+        sky += veilLow*vec3(46.0+59.0*tintLow,24.0+41.0*(1.0-tintLow),104.0)
+             + coverLow*(0.48+0.42*warp+0.14*grain)*vec3(20,8,36);
+        cloud += veilLow;
+        cover += coverLow;
+    }
 #endif
     return sky;
 }
