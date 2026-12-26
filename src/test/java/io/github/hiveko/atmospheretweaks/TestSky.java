@@ -145,8 +145,8 @@ public final class TestSky {
         float[] angles = state.ringAngles();
         assert angles.length == 3 && angles[0] < angles[1] && angles[1] < angles[2];
         // Dusk and dawn since 26 December 2026: the red ring and the orange side start 500 ticks earlier at sunset
-        // and end 500 ticks later at sunrise, and the red ring's top rises to 45 degrees, but only to 16 opposite the sun.
-        assert ring.violet.top == 45f && ring.violet.topAway == 16f : ring.violet.top + " " + ring.violet.topAway;
+        // and end 500 ticks later at sunrise, and the red ring's top rises to 45 degrees, but goes to 10 opposite the sun.
+        assert ring.violet.top == 45f && ring.violet.topAway == 10f : ring.violet.top + " " + ring.violet.topAway;
         assert ring.violet.at(11500f) == 0f && ring.violet.at(11750f) == 0.5f && ring.violet.at(12000f) == 1f;
         assert ring.violet.at(13000f) == 1f && ring.violet.at(13500f) == 0f;
         assert ring.violet.at(22000f) == 0f && ring.violet.at(22500f) == 1f && ring.violet.at(23500f) == 1f;
@@ -160,7 +160,7 @@ public final class TestSky {
         HazeState desert = new HazeState();
         desert.ring(ring.look("minecraft:desert"), 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, 0f, 0f);
         assert desert.ringAngles()[2] == 45f : desert.ringAngles()[2];
-        // The height opposite the sun: 16 degrees in the full red dusk in both, whether the biome's ring is lower or higher by
+        // The height opposite the sun: 10 degrees in the full red dusk in both, whether the biome's ring is lower or higher by
         // day; half way there at half the red; one height all the way round by day and for a file without "top_away".
         for (String biome : new String[]{"minecraft:plains", "minecraft:desert"}) {
             HazeSettings.Look look = ring.look(biome);
@@ -174,8 +174,8 @@ public final class TestSky {
                 sun[i] = at.ringAngles()[2];
             }
             assert away[0] == look.top && sun[0] == look.top : biome;
-            assert Math.abs(away[1] - (look.top + 16f) / 2f) < 1e-4f && Math.abs(sun[1] - (look.top + 45f) / 2f) < 1e-4f : biome + " " + away[1];
-            assert away[2] == 16f && sun[2] == 45f : biome + " " + away[2];
+            assert Math.abs(away[1] - (look.top + 10f) / 2f) < 1e-4f && Math.abs(sun[1] - (look.top + 45f) / 2f) < 1e-4f : biome + " " + away[1];
+            assert away[2] == 10f && sun[2] == 45f : biome + " " + away[2];
             HazeState even = new HazeState();
             even.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, Float.NaN, 0f, 0f);
             assert even.topAwayAngle() == 45f : even.topAwayAngle();

@@ -638,6 +638,11 @@ and times are unchanged. By day, at night and in rain nothing changes, apart fro
 
 The meshes have 48 pieces around in place of 16, so that the curved top edge shows no corners: 288 triangles a band.
 
+After test build 21 (19:31, "big improvement. i think the red part can go even a bit lower"): the top opposite the sun 10
+degrees in place of 16, so northwest 38, north and south 22, northeast 12, and the red band of fog colour behind it keeps
+nothing of its rise there, which leaves the 10 degrees it has by day. Lower than that the fog's band would show above the
+ring. The same checks pass.
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.

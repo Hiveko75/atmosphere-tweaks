@@ -6,7 +6,7 @@ Run from the repository's folder:
 Needs moderngl and numpy and an EGL software renderer (llvmpipe). The mesh is built here as HazeRing.corners does, the
 values as HazeRing.draw and SkyBand.offset hand them over. The picture goes once round the horizon. Checked against a
 calculation of its own (Hiveko's choice of 26 December 2026): the ring's top stands at 45 degrees towards the sun and at
-16 opposite it, the orange turns into the red over the whole half circle, sunrise is the sunset turned round, and a
+10 opposite it, the orange turns into the red over the whole half circle, sunrise is the sunset turned round, and a
 ring without a direction is the same on all sides.
 """
 import json, re, struct, sys, zipfile
@@ -133,7 +133,7 @@ def wanted(sun, away=AWAY, orange=0.85):
     up = np.radians(HIGH - (np.arange(H)[:, None] + 0.5) / H * (HIGH - LOW))
     along = np.sin(direction) * sun
     high = share(along, 1.5) if sun else 1.0
-    rise = 0.25 + 0.75 * high
+    rise = high
     full, top = 0.208 * rise, 0.18 + (0.469 - 0.18) * rise
     shade = 1 - ease((np.sin(up) - full) / (top - full))
     out = np.where((up > 0)[..., None], SKY + (FOG - SKY) * (shade * np.ones((H, W)))[..., None], FOG)
@@ -170,7 +170,7 @@ for name, x in (('west', 270), ('northwest', 315), ('north', 0), ('northeast', 4
 print('    height where the colour begins (just below the top edge):', {k: round(float(v)) for k, v in tops.items()})
 check(tops['west'] > tops['northwest'] > tops['north'] > tops['northeast'] > tops['east'] and abs(tops['north'] - tops['south']) < 1.5,
       'the height sinks evenly from the sun to the other side')
-red = dusk[int((HIGH - 5) / (HIGH - LOW) * H)]
+red = dusk[int((HIGH + 1) / (HIGH - LOW) * H)]      # just below the horizon, where the ring is solid on all sides
 check((np.diff(red[90:271, 1]) > -0.004).all(), 'the colour goes from red to orange without a turn back')
 check(np.nanmax(np.abs(drawn(0, TOP, 0) - wanted(0, TOP, 0))) < 0.012, 'without a direction the same height on all sides')
 if len(sys.argv) > 2:

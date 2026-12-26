@@ -40,7 +40,7 @@ import com.google.gson.JsonParser;
  * window may run past 24000 (start 22800, end 300):
  * <pre>
  *   "night": [11700, 23100],
- *   "violet":   { "color": "#D55246", "sunset": [12000, 13300], "sunrise": [23000, 24000], "top": 45, "top_away": 16 },
+ *   "violet":   { "color": "#D55246", "sunset": [12000, 13300], "sunrise": [23000, 24000], "top": 45, "top_away": 10 },
  *   "twilight": { "color": "#FF9B00", "sunset": [11800, 13300], "sunrise": [22800, 300] }
  * </pre>
  * {@code night}: when the night values are used (they fade in and out at the ends of the window);
