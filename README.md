@@ -71,7 +71,9 @@ over on the first start.
 - **Sun and moon in the rain.** In rain the sun and the moon stay faintly visible; in a thunderstorm they go out.
 - **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
   Presentation Tweaks as well and work beside Atmospherics.
-- **Soft clouds.** The game's clouds with soft edges and smooth sides.
+- **Soft clouds.** The game's clouds with soft edges and smooth sides. They are 20 % less opaque than in the
+  resource pack. In the desert they are faint, a quarter as dense as elsewhere, in every weather; in the badlands only
+  in clear weather, and there they thicken in rain (the pack does that in the desert too).
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 
@@ -244,7 +246,8 @@ Two tools bring the pack's own files into the mod; both need the pack's reposito
 `python3 tools/make_sky_table.py <pack>` turns the pack's sky, fog and cloud formulas into
 `assets/atmosphere-tweaks/atmosphere/sky.json` and writes the expected values `TestSky` compares with.
 `python3 tools/make_cloud_shaders.py <pack>` copies the pack's cloud shaders for Minecraft 26.4.1 under the mod's own
-names. The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT); the notice is in
+names. Both also make the changes that are different from the pack on purpose (the clouds' opacity), and
+`tools/cloud_opacity_test.py` compares the two sides. The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT); the notice is in
 `LICENSE-Fluffy-Fancy-Clouds.txt` and goes into the jar.
 
 ## Sounds

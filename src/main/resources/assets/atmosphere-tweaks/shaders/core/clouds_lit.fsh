@@ -20,6 +20,9 @@ layout(location = 7) flat in vec4 AtmosphereWeather;
 
 layout(location = 0) out vec4 fragColor;
 
+// All clouds are 20 % less opaque than the resource pack's (Hiveko, 26 December 2026).
+const float CLOUD_OPACITY = 0.8;
+
 void main() {
     vec4 color = vertexColor;
 
@@ -43,7 +46,7 @@ void main() {
     color.a *= fluffySoftEdges(FaceNormal, FaceY, PlayerPos);
 
     color.rgb = atmosphereCloudLight(color.rgb, color.a, PlayerPos, AtmosphereWeather);
-    color.a *= CloudsLeft; // clear weather in the desert and the badlands: faint clouds
+    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert, and in the badlands in clear weather
 
     fragColor = color;
 }

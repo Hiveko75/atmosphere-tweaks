@@ -44,6 +44,12 @@ public final class Sky {
 
     /** The values, in the order of the table file. */
     static final int SKY = 0, FOG = 1, FOG_START = 2, FOG_END = 3, STARS = 4, SUNRISE = 5, CLOUDS = 6, VALUES = 7;
+    /**
+     * One more place in a biome's row: the cloud colour whose alpha the light on the clouds reads the rain from. It is
+     * the one the clouds have, except in the desert: there the clouds stay faint in rain and the light goes out in it
+     * all the same ("cloud_light" in the table file).
+     */
+    static final int LIGHT = VALUES;
     static final String[] NAMES = {"sky_color", "fog_color", "fog_start_distance", "fog_end_distance", "star_brightness",
         "sunrise_sunset_color", "cloud_color"};
 
@@ -184,7 +190,9 @@ public final class Sky {
     private static Map<String, Table> tables = Map.of();
     private static volatile Table active;
     private static final IdentityHashMap<Biome, Program[]> known = new IdentityHashMap<>();
-    private static final Program[] NONE = new Program[VALUES];
+    private static final Program[] NONE = new Program[VALUES + 1];
+    /** The rain number for the light on the clouds, 1 to 255 as in clouds_lit.vsh, or 0 while there is none. */
+    private static volatile int lightNumber;
 
     // The last look at the biomes around a place: all values of one frame are asked for at the same place.
     private static Level sampledLevel;
@@ -238,13 +246,13 @@ public final class Sky {
         }
     }
 
-    private static final Fade[] fades = new Fade[VALUES];
+    private static final Fade[] fades = new Fade[VALUES + 1];
     /** Only while "Sky, fog and colours" is on; without it the colours are the game's and change as the game does it. */
     private static volatile boolean fading;
     private static Level fadeLevel;
 
     static {
-        for (int i = 0; i < VALUES; i++) fades[i] = new Fade();
+        for (int i = 0; i < fades.length; i++) fades[i] = new Fade();
     }
 
     private Sky() {}
@@ -271,11 +279,13 @@ public final class Sky {
         for (var entry : file.getAsJsonObject("tables").entrySet()) {
             Table table = new Table();
             for (var biome : entry.getValue().getAsJsonObject().entrySet()) {
-                Program[] row = new Program[VALUES];
+                Program[] row = new Program[VALUES + 1];
                 for (int i = 0; i < VALUES; i++) {
                     JsonElement index = biome.getValue().getAsJsonObject().get(NAMES[i]);
                     if (index != null) row[i] = programs.get(index.getAsInt());
                 }
+                JsonElement light = biome.getValue().getAsJsonObject().get("cloud_light");
+                row[LIGHT] = light != null ? programs.get(light.getAsInt()) : row[CLOUDS];
                 table.biomes.put(biome.getKey(), row);
             }
             out.put(entry.getKey(), table);
@@ -321,6 +331,7 @@ public final class Sky {
         known.clear();
         sampledLevel = null;
         sampledAt = null;
+        lightNumber = 0;
         // A setting or a resource pack changed: the new values show at once.
         for (Fade fade : fades) fade.forget();
     }
@@ -350,7 +361,11 @@ public final class Sky {
         Table table = active;
         if (table == null || base == null) return base;
         if (value == CLOUDS && noClouds(base)) {
-            if (blended) fades[CLOUDS].forget();
+            if (blended) {
+                fades[CLOUDS].forget();
+                fades[LIGHT].forget();
+                lightNumber = 0;
+            }
             return base;
         }
         try {
@@ -371,15 +386,12 @@ public final class Sky {
             }
             double time = Math.floorMod(level.getDefaultClockTime(), 24000L);
             double rain = 0.5 * level.getRainLevel(1f) + 0.5 * level.getThunderLevel(1f);
-            double total = 0;
-            for (int i = 0; i < sourceCount; i++) {
-                Program program = sources[i][value];
-                if (program == null) System.arraycopy(v, 0, one, 0, 4);
-                else program.run(time, rain, v, one);
-                for (int c = 0; c < 4; c++) sum[c] += one[c] * weights[i];
-                total += weights[i];
+            if (value == CLOUDS && blended) {
+                mix(LIGHT, time, rain, v, one, sum);
+                if (fading) fade(level, LIGHT, sum);
+                lightNumber = channel(sum[3]);
             }
-            for (int c = 0; c < 4; c++) sum[c] /= total;
+            mix(value, time, rain, v, one, sum);
             // Only what the camera sees is blended (it is the one that hands over the game's biome blend).
             boolean moving = blended && fading && fade(level, value, sum);
             if (!any && !moving) return base;
@@ -389,9 +401,29 @@ public final class Sky {
             return (T) ARGB.vector3fFromRGB24(pack(sum, 0) & 0xFFFFFF);
         } catch (RuntimeException e) {
             active = null;
+            lightNumber = 0;
             AtmosphereTweaks.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
             return base;
         }
+    }
+
+    /** Works out a value in every biome around the place and puts them together by their weights. */
+    private static void mix(int value, double time, double rain, double[] v, double[] one, double[] sum) {
+        java.util.Arrays.fill(sum, 0);
+        double total = 0;
+        for (int i = 0; i < sourceCount; i++) {
+            Program program = sources[i][value];
+            if (program == null) System.arraycopy(v, 0, one, 0, 4);
+            else program.run(time, rain, v, one);
+            for (int c = 0; c < 4; c++) sum[c] += one[c] * weights[i];
+            total += weights[i];
+        }
+        for (int c = 0; c < 4; c++) sum[c] /= total;
+    }
+
+    /** See {@link #lightNumber}. */
+    static int lightNumber() {
+        return lightNumber;
     }
 
     /** Lets a value follow its target over time; false when it is there. A world's first values show at once. */

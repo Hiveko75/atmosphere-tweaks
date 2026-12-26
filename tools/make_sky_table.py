@@ -140,6 +140,17 @@ def main():
     plain.update(biome_files({"cloud_number_off", "cloud_number_off_26_2_up", "cloud_number_off_26_3_up", "cloud_number_off_26_4"}))
     rain_only = biome_files({"cloud_rain", "cloud_rain_26_2_up", "cloud_rain_26_3_up", "cloud_rain_26_4"})
 
+    # Different from the pack on purpose (Hiveko, 26 December 2026): in the desert the clouds stay as faint in rain and
+    # thunder as in clear weather. The pack lets them thicken there with the rain, and still does in the badlands.
+    # The light on the clouds still reads the rain from the pack's formula, which goes into the table as "cloud_light".
+    pack_desert = {}
+    for biomes in (fog, rain_only):
+        pack_desert[id(biomes)] = biomes["desert"]
+        text = json.dumps(biomes["desert"])
+        if text.count(make_packs.CLOUD_CODE_DRY) != 1:
+            raise SystemExit("make_sky_table.py: the desert does not have the number for faint clouds once")
+        biomes["desert"] = json.loads(text.replace(make_packs.CLOUD_CODE_DRY, "19"))
+
     programs, index, sources = [], {}, []
 
     def program(code, source):
@@ -152,6 +163,9 @@ def main():
 
     def table(biomes):
         out = {}
+        if id(biomes) in pack_desert:
+            light = pack_desert.pop(id(biomes))
+            out = {"minecraft:desert": {"cloud_light": table({"desert": light})["minecraft:desert"]["cloud_color"]}}
         for name in sorted(biomes):
             modifiers = biomes[name].get("attributes_modifiers", {})
             unknown = set(biomes[name]) - {"attributes_modifiers"} | set(modifiers) - {"base", "post_process"}
@@ -180,7 +194,7 @@ def main():
                 # A base sky colour under a sky colour formula has no effect: the formula does not read it.
                 elif key in base and key not in post:
                     raise SystemExit("make_sky_table.py: %s has a base sky colour without a formula" % name)
-            out["minecraft:" + name] = entry
+            out["minecraft:" + name] = {**entry, **out.get("minecraft:" + name, {})}
         return out
 
     tables = {"sky": table(fog), "sky_plain_clouds": table(plain), "cloud_rain": table(rain_only)}

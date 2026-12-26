@@ -6,22 +6,40 @@ The pack replaces the game's cloud shaders; the mod draws the clouds with pipeli
 under the mod's own name: core/clouds_soft (Soft clouds) and core/clouds_lit (with the sun's and the moon's light).
 Two things change on the way: the includes point to the mod's copies, and the sun angle and the day time, which
 the pack takes from Polytone's block of values, come from the mod's block AtmosphereSky with the same two names.
+Two more are asked for by Hiveko (26 December 2026) and differ from the pack, see CHANGES: all clouds are 20 % less
+opaque, and in the desert they stay as faint in rain and thunder as in clear weather (make_sky_table.py sets that; the
+light needs the rain from somewhere else then).
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
 import importlib.util, os, re, shutil, sys
 
 FORMAT = 104
 OWN = {"atmosphere_globals.glsl", "atmosphere_weather.glsl", "atmosphere_cloud_light.glsl", "fluffy_soft_edges.glsl"}
-GLOBALS = """// The two values the light on the clouds needs from the mod, filled in before the clouds are drawn.
+GLOBALS = """// The values the light on the clouds needs from the mod, filled in before the clouds are drawn.
 layout(std140) uniform AtmosphereSky {
     float PolySunAngle;   // the game's sun angle in radians, minus a quarter turn
     float PolyDayTime;    // the Overworld clock in ticks (not wrapped at the end of a day)
+    float RainNumber;     // the resource pack's number for clouds and rain (see clouds_lit.vsh); 0: take the clouds' own
 };
 """
+# What is different from the pack on purpose: file, text of the pack, text of the mod.
+CHANGES = [
+    ("clouds.fsh", "void main() {\n", "// All clouds are 20 % less opaque than the resource pack's (Hiveko, 26 December 2026).\n"
+     "const float CLOUD_OPACITY = 0.8;\n\nvoid main() {\n"),
+    ("clouds.fsh", "    color.a *= CloudsLeft; // clear weather in the desert and the badlands: faint clouds\n",
+     "    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert, and in the badlands in clear weather\n"),
+    ("clouds.vsh", "    //   19         clear weather in the desert and the badlands: a quarter of the clouds' opacity is left (17 to 19\n"
+     "    //              arrive, 23 to 27 %)\n",
+     "    //   19         the desert in any weather, the badlands in clear weather: a quarter of the clouds' opacity is left\n"
+     "    //              (17 to 19 arrive, 23 to 27 %)\n"),
+    ("atmosphere_weather.glsl", "    float code = alpha * 255.0;\n",
+     "    // In the desert the clouds' own number stays at 19 in rain, so the mod hands over the pack's number as well.\n"
+     "    float code = RainNumber > 0.0 ? RainNumber : alpha * 255.0;\n"),
+]
 
 
-def main():
-    pack = sys.argv[1]
+def shaders(pack, changes=CHANGES):
+    """The mod's cloud shaders as {"core/clouds_lit.fsh": text, ...}; without changes they draw what the pack draws."""
     spec = importlib.util.spec_from_file_location("make_packs", os.path.join(pack, "tools", "make_packs.py"))
     make_packs = importlib.util.module_from_spec(spec)
     argv, sys.argv = sys.argv, [sys.argv[0]]
@@ -39,16 +57,22 @@ def main():
         return out
 
     sets = {"clouds_soft": pick({"soft_clouds", "soft_clouds_26_4"}), "clouds_lit": pick({"cloud_light", "cloud_light_26_4"})}
-    root = "src/main/resources/assets/atmosphere-tweaks/shaders"
     includes = {"atmosphere_globals.glsl": GLOBALS}
+    out, done = {}, set()
 
-    def rewrite(text):
+    def rewrite(file, text):
         def include(m):
             name = m.group(1)
             return "#include <atmosphere-tweaks:%s>" % name if name in OWN else m.group(0)
         text = re.sub(r"#include <minecraft:([^>]+)>", include, text)
         if "PolyGlobals" in text.replace("fills PolyGlobals", ""):
             raise SystemExit("make_cloud_shaders.py: a shader still names Polytone's block of values")
+        for i, (name, old, new) in enumerate(changes):
+            if name == file:
+                if text.count(old) != 1:
+                    raise SystemExit("make_cloud_shaders.py: %s does not have the text of change %d once" % (file, i + 1))
+                text = text.replace(old, new)
+                done.add(i)
         return text
 
     for name, tree in sets.items():
@@ -56,18 +80,26 @@ def main():
             folder, file = path.split("/")
             if folder == "core":
                 assert file in ("clouds.vsh", "clouds.fsh"), path
-                with open(os.path.join(root, "core", name + file[-4:]), "w", encoding="utf-8", newline="\n") as f:
-                    f.write(rewrite(text))
+                out["core/" + name + file[-4:]] = rewrite(file, text)
             else:
                 assert folder == "include" and file in OWN, path
-                new = rewrite(text)
+                new = rewrite(file, text)
                 if includes.setdefault(file, new) != new:
                     raise SystemExit("make_cloud_shaders.py: %s differs between the two sets" % file)
-    for file, text in includes.items():
-        with open(os.path.join(root, "include", file), "w", encoding="utf-8", newline="\n") as f:
+    if len(done) != len(changes):
+        raise SystemExit("make_cloud_shaders.py: a change found no file")
+    out.update(("include/" + file, text) for file, text in includes.items())
+    return out
+
+
+def main():
+    pack = sys.argv[1]
+    files = shaders(pack)
+    for path, text in files.items():
+        with open(os.path.join("src/main/resources/assets/atmosphere-tweaks/shaders", path), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     shutil.copyfile(os.path.join(pack, "LICENSE-Fluffy-Fancy-Clouds.txt"), "src/main/resources/LICENSE-Fluffy-Fancy-Clouds.txt")
-    print({name: sorted(tree) for name, tree in sets.items()}, sorted(includes))
+    print(sorted(files), len(CHANGES), "changes")
 
 
 if __name__ == "__main__":

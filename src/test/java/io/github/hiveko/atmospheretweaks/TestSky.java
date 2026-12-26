@@ -91,6 +91,30 @@ public final class TestSky {
         tables.get("sky_plain_clouds").biomes.get("minecraft:plains")[Sky.CLOUDS].run(6000, 0.5, v, out);
         assert Sky.pack(out, out[3]) >>> 24 == 206;
 
+        // The desert's clouds are as faint in rain and thunder as in clear weather (the number stays 19), at any time of day,
+        // while the light on them still reads the rain from the pack's formula. Every other biome has one number for both.
+        double[] game = {1, 1, 1, 204 / 255.0};
+        for (String name : new String[]{"sky", "cloud_rain"}) {
+            var rows = tables.get(name).biomes;
+            for (var row : rows.entrySet()) {
+                assert (row.getValue()[Sky.LIGHT] == row.getValue()[Sky.CLOUDS]) == !row.getKey().equals("minecraft:desert") : row.getKey();
+            }
+            Sky.Program[] desert = rows.get("minecraft:desert"), badlands = rows.get("minecraft:badlands");
+            double[] light = new double[4], pack = new double[4];
+            for (int step = 0; step <= 20; step++) {
+                double rain = step / 20.0;
+                for (double time : new double[]{0, 6000, 12500, 18000}) {
+                    desert[Sky.CLOUDS].run(time, rain, game, out);
+                    assert Math.round(out[3] * 255) == 19 : name + " rain " + rain + ": " + out[3] * 255;
+                    desert[Sky.LIGHT].run(time, rain, game, light);
+                    badlands[Sky.CLOUDS].run(time, rain, game, pack);
+                    assert Math.abs(light[3] - pack[3]) < 1e-9 : name + " rain " + rain;
+                }
+            }
+            assert Math.round(light[3] * 255) == 200 : "full thunder for the light: " + light[3] * 255;
+        }
+        assert tables.get("sky_plain_clouds").biomes.get("minecraft:desert")[Sky.LIGHT] == tables.get("sky_plain_clouds").biomes.get("minecraft:desert")[Sky.CLOUDS];
+
         // Which table the settings pick.
         Sky.use(tables);
         Sky.choose(true, true, true);

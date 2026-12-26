@@ -23,8 +23,8 @@ import java.nio.ByteOrder;
 /**
  * Soft clouds, and the sun's and the moon's light on them: the game's own clouds drawn with the resource pack's
  * shaders (based on Fluffy Fancy Clouds by Water_puddle). The mod swaps the pipeline in the one place where the
- * game draws its clouds; mesh, colour, fog and draw calls stay the game's. The light needs the sun angle and the
- * day time, which the mod hands over in a small block of values of its own.
+ * game draws its clouds; mesh, colour, fog and draw calls stay the game's. The light needs the sun angle, the day
+ * time and the rain, which the mod hands over in a small block of values of its own.
  */
 public final class Clouds {
     private static final RenderPipeline[] SOFT = {soft(false), soft(true)};
@@ -80,8 +80,8 @@ public final class Clouds {
     }
 
     /**
-     * Called before the clouds are drawn, outside any pass: writes the sun angle and the day time where the
-     * shader finds them. Without them the clouds are drawn soft, without the light.
+     * Called before the clouds are drawn, outside any pass: writes the sun angle, the day time and the rain number
+     * where the shader finds them. Without them the clouds are drawn soft, without the light.
      */
     public static void prepare() {
         values = null;
@@ -99,7 +99,7 @@ public final class Clouds {
                 block.data().order(ByteOrder.nativeOrder())
                     .putFloat((float) (sunAngle - Math.PI / 2))
                     .putFloat((float) (level.getOverworldClockTime() % 192000L) + partial)
-                    .putFloat(0f).putFloat(0f);
+                    .putFloat(Sky.lightNumber()).putFloat(0f);
                 values = block.slice();
             }
         } catch (RuntimeException | LinkageError e) {

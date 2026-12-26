@@ -1,0 +1,128 @@
+"""Draws a piece of cloud with the resource pack's cloud shaders and with the mod's, and compares the two.
+
+Run from this repository's folder:
+  python3 tools/cloud_opacity_test.py <Minecraft 26.4.1 client jar> <folder of the resource pack's repository>
+
+The mod differs from the pack in two things on purpose (Hiveko, 26 December 2026): all clouds are 20 % less opaque, and
+in the desert they stay as faint in rain and thunder as in clear weather. Everything else has to be the same: the
+colours, and the light of the sun and the moon with the way it goes out in rain, in the desert too. The pack's side is
+what make_cloud_shaders.py makes without its list of changes. The fragment shaders run as they are; the parts of the
+vertex shader that turn the number in the cloud colour into opacity and weather are cut out of it.
+Needs moderngl and numpy and an EGL software renderer (llvmpipe).
+"""
+import importlib.util, itertools, math, re, struct, sys, zipfile
+
+import moderngl
+import numpy as np
+
+jar = zipfile.ZipFile(sys.argv[1])
+spec = importlib.util.spec_from_file_location("make_cloud_shaders", "tools/make_cloud_shaders.py")
+maker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(maker)
+sides = {"pack": maker.shaders(sys.argv[2], []), "mod": maker.shaders(sys.argv[2])}
+for path, text in sides["mod"].items():
+    with open("src/main/resources/assets/atmosphere-tweaks/shaders/" + path, encoding="utf-8") as f:
+        assert f.read() == text, path + " is not what make_cloud_shaders.py makes"
+
+ctx = moderngl.create_standalone_context(backend="egl", require=430)
+W = H = 96
+target = ctx.framebuffer([ctx.texture((W, H), 4, dtype="f4")])
+
+
+def expand(side, text):
+    def include(m):
+        source = side["include/" + m.group(2)] if m.group(1) == "atmosphere-tweaks" else \
+            jar.read("assets/%s/shaders/include/%s" % m.groups()).decode()
+        return expand(side, source)
+    text = re.sub(r"#include <([^:>]+):([^>]+)>", include, text)
+    return text.replace("#version 330", "#version 430").replace("#extension GL_ARB_separate_shader_objects : require", "")
+
+
+def program(side, name):
+    full = side["core/%s.vsh" % name]
+    lit = "AtmosphereWeather = " in full
+    number = re.search(r"    float cloudNumber = .*?\n    CloudsLeft = .*?;\n", full, re.S).group(0)
+    vertex = "#version 430\n" + ("#include <atmosphere-tweaks:atmosphere_globals.glsl>\n#include <atmosphere-tweaks:atmosphere_weather.glsl>\n" if lit else "") + """
+uniform vec4 CloudColor; uniform vec3 Middle, Right, Up;
+layout(location = 0) out float vertexDistance; layout(location = 1) out vec4 vertexColor; layout(location = 2) out vec3 Pos;
+layout(location = 3) out vec3 PlayerPos; layout(location = 4) flat out vec3 FaceNormal; layout(location = 5) out float FaceY;
+layout(location = 6) flat out float CloudsLeft; %s
+void main() {
+    vec2 at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+    gl_Position = vec4(at, 0.0, 1.0);
+    PlayerPos = Middle + Right * at.x + Up * at.y;
+    vertexDistance = length(PlayerPos); Pos = vec3(6.0, 2.0, 6.0); FaceNormal = vec3(0.0, -1.0, 0.0); FaceY = 0.0;
+    vertexColor = vec4(CloudColor.rgb * 0.85, 0.81);
+    %s
+%s}
+""" % ("layout(location = 7) flat out vec4 AtmosphereWeather;" if lit else "", "AtmosphereWeather = atmosphereWeather(CloudColor.a);" if lit else "", number)
+    return ctx.program(vertex_shader=expand(side, vertex), fragment_shader=expand(side, side["core/%s.fsh" % name])), lit
+
+
+programs = {(s, n): program(sides[s], n) for s in sides for n in ("clouds_soft", "clouds_lit")}
+
+
+def block(prog, name, data, slot):
+    if name in prog:
+        prog[name].binding = slot
+        buffer = ctx.buffer(data.ljust(max(prog[name].size, 256), b"\0"))
+        buffer.bind_to_uniform_block(slot)
+        return buffer
+
+
+def draw(side, name, number, light, sun, day):
+    """number: what the biome files put into the cloud colour; light: the pack's number that the mod hands over."""
+    prog, lit = programs[side, name]
+    towards = np.array([-math.cos(sun), -math.sin(sun), 0.0])
+    if towards[1] < 0.05:
+        towards = np.array([0.6, 0.5, 0.2])
+    middle = towards / np.linalg.norm(towards) * 130
+    right = np.cross(middle, [0, 0, 1.0]); right *= 110 / np.linalg.norm(right)
+    up = np.cross(right, middle); up *= 110 / np.linalg.norm(up)
+    for key, value in (("CloudColor", (0.95, 0.97, 1.0, number / 255)), ("Middle", tuple(middle)), ("Right", tuple(right)), ("Up", tuple(up))):
+        if key in prog:
+            prog[key] = value
+    keep = [block(prog, "Fog", struct.pack("4f", .75, .85, 1, 1) + struct.pack("6f", 100, 600, 400, 800, 900, 700), 1),
+            block(prog, "AtmosphereSky", struct.pack("4f", sun, day, light, 0), 2)]
+    target.use(); target.clear(); ctx.disable(moderngl.BLEND)
+    ctx.vertex_array(prog, []).render(moderngl.TRIANGLE_STRIP, vertices=4)
+    out = np.frombuffer(target.read(components=4, dtype="f4"), "f4").reshape(-1, 4)
+    del keep
+    return out
+
+
+def usual(rain):
+    return 64 + 136 * rain
+
+
+def smooth(a, b, x):
+    t = min(max((x - a) / (b - a), 0), 1)
+    return t * t * (3 - 2 * t)
+
+
+def dry(rain):
+    return 19 + 45 * min(rain / .3, 1) + 136 * rain * smooth(.15, .5, rain)
+
+
+checks, worst, faint = 0, 0.0, 1.0
+rains, suns = (0, .1, .3, .5, .75, 1), ((-math.pi / 2, 6000), (-math.pi + .15, 12500), (math.pi / 2, 18000), (-math.pi / 2 + .6, 3000))
+for name, rain, (sun, day) in itertools.product(("clouds_soft", "clouds_lit"), rains, suns):
+    for biome, pack_number, mod_number in (("plains", usual(rain), usual(rain)), ("badlands", dry(rain), dry(rain)), ("desert", dry(rain), 19),
+                                           ("not set by a biome file", 204, 204)):
+        pack = draw("pack", name, pack_number, 0, sun, day)
+        mod = draw("mod", name, mod_number, pack_number, sun, day)
+        without = draw("mod", name, mod_number, 0, sun, day)      # before the first number has been worked out
+        share = lambda n: min(max((n - 4) / 56, 0), 1) if n <= 202.5 else 1
+        wanted = pack[:, 3] * .8 * share(mod_number) / share(pack_number)
+        off = max(np.abs(mod[:, :3] - pack[:, :3]).max(), np.abs(mod[:, 3] - wanted).max()) * 255
+        assert off < .02, (name, biome, rain, day, off)
+        assert pack[:, 3].max() > .01 and (biome == "desert" or np.abs(without - mod).max() < 1e-6), (name, biome, rain)
+        worst, checks = max(worst, off), checks + 1
+        if biome == "desert":
+            clear = draw("mod", name, 19, 19, sun, day)
+            if name == "clouds_soft":
+                assert np.abs(clear[:, 3] - mod[:, 3]).max() < 1e-6, "the same opacity in every weather"
+            else:
+                faint = min(faint, float((mod[:, 3] / clear[:, 3]).min()))
+print("ALL PASS %d pictures: colours as the pack's, opacity 0.8 of the pack's, the desert's the same in every weather; largest difference %.4f of 255" % (checks, worst))
+print("desert with the light on, right around the sun: rain has at least %.2f of the opacity in clear weather (the sun's glow, which clouds only have in clear weather, makes them denser there)" % faint)
