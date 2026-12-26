@@ -13,7 +13,8 @@ public final class HazeState {
 
     public float r, g, b;
     public float strength;
-    public float bottom = -6f, middle = 0f, top = 10f;
+    /** Heights in degrees. {@code top} is the one towards the sun, {@code topAway} the one opposite it. */
+    public float bottom = -6f, middle = 0f, top = 10f, topAway = 10f;
     /** Horizon cover: clear above {@code coverStart}, solid from {@code coverEnd} down (degrees). */
     public float coverStart = -1f, coverEnd = -8f;
     private boolean ringSet;
@@ -48,6 +49,15 @@ public final class HazeState {
      */
     public void ring(HazeSettings.Look look, float day, float fogR, float fogG, float fogB, float seconds,
                      int violetColor, float violet, float violetTop, float rain, float thunder) {
+        ring(look, day, fogR, fogG, fogB, seconds, violetColor, violet, violetTop, Float.NaN, rain, thunder);
+    }
+
+    /**
+     * As above, and opposite the sun the top goes to {@code violetAway} (degrees; NaN for the same height all the way
+     * round) by the same share, also when the biome's ring is higher than that.
+     */
+    public void ring(HazeSettings.Look look, float day, float fogR, float fogG, float fogB, float seconds,
+                     int violetColor, float violet, float violetTop, float violetAway, float rain, float thunder) {
         float violetShare = 0f;
         float wantStrength = 0f;
         if (look != null) wantStrength = mix(look.nightStrength, look.strength, day);
@@ -103,8 +113,11 @@ public final class HazeState {
             bottom += (mix(look.nightBottom, look.bottom, day) - bottom) * kLook;
             middle += (mix(look.nightMiddle, look.middle, day) - middle) * kLook;
             float wantTop = mix(look.nightTop, look.top, day);
+            float wantAway = wantTop;
             if (!Float.isNaN(violetTop) && violetShare > 0f) wantTop += (Math.max(wantTop, violetTop) - wantTop) * violetShare;
+            wantAway = Float.isNaN(violetAway) ? wantTop : wantAway + (violetAway - wantAway) * violetShare;
             top += (wantTop - top) * kLook;
+            topAway += (wantAway - topAway) * kLook;
         }
         strength += (wantStrength - strength) * k;
         ringSet = true;
@@ -131,6 +144,11 @@ public final class HazeState {
         float mid = clamp(Math.max(middle, lo + 0.5f), -79.5f, 79.5f);
         float hi = clamp(Math.max(top, mid + 0.5f), -79f, 80f);
         return new float[] {lo, mid, hi};
+    }
+
+    /** The top's angle opposite the sun, within the same limits. */
+    public float topAwayAngle() {
+        return clamp(Math.max(topAway, ringAngles()[1] + 0.5f), -79f, 80f);
     }
 
     private static float step(float seconds, float tau) {

@@ -40,14 +40,15 @@ import com.google.gson.JsonParser;
  * window may run past 24000 (start 22800, end 300):
  * <pre>
  *   "night": [11700, 23100],
- *   "violet":   { "color": "#D55246", "sunset": [12000, 13300], "sunrise": [23000, 24000], "top": 30 },
+ *   "violet":   { "color": "#D55246", "sunset": [12000, 13300], "sunrise": [23000, 24000], "top": 45, "top_away": 16 },
  *   "twilight": { "color": "#FF9B00", "sunset": [11800, 13300], "sunrise": [22800, 300] }
  * </pre>
  * {@code night}: when the night values are used (they fade in and out at the ends of the window);
  * without it, day and night follow the height of the sun. {@code violet}: during its windows the whole
  * ring turns towards this colour; with {@code top} (degrees) the ring's top also rises to that height, as far as
- * the colour has turned (a ring that is already higher keeps its height). {@code twilight}: during its windows the
- * ring turns towards this colour on the side of the sun only.
+ * the colour has turned (a ring that is already higher keeps its height); with {@code top_away} that is the height
+ * towards the sun, and the top sinks evenly to this one on the other side of the sky. {@code twilight}: during its
+ * windows the ring turns towards this colour, fully towards the sun and not at all opposite it.
  *
  * <p>Several packs can have the file: after the mod's own they are read from the lowest pack to the highest; a higher
  * pack's {@code "default"} values replace the lower ones value by value, and a biome entry replaces
@@ -83,6 +84,8 @@ public final class HazeSettings {
         public int color = -1;
         /** For the violet tint: the height (degrees) the ring's top rises to in its windows; NaN for none. */
         public float top = Float.NaN;
+        /** For the violet tint: the same height opposite the sun; NaN for one height all the way round. */
+        public float topAway = Float.NaN;
         public int sunsetStart, sunsetEnd, sunriseStart, sunriseEnd;
 
         /** How strong the tint is at this time of day, 0 to 1. */
@@ -140,14 +143,8 @@ public final class HazeSettings {
         JsonObject o = e.getAsJsonObject();
         Tint tint = new Tint();
         tint.color = color(o, "color");
-        try {
-            if (o.has("top") && o.get("top").isJsonPrimitive()) {
-                float top = o.get("top").getAsFloat();
-                if (!Float.isNaN(top) && !Float.isInfinite(top)) tint.top = clamp(top, -79f, 80f);
-            }
-        } catch (RuntimeException ignored) {
-            // not a number: no raised top
-        }
+        tint.top = height(o, "top");
+        tint.topAway = height(o, "top_away");
         int[] sunset = o.has("sunset") ? range(o.get("sunset")) : null;
         int[] sunrise = o.has("sunrise") ? range(o.get("sunrise")) : null;
         if (sunset != null) {
@@ -159,6 +156,19 @@ public final class HazeSettings {
             tint.sunriseEnd = sunrise[1];
         }
         return tint.color < 0 ? null : tint;
+    }
+
+    /** A height in degrees; NaN when it is not given or not a number. */
+    private static float height(JsonObject o, String key) {
+        try {
+            if (o.has(key) && o.get(key).isJsonPrimitive()) {
+                float degrees = o.get(key).getAsFloat();
+                if (!Float.isNaN(degrees) && !Float.isInfinite(degrees)) return clamp(degrees, -79f, 80f);
+            }
+        } catch (RuntimeException ignored) {
+            // not a number
+        }
+        return Float.NaN;
     }
 
     /** [start, end] in ticks of the day, each 0 to 24000; null when not readable. */

@@ -27,6 +27,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.ARGB;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 /**
@@ -36,17 +37,19 @@ import org.joml.Vector4f;
  * It came from Presentation Tweaks' sky fade, which drew it until 25 December 2026.
  *
  * <p>The ring is part of the sky picture the game's Improved Fog fades the terrain into. It is drawn as the game
- * draws its sunrise glow (coloured triangles, blended, no depth, the same shaders), on a cylinder around the camera;
- * the band heights are set with the transform, so the meshes are made once. Not drawn while an Iris shader pack is
+ * draws its sunrise glow (coloured triangles, blended, no depth), on a cylinder around the camera; the
+ * vertex shader sets the band heights, so the meshes are made once. In the red dusk and dawn the ring stands high
+ * towards the sun and low opposite it, and the orange turns into the red over the whole half circle in between. Not drawn while an Iris shader pack is
  * in use (the shader pack draws its own sky), and left to the mod Atmospherics while that is installed.
  *
  * <p>Each band is one list of triangles and one draw call: two calls a frame, four while the twilight tint is on.
  * Until 26 December 2026 every piece of a band was a triangle fan with a draw call of its own, through the game's
  * sunrise pipeline: 96 or 192 calls a frame, which cost about 12 ms a frame on a Mac (Vulkan over Metal, which has
- * no fans). The triangles, their order and their colours are the same as before.
+ * no fans).
  */
 public final class HazeRing {
-    private static final int SEGMENTS = 16;
+    /** Enough of them that the curve of the top edge has no corners to see. */
+    private static final int SEGMENTS = 48;
     private static final int ROWS = 3;
     /** The four-cornered pieces of a band, and the corners of one in the order of its two triangles. */
     static final int PIECES = SEGMENTS * ROWS;
@@ -72,10 +75,10 @@ public final class HazeRing {
     private static Object lastLevel;
     private static long lastFrame;
 
-    /** Band going up from y = 0 (clear) to y = 1 (solid), and the same going down to y = -1. */
+    /** Band going up from its clear edge (y = 0) to its solid one (y = 1), and the same going down (to y = -1). */
     private static GpuBuffer bandUp;
     private static GpuBuffer bandDown;
-    /** The same two bands, strongest towards +x and fading to nothing at the sides (for the twilight side). */
+    /** The same two bands, strongest towards +x, the sun, and fading to nothing opposite it (the twilight colour). */
     private static GpuBuffer sideUp;
     private static GpuBuffer sideDown;
     private static boolean failed;
@@ -89,14 +92,15 @@ public final class HazeRing {
 
     /**
      * The game's pipeline for the sunrise glow ({@code RenderPipelines.sky}, SUNRISE_SUNSET, read in 26.4.1) with
-     * one difference: a list of triangles in place of a triangle fan, so that a whole band is one draw call.
+     * two differences: a list of triangles in place of a triangle fan, so that a whole band is one draw call, and a
+     * vertex shader that sets the heights.
      */
     private static final class PipelineHolder {
         private static final RenderPipeline INSTANCE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/haze_ring"))
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withVertexShader("core/position_color")
+            .withVertexShader(Identifier.parse("atmosphere-tweaks:core/haze_ring"))
             .withFragmentShader("core/position_color")
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
@@ -148,43 +152,38 @@ public final class HazeRing {
             HazeSettings.Tint violet = settings.violet;
             STATE.ring(settings.isEmpty() ? null : settings.look(biome), day, fogR, fogG, fogB, seconds,
                     violet == null ? -1 : violet.color, violet == null ? 0f : violet.at(dayTicks),
-                        violet == null ? Float.NaN : violet.top, rain, thunder);
+                    violet == null ? Float.NaN : violet.top, violet == null ? Float.NaN : violet.topAway, rain, thunder);
 
             boolean drawRing = STATE.strength > 0.003f;
             ringDrawnAt = drawRing ? now : 0;
             if (!drawRing) return;
             if (bandUp == null) build();
 
+            // The meshes' +x is the sun's side: the east (+x) at sunrise, the west at sunset.
             Matrix4f base = RenderSystem.getModelViewMatrixCopy().scale(RADIUS);
+            if (SkyBand.sunSide(dayTicks) < 0f) base.rotateY((float) Math.PI);
             pass.pushDebugGroup(() -> "Atmosphere Tweaks haze ring");
             pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline(), pass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(pass);
             float[] angles = STATE.ringAngles();
-            float bottom = tan(angles[0]);
             float middle = tan(angles[1]);
-            float top = tan(angles[2]);
+            Vector3f below = new Vector3f(angles[0], angles[0], middle);
+            Vector3f above = new Vector3f(angles[2], STATE.topAwayAngle(), middle);
             Vector4f color = new Vector4f(STATE.r, STATE.g, STATE.b, STATE.strength);
-            band(pass, bandUp,
-                    new Matrix4f(base).translate(0f, bottom, 0f).scale(1f, middle - bottom, 1f), color);
-            band(pass, bandDown,
-                    new Matrix4f(base).translate(0f, top, 0f).scale(1f, top - middle, 1f), color);
-            // Twilight: the ring turned towards the twilight colour on the side of the sun. The sun is in
-            // the east (+x) at sunrise and in the west at sunset; the side bands fade out to both sides.
+            band(pass, bandUp, base, below, color);
+            band(pass, bandDown, base, above, color);
+            // Twilight: the ring turned towards the twilight colour, fully towards the sun and less and less away from it.
             HazeSettings.Tint twilight = settings.twilight;
             float glow = twilight == null ? 0f : twilight.at(dayTicks);
             if (glow > 0.01f) {
-                float sunX = (float) -Math.sin(dayTicks / 24000.0 * Math.PI * 2.0 - Math.PI / 2.0);
+                float sunX = (float) Math.cos(dayTicks / 24000.0 * Math.PI * 2.0);
                 float amount = Math.min(1f, glow * (1f - rain) * Math.abs(sunX) * 1.57f) * 0.85f;
                 if (amount > 0.01f) {
-                    Matrix4f side = new Matrix4f(base);
-                    if (sunX < 0f) side.rotateY((float) Math.PI);
                     Vector4f tint = new Vector4f(((twilight.color >> 16) & 255) / 255f,
                             ((twilight.color >> 8) & 255) / 255f, (twilight.color & 255) / 255f,
                             amount * Math.min(1f, STATE.strength));
-                    band(pass, sideUp,
-                            new Matrix4f(side).translate(0f, bottom, 0f).scale(1f, middle - bottom, 1f), tint);
-                    band(pass, sideDown,
-                            new Matrix4f(side).translate(0f, top, 0f).scale(1f, top - middle, 1f), tint);
+                    band(pass, sideUp, base, below, tint);
+                    band(pass, sideDown, base, above, tint);
                 }
             }
             pass.popDebugGroup();
@@ -206,9 +205,9 @@ public final class HazeRing {
         return new float[] {fogR + (STATE.r - fogR) * a, fogG + (STATE.g - fogG) * a, fogB + (STATE.b - fogB) * a};
     }
 
-    /** One band, in one draw call. */
-    private static void band(RenderPass pass, GpuBuffer buffer, Matrix4f transform, Vector4f color) {
-        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(transform, color);
+    /** One band, in one draw call. {@code heights}: what the vertex shader reads from the model offset. */
+    private static void band(RenderPass pass, GpuBuffer buffer, Matrix4f base, Vector3f heights, Vector4f color) {
+        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(base, color, heights, new Matrix4f());
         pass.setUniform("DynamicTransforms", slice);
         pass.setVertexBuffer(0, buffer.slice());
         pass.draw(BAND_VERTICES, 1, 0, 0);
@@ -221,6 +220,15 @@ public final class HazeRing {
     /** Opacity across a band: 0 at one edge, 1 at the other, flat at both ends. */
     private static float ease(float u) {
         return u * u * (3f - 2f * u);
+    }
+
+    /**
+     * The share of the twilight colour in a direction: all of it towards the sun, 42 % to its sides, none opposite
+     * ({@code alongSun}: the cosine of the angle to the sun along the ground). Until 26 December 2026 it ended at the
+     * sides.
+     */
+    static float sunShare(float alongSun) {
+        return (float) Math.pow(Math.max(0f, 0.5f + 0.5f * alongSun), 1.25);
     }
 
     private static void build() {
@@ -249,9 +257,8 @@ public final class HazeRing {
                 double b = (up ? i + 1 : i) * (Math.PI * 2.0 / SEGMENTS);
                 float ax = (float) Math.cos(a), az = (float) Math.sin(a);
                 float bx = (float) Math.cos(b), bz = (float) Math.sin(b);
-                // One-sided bands: full towards +x (where cos is 1), nothing from the sides on.
-                float wa = oneSide ? Math.max(0f, ax) : 1f;
-                float wb = oneSide ? Math.max(0f, bx) : 1f;
+                float wa = oneSide ? sunShare(ax) : 1f;
+                float wb = oneSide ? sunShare(bx) : 1f;
                 at = corner(corners, at, ax, y0, az, e0 * wa);
                 at = corner(corners, at, bx, y0, bz, e0 * wb);
                 at = corner(corners, at, bx, y1, bz, e1 * wb);

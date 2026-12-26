@@ -145,8 +145,8 @@ public final class TestSky {
         float[] angles = state.ringAngles();
         assert angles.length == 3 && angles[0] < angles[1] && angles[1] < angles[2];
         // Dusk and dawn since 26 December 2026: the red ring and the orange side start 500 ticks earlier at sunset
-        // and end 500 ticks later at sunrise, and the red ring's top rises to 45 degrees.
-        assert ring.violet.top == 45f : ring.violet.top;
+        // and end 500 ticks later at sunrise, and the red ring's top rises to 45 degrees, but only to 16 opposite the sun.
+        assert ring.violet.top == 45f && ring.violet.topAway == 16f : ring.violet.top + " " + ring.violet.topAway;
         assert ring.violet.at(11500f) == 0f && ring.violet.at(11750f) == 0.5f && ring.violet.at(12000f) == 1f;
         assert ring.violet.at(13000f) == 1f && ring.violet.at(13500f) == 0f;
         assert ring.violet.at(22000f) == 0f && ring.violet.at(22500f) == 1f && ring.violet.at(23500f) == 1f;
@@ -160,6 +160,38 @@ public final class TestSky {
         HazeState desert = new HazeState();
         desert.ring(ring.look("minecraft:desert"), 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, 0f, 0f);
         assert desert.ringAngles()[2] == 45f : desert.ringAngles()[2];
+        // The height opposite the sun: 16 degrees in the full red dusk in both, whether the biome's ring is lower or higher by
+        // day; half way there at half the red; one height all the way round by day and for a file without "top_away".
+        for (String biome : new String[]{"minecraft:plains", "minecraft:desert"}) {
+            HazeSettings.Look look = ring.look(biome);
+            float[] away = new float[3];
+            float[] sun = new float[3];
+            float[] red = {0f, 0.5f / 1.35f, 1f};
+            for (int i = 0; i < 3; i++) {
+                HazeState at = new HazeState();
+                at.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, red[i], ring.violet.top, ring.violet.topAway, 0f, 0f);
+                away[i] = at.topAwayAngle();
+                sun[i] = at.ringAngles()[2];
+            }
+            assert away[0] == look.top && sun[0] == look.top : biome;
+            assert Math.abs(away[1] - (look.top + 16f) / 2f) < 1e-4f && Math.abs(sun[1] - (look.top + 45f) / 2f) < 1e-4f : biome + " " + away[1];
+            assert away[2] == 16f && sun[2] == 45f : biome + " " + away[2];
+            HazeState even = new HazeState();
+            even.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, Float.NaN, 0f, 0f);
+            assert even.topAwayAngle() == 45f : even.topAwayAngle();
+            // In rain there is no red, so nothing rises or sinks.
+            HazeState wet = new HazeState();
+            wet.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, ring.violet.topAway, 1f, 0f);
+            assert wet.topAwayAngle() == look.top && wet.ringAngles()[2] == look.top : biome;
+        }
+        // The sun sets in the west (-x) and rises in the east, in all of the hours in which the ring is red or orange.
+        for (float ticks = 11300f; ticks <= 13500f; ticks += 50f) assert SkyBand.sunSide(ticks) == -1f : ticks;
+        for (float ticks = 22000f; ticks <= 25100f; ticks += 50f) assert SkyBand.sunSide(ticks % 24000f) == 1f : ticks;
+        // The orange: all of it towards the sun, 42 % to the sides, none opposite, and it never grows on the way.
+        assert HazeRing.sunShare(1f) == 1f && Math.abs(HazeRing.sunShare(0f) - 0.4204f) < 1e-3f && HazeRing.sunShare(-1f) == 0f;
+        for (int degrees = 1; degrees <= 180; degrees++) {
+            assert HazeRing.sunShare((float) Math.cos(Math.toRadians(degrees))) <= HazeRing.sunShare((float) Math.cos(Math.toRadians(degrees - 1)));
+        }
         assert angles[2] < 12f : "plains by day without the tint stays low: " + angles[2];
         // No clouds where the game has none: a fully transparent cloud colour is left alone (the End, the Nether).
         assert Sky.noClouds(new org.joml.Vector4f(1f, 1f, 1f, 0f)) && Sky.noClouds(new org.joml.Vector4f(0f, 0f, 0f, 0f));
@@ -189,13 +221,13 @@ public final class TestSky {
     }
 
     /**
-     * A band of the ring as one list of triangles: the same triangles, in the same order and with the same turning
-     * sense, as the 48 fans of four corners it was drawn with until 26 December 2026.
+     * A band of the ring as one list of triangles: the same order and turning sense as the fans of four corners it was
+     * drawn with until 26 December 2026.
      */
     private static void ringMesh() {
-        assert HazeRing.PIECES == 48 && HazeRing.BAND_VERTICES == 288;
+        assert HazeRing.PIECES == 144 && HazeRing.BAND_VERTICES == 864;
         int[] list = HazeRing.triangleList();
-        assert list.length == 288;
+        assert list.length == 864;
         for (int piece = 0; piece < HazeRing.PIECES; piece++) {
             int first = piece * 4;
             // Vulkan's triangle fan over the vertices first .. first + 3: triangle i is (i + 1, i + 2, 0).
@@ -208,7 +240,7 @@ public final class TestSky {
         for (boolean up : new boolean[]{true, false}) {
             for (boolean oneSide : new boolean[]{true, false}) {
                 float[] corners = HazeRing.corners(up, oneSide);
-                assert corners.length == 48 * 4 * 4;
+                assert corners.length == 144 * 4 * 4;
                 double area = 0;
                 for (int piece = 0; piece < HazeRing.PIECES; piece++) {
                     int at = piece * 16;
@@ -219,19 +251,19 @@ public final class TestSky {
                         assert Math.abs(x * x + z * z - 1.0) < 1e-6 && opacity >= 0f && opacity <= 1f;
                         assert up ? y >= 0f && y <= 1f : y <= 0f && y >= -1f;
                         if (!oneSide) assert opacity == (float) smooth(Math.abs(y)) : opacity + " at " + y;
-                        else assert opacity <= (float) smooth(Math.abs(y)) && (x > 0f || opacity == 0f);
+                        else assert opacity == (float) smooth(Math.abs(y)) * HazeRing.sunShare(x) : opacity + " at " + x;
                     }
                     assert corners[at + 1] == corners[at + 5] && corners[at + 9] == corners[at + 13];
                     assert corners[at] == corners[at + 12] && corners[at + 4] == corners[at + 8];
                     area += Math.abs(corners[at + 9] - corners[at + 1]);
                 }
-                // 16 pieces around in each of 3 rows that together are 1 high.
-                assert Math.abs(area - 16.0) < 1e-5 : area;
+                // 48 pieces around in each of 3 rows that together are 1 high.
+                assert Math.abs(area - 48.0) < 1e-4 : area;
             }
         }
         // Seen from the middle, both bands turn the same way (so both face the camera, or neither).
         assert turn(HazeRing.corners(true, false)) == turn(HazeRing.corners(false, false));
-        System.out.println("The haze ring's bands: 4 lists of 96 triangles, equal to the 192 fans");
+        System.out.println("The haze ring's bands: 4 lists of 288 triangles");
     }
 
     private static double smooth(double u) {
@@ -258,7 +290,8 @@ public final class TestSky {
     }
 
     /**
-     * The ring's pipeline is the game's for the sunrise glow in everything but the kind of primitive and the name;
+     * The ring's pipeline is the game's for the sunrise glow in everything but the kind of primitive, the vertex shader and
+     * the name;
      * with --shaders the game's shader compiler also has to accept it.
      */
     private static void ringPipeline(String[] args) throws Exception {
@@ -269,7 +302,9 @@ public final class TestSky {
         assert game.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLE_FAN;
         assert ring.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES;
         assert ring.getLocation().toString().equals("atmosphere-tweaks:pipeline/haze_ring") : ring.getLocation();
-        assert ring.getShaders().equals(game.getShaders()) : ring.getShaders() + " " + game.getShaders();
+        var fragment = com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT;
+        assert ring.getShaders().get(fragment).equals(game.getShaders().get(fragment)) && ring.getShaders().size() == 2 : ring.getShaders();
+        assert ring.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX).toString().equals("atmosphere-tweaks:core/haze_ring");
         assert ring.getShaderDefines().equals(game.getShaderDefines());
         assert ring.getBindGroupLayouts().equals(game.getBindGroupLayouts());
         assert ring.getVertexFormatBindings().equals(game.getVertexFormatBindings());
@@ -285,7 +320,7 @@ public final class TestSky {
                     java.util.Set.of("DynamicTransforms", "Projection"));
             }
         }
-        System.out.println("The haze ring's pipeline equals the game's sunrise pipeline but for triangles in place of fans");
+        System.out.println("The haze ring's pipeline equals the game's sunrise pipeline but for the vertex shader and triangles in place of fans");
     }
 
     /**

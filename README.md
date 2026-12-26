@@ -62,12 +62,14 @@ over on the first start.
   reaches up to 28 degrees. There are about twice as many stars as in the plain game, each a little smaller. Colours
   and distances blend between biomes as the game's own do and follow a change over about two seconds. Left to the mod
   Atmospherics while that is installed; an Iris shader pack draws its own sky.
-- **Haze ring.** A soft band of colour around the horizon, per biome, with a violet tint at dusk and dawn and the
-  twilight colour on the sun's side. It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to
-  Atmospherics while that is installed. At dusk and dawn the ring is higher and lasts longer than in the resource
-  pack: its top rises to 45 degrees (the pack: 30), the violet tint runs from 11500 to 13500 and from 22000 to
-  24000 ticks of the day (the pack: 12000 to 13500 and 22000 to 23500), and the twilight colour from 11300 to
-  13300 and from 23100 to 1100 (the pack: 11800 to 13300 and 23100 to 600). The fog's own colours are the pack's.
+- **Haze ring.** A soft band of colour around the horizon, per biome. At dusk and dawn it turns red, and orange towards
+  the sun. It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to Atmospherics while that is
+  installed. Different from the resource pack on purpose: the ring stands high towards the sun (its top at 45 degrees)
+  and sinks evenly to 16 degrees on the other side of the sky, where the pack has 30 all the way round; the orange
+  turns into the red over that whole half circle, where in the pack it ends at the sun's sides; and it lasts longer.
+  The red runs from 11500 to 13500 and from 22000 to 24000 ticks of the day (the pack: 12000 to 13500 and 22000 to
+  23500), the orange from 11300 to 13300 and from 23100 to 1100 (the pack: 11800 to 13300 and 23100 to 600). The red
+  band of fog colour in the sky behind the ring sinks with it. The colours are the pack's.
 - **Sun and moon in the rain.** In rain the sun and the moon stay faintly visible; in a thunderstorm they go out.
 - **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
   Presentation Tweaks as well and work beside Atmospherics.
@@ -217,9 +219,8 @@ how much nebula lies there and where a nebula's smooth outline runs; inside the 
 nebula by the first and shows the flash itself only outside the second. With `end_flash=game` the game draws
 its flash picture on top of the veil, as it did before.
 
-The haze ring is four small meshes on a cylinder around the camera, made once; the band heights are set with the
-transform. Each band is a list of triangles drawn with one call, two calls a frame and four while the twilight tint
-is on, through a pipeline that is the game's sunrise pipeline with triangles in place of a fan.
+The haze ring is four small meshes on a cylinder around the camera, made once; its vertex shader
+(`core/haze_ring.vsh`) sets the band heights, which differ with the direction in the red dusk and dawn. Each band is one draw call.
 
 Nothing hooks the game's particle engine. There are no calls into AsyncParticles, and the mod has no threads of its
 own. The world is read on the client tick, by the particles themselves and by the search on the game's background

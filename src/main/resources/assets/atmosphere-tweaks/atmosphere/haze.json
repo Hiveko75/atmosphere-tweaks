@@ -13,7 +13,8 @@
    22000,
    24000
   ],
-  "top": 45
+  "top": 45,
+  "top_away": 16
  },
  "twilight": {
   "color": "#FF9B00",
