@@ -43,7 +43,7 @@ void main() {
     color.a *= mix(1.0, 0.75, fadeFinal);
     color.a *= fluffySoftEdges(FaceNormal, FaceY, PlayerPos);
 
-    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert, and in the badlands in clear weather
+    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert and the badlands
 
     fragColor = color;
 }

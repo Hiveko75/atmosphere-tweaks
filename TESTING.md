@@ -591,23 +591,23 @@ are the same files as before. Two places keep `vf_atmosphere` on purpose: the ma
 the Atmosphere resource pack, and `provides` in `fabric.mod.json`, so that Fabric Loader starts only one of the two when
 the old jar is still there. `TestWater` checks the take-over of the settings file. **Not tried in the game yet.**
 
-## Thinner clouds, and faint ones in the desert in every weather (26 December 2026, evening)
+## Thinner clouds, and faint ones in the desert and the badlands in every weather (26 December 2026, evening)
 
 Asked for by Hiveko: "i want all clouds to be 20% less opaque, and in the desert rain and thunder should have the same
-opacity as clear weather". Both differ from the resource pack on purpose.
+opacity as clear weather"; asked about the badlands: "yes, like the desert. wooded badlands is different". Both differ from the resource pack on purpose.
 
 - Both cloud shaders end with the opacity times 0.8, also where the sun's glow makes the clouds denser.
-- The desert's number in the cloud colour is 19 in every weather (a quarter of the opacity). The badlands and the
-  eroded badlands keep the pack's: 19 in clear weather, denser in rain.
+- The number in the cloud colour is 19 (a quarter of the opacity) in every weather in the desert, the badlands and the
+  eroded badlands. The wooded badlands keep the pack's ordinary clouds.
 - That number also told the light on the clouds how much it rains. The mod now hands the pack's number to the light
-  separately (`cloud_light` in the table, `RainNumber` in the shader), so the glow still goes out in the desert's rain.
+  separately (`cloud_light` in the table, `RainNumber` in the shader), so the glow still goes out in the rain there.
 - With Soft clouds and the light both off the game draws its own clouds; those are not changed.
 
 | Check | Result |
 | --- | --- |
-| New `tools/cloud_opacity_test.py`: the pack's shaders and the mod's drawn from the same values, both shaders, six strengths of rain, four sun heights, plains, badlands, desert and a biome without a value of its own | 192 pictures: same colours, opacity 0.8 of the pack's, the desert's the same in every weather |
-| `TestSky`: the desert's number at 21 strengths of rain and four times of day, and the light's number against the pack's formula | 19 everywhere; the light's equal |
-| Table against the one before | only the desert's cloud colour changed |
+| New `tools/cloud_opacity_test.py`: the pack's shaders and the mod's drawn from the same values, both shaders, six strengths of rain, four sun heights, ordinary clouds, faint clouds and a biome without a value of its own | 144 pictures: same colours, opacity 0.8 of the pack's, the faint clouds the same in every weather |
+| `TestSky`: the number of the three biomes at 21 strengths of rain and four times of day, the light's number against the pack's formula, and the wooded badlands | 19 everywhere; the light's equal; the wooded badlands 64 to 200 as in the pack |
+| Table against the pack's | only the cloud colour of the three biomes differs |
 | All seven test programs | pass |
 
 **Not tried in the game yet.**

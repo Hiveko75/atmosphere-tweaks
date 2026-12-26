@@ -4,8 +4,9 @@ Run from this repository's folder:
   python3 tools/cloud_opacity_test.py <Minecraft 26.4.1 client jar> <folder of the resource pack's repository>
 
 The mod differs from the pack in two things on purpose (Hiveko, 26 December 2026): all clouds are 20 % less opaque, and
-in the desert they stay as faint in rain and thunder as in clear weather. Everything else has to be the same: the
-colours, and the light of the sun and the moon with the way it goes out in rain, in the desert too. The pack's side is
+in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear weather. Everything
+else has to be the same: the colours, and the light of the sun and the moon with the way it goes out in rain, in those
+three biomes too. The wooded badlands have ordinary clouds, like the plains. The pack's side is
 what make_cloud_shaders.py makes without its list of changes. The fragment shaders run as they are; the parts of the
 vertex shader that turn the number in the cloud colour into opacity and weather are cut out of it.
 Needs moderngl and numpy and an EGL software renderer (llvmpipe).
@@ -107,7 +108,7 @@ def dry(rain):
 checks, worst, faint = 0, 0.0, 1.0
 rains, suns = (0, .1, .3, .5, .75, 1), ((-math.pi / 2, 6000), (-math.pi + .15, 12500), (math.pi / 2, 18000), (-math.pi / 2 + .6, 3000))
 for name, rain, (sun, day) in itertools.product(("clouds_soft", "clouds_lit"), rains, suns):
-    for biome, pack_number, mod_number in (("plains", usual(rain), usual(rain)), ("badlands", dry(rain), dry(rain)), ("desert", dry(rain), 19),
+    for biome, pack_number, mod_number in (("plains, wooded badlands", usual(rain), usual(rain)), ("desert, badlands, eroded badlands", dry(rain), 19),
                                            ("not set by a biome file", 204, 204)):
         pack = draw("pack", name, pack_number, 0, sun, day)
         mod = draw("mod", name, mod_number, pack_number, sun, day)
@@ -116,13 +117,13 @@ for name, rain, (sun, day) in itertools.product(("clouds_soft", "clouds_lit"), r
         wanted = pack[:, 3] * .8 * share(mod_number) / share(pack_number)
         off = max(np.abs(mod[:, :3] - pack[:, :3]).max(), np.abs(mod[:, 3] - wanted).max()) * 255
         assert off < .02, (name, biome, rain, day, off)
-        assert pack[:, 3].max() > .01 and (biome == "desert" or np.abs(without - mod).max() < 1e-6), (name, biome, rain)
+        assert pack[:, 3].max() > .01 and (biome.startswith("desert") or np.abs(without - mod).max() < 1e-6), (name, biome, rain)
         worst, checks = max(worst, off), checks + 1
-        if biome == "desert":
+        if biome.startswith("desert"):
             clear = draw("mod", name, 19, 19, sun, day)
             if name == "clouds_soft":
                 assert np.abs(clear[:, 3] - mod[:, 3]).max() < 1e-6, "the same opacity in every weather"
             else:
                 faint = min(faint, float((mod[:, 3] / clear[:, 3]).min()))
-print("ALL PASS %d pictures: colours as the pack's, opacity 0.8 of the pack's, the desert's the same in every weather; largest difference %.4f of 255" % (checks, worst))
-print("desert with the light on, right around the sun: rain has at least %.2f of the opacity in clear weather (the sun's glow, which clouds only have in clear weather, makes them denser there)" % faint)
+print("ALL PASS %d pictures: colours as the pack's, opacity 0.8 of the pack's, in the desert and the badlands the same in every weather; largest difference %.4f of 255" % (checks, worst))
+print("desert and badlands with the light on, right around the sun: rain has at least %.2f of the opacity in clear weather (the sun's glow, which clouds only have in clear weather, makes them denser there)" % faint)

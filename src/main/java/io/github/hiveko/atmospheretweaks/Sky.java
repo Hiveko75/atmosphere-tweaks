@@ -46,8 +46,8 @@ public final class Sky {
     static final int SKY = 0, FOG = 1, FOG_START = 2, FOG_END = 3, STARS = 4, SUNRISE = 5, CLOUDS = 6, VALUES = 7;
     /**
      * One more place in a biome's row: the cloud colour whose alpha the light on the clouds reads the rain from. It is
-     * the one the clouds have, except in the desert: there the clouds stay faint in rain and the light goes out in it
-     * all the same ("cloud_light" in the table file).
+     * the one the clouds have, except in the desert, the badlands and the eroded badlands: there the clouds stay faint
+     * in rain and the light goes out in it all the same ("cloud_light" in the table file).
      */
     static final int LIGHT = VALUES;
     static final String[] NAMES = {"sky_color", "fog_color", "fog_start_distance", "fog_end_distance", "star_brightness",

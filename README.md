@@ -72,8 +72,8 @@ over on the first start.
 - **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
   Presentation Tweaks as well and work beside Atmospherics.
 - **Soft clouds.** The game's clouds with soft edges and smooth sides. They are 20 % less opaque than in the
-  resource pack. In the desert they are faint, a quarter as dense as elsewhere, in every weather; in the badlands only
-  in clear weather, and there they thicken in rain (the pack does that in the desert too).
+  resource pack. In the desert, the badlands and the eroded badlands they are faint, a quarter as dense as elsewhere,
+  in every weather (in the pack only in clear weather). The wooded badlands have ordinary clouds.
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 

@@ -7,8 +7,8 @@ under the mod's own name: core/clouds_soft (Soft clouds) and core/clouds_lit (wi
 Two things change on the way: the includes point to the mod's copies, and the sun angle and the day time, which
 the pack takes from Polytone's block of values, come from the mod's block AtmosphereSky with the same two names.
 Two more are asked for by Hiveko (26 December 2026) and differ from the pack, see CHANGES: all clouds are 20 % less
-opaque, and in the desert they stay as faint in rain and thunder as in clear weather (make_sky_table.py sets that; the
-light needs the rain from somewhere else then).
+opaque, and in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear
+weather (make_sky_table.py sets that; the light needs the rain from somewhere else then).
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
 import importlib.util, os, re, shutil, sys
@@ -27,13 +27,13 @@ CHANGES = [
     ("clouds.fsh", "void main() {\n", "// All clouds are 20 % less opaque than the resource pack's (Hiveko, 26 December 2026).\n"
      "const float CLOUD_OPACITY = 0.8;\n\nvoid main() {\n"),
     ("clouds.fsh", "    color.a *= CloudsLeft; // clear weather in the desert and the badlands: faint clouds\n",
-     "    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert, and in the badlands in clear weather\n"),
+     "    color.a *= CloudsLeft * CLOUD_OPACITY; // CloudsLeft: faint clouds in the desert and the badlands\n"),
     ("clouds.vsh", "    //   19         clear weather in the desert and the badlands: a quarter of the clouds' opacity is left (17 to 19\n"
      "    //              arrive, 23 to 27 %)\n",
-     "    //   19         the desert in any weather, the badlands in clear weather: a quarter of the clouds' opacity is left\n"
-     "    //              (17 to 19 arrive, 23 to 27 %)\n"),
+     "    //   19         the desert and the badlands in any weather: a quarter of the clouds' opacity is left (17 to 19\n"
+     "    //              arrive, 23 to 27 %)\n"),
     ("atmosphere_weather.glsl", "    float code = alpha * 255.0;\n",
-     "    // In the desert the clouds' own number stays at 19 in rain, so the mod hands over the pack's number as well.\n"
+     "    // In the desert and the badlands the clouds' own number stays at 19 in rain, so the mod hands over the pack's.\n"
      "    float code = RainNumber > 0.0 ? RainNumber : alpha * 255.0;\n"),
 ]
 

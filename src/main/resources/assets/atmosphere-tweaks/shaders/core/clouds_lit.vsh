@@ -93,8 +93,8 @@ void main() {
     // The biome files put one number into the alpha of the cloud colour. It holds two things, one after the other, so
     // that every value the game blends between two biomes or two moments is a valid one too:
     //    up to 4   no clouds
-    //   19         the desert in any weather, the badlands in clear weather: a quarter of the clouds' opacity is left
-    //              (17 to 19 arrive, 23 to 27 %)
+    //   19         the desert and the badlands in any weather: a quarter of the clouds' opacity is left (17 to 19
+    //              arrive, 23 to 27 %)
     //    4 to 60   the clouds fade in; still no rain
     //   64         clear weather everywhere else
     //   64 to 200  rain: 132 full rain, 200 full thunder (read in include/atmosphere_weather.glsl)

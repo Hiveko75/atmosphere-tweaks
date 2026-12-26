@@ -91,29 +91,33 @@ public final class TestSky {
         tables.get("sky_plain_clouds").biomes.get("minecraft:plains")[Sky.CLOUDS].run(6000, 0.5, v, out);
         assert Sky.pack(out, out[3]) >>> 24 == 206;
 
-        // The desert's clouds are as faint in rain and thunder as in clear weather (the number stays 19), at any time of day,
-        // while the light on them still reads the rain from the pack's formula. Every other biome has one number for both.
+        // The clouds of the desert, the badlands and the eroded badlands are as faint in rain and thunder as in clear
+        // weather (the number stays 19), at any time of day, while the light on them still reads the rain from the pack's
+        // formula. Every other biome has one number for both; the wooded badlands have the ordinary clouds of the plains.
         double[] game = {1, 1, 1, 204 / 255.0};
+        var faint = java.util.Set.of("minecraft:desert", "minecraft:badlands", "minecraft:eroded_badlands");
         for (String name : new String[]{"sky", "cloud_rain"}) {
             var rows = tables.get(name).biomes;
             for (var row : rows.entrySet()) {
-                assert (row.getValue()[Sky.LIGHT] == row.getValue()[Sky.CLOUDS]) == !row.getKey().equals("minecraft:desert") : row.getKey();
+                assert (row.getValue()[Sky.LIGHT] == row.getValue()[Sky.CLOUDS]) == !faint.contains(row.getKey()) : row.getKey();
             }
-            Sky.Program[] desert = rows.get("minecraft:desert"), badlands = rows.get("minecraft:badlands");
-            double[] light = new double[4], pack = new double[4];
+            double[] light = new double[4], wooded = new double[4];
             for (int step = 0; step <= 20; step++) {
-                double rain = step / 20.0;
+                double rain = step / 20.0, t = Math.clamp((rain - 0.15) / 0.35, 0, 1);
+                double pack = 19 + 45 * Math.min(rain / 0.3, 1) + 136 * rain * t * t * (3 - 2 * t);
                 for (double time : new double[]{0, 6000, 12500, 18000}) {
-                    desert[Sky.CLOUDS].run(time, rain, game, out);
-                    assert Math.round(out[3] * 255) == 19 : name + " rain " + rain + ": " + out[3] * 255;
-                    desert[Sky.LIGHT].run(time, rain, game, light);
-                    badlands[Sky.CLOUDS].run(time, rain, game, pack);
-                    assert Math.abs(light[3] - pack[3]) < 1e-9 : name + " rain " + rain;
+                    for (String biome : faint) {
+                        rows.get(biome)[Sky.CLOUDS].run(time, rain, game, out);
+                        assert Math.round(out[3] * 255) == 19 : name + " " + biome + " rain " + rain + ": " + out[3] * 255;
+                        rows.get(biome)[Sky.LIGHT].run(time, rain, game, light);
+                        assert Math.abs(light[3] * 255 - pack) < 1e-6 : name + " " + biome + " rain " + rain + ": " + light[3] * 255;
+                    }
+                    rows.get("minecraft:wooded_badlands")[Sky.CLOUDS].run(time, rain, game, wooded);
+                    assert Math.abs(wooded[3] * 255 - (64 + 136 * rain)) < 1e-6 : name + " wooded badlands, rain " + rain;
                 }
             }
-            assert Math.round(light[3] * 255) == 200 : "full thunder for the light: " + light[3] * 255;
         }
-        assert tables.get("sky_plain_clouds").biomes.get("minecraft:desert")[Sky.LIGHT] == tables.get("sky_plain_clouds").biomes.get("minecraft:desert")[Sky.CLOUDS];
+        for (var row : tables.get("sky_plain_clouds").biomes.values()) assert row[Sky.LIGHT] == row[Sky.CLOUDS];
 
         // Which table the settings pick.
         Sky.use(tables);

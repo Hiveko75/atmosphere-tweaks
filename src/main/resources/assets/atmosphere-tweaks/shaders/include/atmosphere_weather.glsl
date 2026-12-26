@@ -11,7 +11,7 @@ float atmosphereMoonBrightness() {
 
 vec4 atmosphereWeather(float alpha) {
     // The scale is explained in clouds.vsh. At full thunder the number can arrive as 200 or 201. Vanilla's 204 means unset.
-    // In the desert the clouds' own number stays at 19 in rain, so the mod hands over the pack's number as well.
+    // In the desert and the badlands the clouds' own number stays at 19 in rain, so the mod hands over the pack's.
     float code = RainNumber > 0.0 ? RainNumber : alpha * 255.0;
     float rain = code <= 202.5 ? clamp((code - 64.0) / 134.0, 0.0, 1.0) : 0.0;
     vec2 sun = -vec2(cos(PolySunAngle), sin(PolySunAngle));

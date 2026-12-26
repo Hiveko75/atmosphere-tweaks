@@ -140,16 +140,21 @@ def main():
     plain.update(biome_files({"cloud_number_off", "cloud_number_off_26_2_up", "cloud_number_off_26_3_up", "cloud_number_off_26_4"}))
     rain_only = biome_files({"cloud_rain", "cloud_rain_26_2_up", "cloud_rain_26_3_up", "cloud_rain_26_4"})
 
-    # Different from the pack on purpose (Hiveko, 26 December 2026): in the desert the clouds stay as faint in rain and
-    # thunder as in clear weather. The pack lets them thicken there with the rain, and still does in the badlands.
+    # Different from the pack on purpose (Hiveko, 26 December 2026): in the desert, the badlands and the eroded badlands
+    # the clouds stay as faint in rain and thunder as in clear weather. The pack lets them thicken there with the rain.
+    # The wooded badlands have ordinary clouds, as in the pack.
     # The light on the clouds still reads the rain from the pack's formula, which goes into the table as "cloud_light".
-    pack_desert = {}
+    FAINT = ("desert", "badlands", "eroded_badlands")
+    if set(FAINT) != set(make_packs.CLEAR_SKY_BIOMES):
+        raise SystemExit("make_sky_table.py: the pack has faint clouds in other biomes: %s" % sorted(make_packs.CLEAR_SKY_BIOMES))
+    pack_own = {}
     for biomes in (fog, rain_only):
-        pack_desert[id(biomes)] = biomes["desert"]
-        text = json.dumps(biomes["desert"])
-        if text.count(make_packs.CLOUD_CODE_DRY) != 1:
-            raise SystemExit("make_sky_table.py: the desert does not have the number for faint clouds once")
-        biomes["desert"] = json.loads(text.replace(make_packs.CLOUD_CODE_DRY, "19"))
+        pack_own[id(biomes)] = {name: biomes[name] for name in FAINT}
+        for name in FAINT:
+            text = json.dumps(biomes[name])
+            if text.count(make_packs.CLOUD_CODE_DRY) != 1:
+                raise SystemExit("make_sky_table.py: %s does not have the number for faint clouds once" % name)
+            biomes[name] = json.loads(text.replace(make_packs.CLOUD_CODE_DRY, "19"))
 
     programs, index, sources = [], {}, []
 
@@ -163,9 +168,8 @@ def main():
 
     def table(biomes):
         out = {}
-        if id(biomes) in pack_desert:
-            light = pack_desert.pop(id(biomes))
-            out = {"minecraft:desert": {"cloud_light": table({"desert": light})["minecraft:desert"]["cloud_color"]}}
+        if id(biomes) in pack_own:
+            out = {name: {"cloud_light": entry["cloud_color"]} for name, entry in table(pack_own.pop(id(biomes))).items()}
         for name in sorted(biomes):
             modifiers = biomes[name].get("attributes_modifiers", {})
             unknown = set(biomes[name]) - {"attributes_modifiers"} | set(modifiers) - {"base", "post_process"}
@@ -209,7 +213,7 @@ def main():
     for i, source in enumerate(sources):
         if source is None:
             continue
-        colour = any(i == entry.get(a) for t in tables.values() for entry in t.values() for a in COLOURS)
+        colour = any(i == entry.get(a) for t in tables.values() for entry in t.values() for a in COLOURS | {"cloud_light"})
         for time in (0, 6000, 11999, 12350, 12900, 13400, 18000, 22050, 22700, 23300, 23800, rng.randrange(24000)):
             for rain in (0.0, 0.02, 0.2, 0.5, 0.77, 1.0):
                 v = [rng.random(), rng.random(), rng.random(), rng.random()] if colour else rng.choice([0.0, 0.04, 0.05, 0.5, 1.0])
