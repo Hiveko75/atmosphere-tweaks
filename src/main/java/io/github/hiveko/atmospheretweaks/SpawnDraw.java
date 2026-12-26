@@ -3,31 +3,18 @@ package io.github.hiveko.atmospheretweaks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.buffers.TransientMemory;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,8 +30,6 @@ import java.util.List;
  * Both ways draw the same picture.
  */
 final class SpawnDraw {
-    /** The define that makes a shader read its spawns from the buffer that stays on the graphics card. */
-    static final String RESIDENT_DEFINE = "ATMOSPHERE_RESIDENT_BUFFER";
     /** Bytes of a uniform block of spawns, and how many spawns one holds. */
     static final long BLOCK = 16384;
     static final int SPAWNS = (int) BLOCK / (SpawnStore.RECORD * Float.BYTES);
@@ -59,38 +44,14 @@ final class SpawnDraw {
     private GpuTexture texture;
     private GpuTextureView picture;
 
-    /** name: for messages. shader: the two shader files' name, also the pipeline's. block: how its uniforms start. */
-    SpawnDraw(String name, String shader, String block, String picture, BlendFunction blend, int... limits) {
+    /** name: for messages. glow: its light is added to what is there. shader: the two shader files' name, also the pipeline's. block: how its uniforms start. */
+    SpawnDraw(String name, String shader, String block, String picture, boolean glow, int... limits) {
         this.name = name;
         blockName = block;
         pictureId = Identifier.parse(picture);
-        pipeline = builder(shader, shader, blend)
-            .withBindGroupLayout(BindGroupLayout.builder()
-                .withUniform(block + "View", UniformType.UNIFORM_BUFFER)
-                .withUniform(block + "Spawns", UniformType.UNIFORM_BUFFER)
-                .build())
-            .build();
-        residentPipeline = builder(shader + "_resident", shader, blend)
-            .withShaderDefine(RESIDENT_DEFINE)
-            .withBindGroupLayout(BindGroupLayout.builder()
-                .withUniform(block + "View", UniformType.UNIFORM_BUFFER)
-                .withUniform(block + "Data", UniformType.TEXEL_BUFFER, SpawnBuffer.FORMAT)
-                .build())
-            .build();
+        pipeline = Pipelines.spawns(shader, block, glow, false);
+        residentPipeline = Pipelines.spawns(shader, block, glow, true);
         buffer = new SpawnBuffer("Atmosphere Tweaks " + name, 0, limits);
-    }
-
-    private static RenderPipeline.Builder builder(String pipeline, String shader, BlendFunction blend) {
-        return RenderPipeline.builder()
-            .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/" + pipeline))
-            .withVertexShader(Identifier.parse("atmosphere-tweaks:core/" + shader))
-            .withFragmentShader(Identifier.parse("atmosphere-tweaks:core/" + shader))
-            .withBindGroupLayout(BindGroupLayouts.FOG)
-            .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER2)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_STRIP)
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-            .withColorTargetState(new ColorTargetState(blend))
-            .withCull(false);
     }
 
     /** Reads the picture again. Without it this kind is not drawn and not started. */
@@ -98,8 +59,7 @@ final class SpawnDraw {
         closePicture();
         try (InputStream in = resources.getResourceOrThrow(pictureId).open(); NativeImage image = NativeImage.read(in)) {
             GpuDevice device = RenderSystem.getDevice();
-            texture = device.createTexture(() -> "Atmosphere Tweaks " + name, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                GpuFormat.RGBA8_UNORM, image.getWidth(), image.getHeight(), 1, 1);
+            texture = Compat.texture("Atmosphere Tweaks " + name, image.getWidth(), image.getHeight());
             picture = device.createTextureView(texture);
             Compat.upload(image, texture);
         } catch (Exception | LinkageError e) {
@@ -143,9 +103,8 @@ final class SpawnDraw {
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
-        int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
-        TransientMemory memory = encoder.transientMemory();
+        FrameMemory memory = new FrameMemory(encoder);
 
         // Everything is uploaded before the pass starts.
         List<Call> calls = new ArrayList<>();
@@ -156,12 +115,12 @@ final class SpawnDraw {
             for (int i = 0; i < spans.length; i++) {
                 SpawnStore.Span span = spans[i];
                 if (span.count() == 0) continue;
-                calls.add(new Call(view(memory, align, camera, partial, packet, buffer.base(i), span.first(), span.ring().limit), null, span.count()));
+                calls.add(new Call(view(memory, camera, partial, packet, buffer.base(i), span.first(), span.ring().limit), null, span.count()));
             }
         } else {
-            GpuBufferSlice view = view(memory, align, camera, partial, packet, 0, 0, Integer.MAX_VALUE);
+            GpuBufferSlice view = view(memory, camera, partial, packet, 0, 0, Integer.MAX_VALUE);
             for (SpawnStore.Span span : spans) {
-                for (Block block : blocks(memory, align, span)) calls.add(new Call(view, block.data, block.spawns));
+                for (Block block : blocks(memory, span)) calls.add(new Call(view, block.data, block.spawns));
             }
         }
 
@@ -175,7 +134,7 @@ final class SpawnDraw {
             for (Call call : calls) {
                 pass.setUniform(blockName + "View", call.view);
                 if (call.spawns != null) pass.setUniform(blockName + "Spawns", call.spawns);
-                pass.draw(4, call.count, 0, 0);
+                Compat.squares(pass, call.count);
             }
         }
     }
@@ -185,11 +144,10 @@ final class SpawnDraw {
      * ring starts in the buffer that stays on the card, first and limit say which of them comes first and after how
      * many the ring starts over (the older way hands over the spawns in their order).
      */
-    private static GpuBufferSlice view(TransientMemory memory, int align, CameraRenderState camera, float partial,
+    private static GpuBufferSlice view(FrameMemory memory, CameraRenderState camera, float partial,
                                        SpawnStore.Packet packet, int base, long first, int limit) {
         SpawnStore store = packet.store();
-        try (var block = memory.allocateGpuMapped(VIEW_BYTES, align, GpuBuffer.USAGE_UNIFORM)) {
-            ByteBuffer bytes = block.data().order(ByteOrder.nativeOrder());
+        return memory.write(VIEW_BYTES, bytes -> {
             camera.projectionMatrix.get(0, bytes);
             camera.viewRotationMatrix.get(64, bytes);
             bytes.position(128);
@@ -197,24 +155,20 @@ final class SpawnDraw {
                 .putFloat((float) (store.z - camera.pos.z)).putFloat(partial);
             bytes.putFloat(packet.now()).putFloat(0).putFloat(0).putFloat(0);
             bytes.putInt((int) (first % limit)).putInt(limit).putInt(base).putInt(0);
-            return block.slice();
-        }
+        });
     }
 
     /** Up to 256 spawns in a uniform block. */
     record Block(GpuBufferSlice data, int spawns) {}
 
-    static List<Block> blocks(TransientMemory memory, int align, SpawnStore.Span span) {
+    static List<Block> blocks(FrameMemory memory, SpawnStore.Span span) {
         List<Block> blocks = new ArrayList<>();
         float[] data = span.ring().data;
         for (SpawnBuffer.Run run : SpawnBuffer.runs(span.ring(), span.first(), span.first() + span.count())) {
             for (int done = 0; done < run.count(); done += SPAWNS) {
                 int n = Math.min(SPAWNS, run.count() - done);
-                try (var block = memory.allocateGpuMapped(BLOCK, align, GpuBuffer.USAGE_UNIFORM)) {
-                    block.data().order(ByteOrder.nativeOrder()).asFloatBuffer()
-                        .put(data, (run.slot() + done) * SpawnStore.RECORD, n * SpawnStore.RECORD);
-                    blocks.add(new Block(block.slice(), n));
-                }
+                int from = (run.slot() + done) * SpawnStore.RECORD;
+                blocks.add(new Block(memory.write(BLOCK, bytes -> bytes.asFloatBuffer().put(data, from, n * SpawnStore.RECORD)), n));
             }
         }
         return blocks;

@@ -1,6 +1,5 @@
 package io.github.hiveko.atmospheretweaks;
 
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 
 /**
@@ -9,7 +8,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderConte
  */
 final class RainRingRenderer {
     static final SpawnDraw DRAW = new SpawnDraw("rain rings", "rain_ring", "Ring", "atmosphere-tweaks:textures/atmosphere/rain_ring_frames.png",
-        BlendFunction.TRANSLUCENT, SpawnStore.RING_LIMIT);
+        false, SpawnStore.RING_LIMIT);
 
     private RainRingRenderer() {}
 

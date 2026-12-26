@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -26,31 +25,26 @@ import java.util.Set;
 
 /** Checks of the cloud pipelines that need no running game; --shaders also uses the game's shader compiler. */
 public final class TestClouds {
+    /** Everything but the shaders, the name and the mod's own block of values is the game's. */
+    private static void same(RenderPipeline vanilla, RenderPipeline own, boolean lit) {
+        var theirs = GameSide.parts(vanilla);
+        var ours = GameSide.parts(own);
+        String shader = "atmosphere-tweaks:core/clouds_" + (lit ? "lit" : "soft");
+        assert ours.get("name").toString().startsWith("atmosphere-tweaks:pipeline/") && ours.get("vertex").equals(shader) && ours.get("fragment").equals(shader) : ours;
+        assert GameSide.differences(theirs, ours).equals(Set.of("name", "vertex", "fragment", "values")) : theirs + "\n" + ours;
+        Set<Object> more = new java.util.HashSet<>((Set<?>) ours.get("values"));
+        assert more.containsAll((Set<?>) theirs.get("values")) : theirs + "\n" + ours;
+        more.removeAll((Set<?>) theirs.get("values"));
+        assert more.size() == 1 && more.iterator().next().toString().contains("AtmosphereSky") : more;
+    }
+
     public static void main(String[] args) throws Exception {
         for (boolean cull : new boolean[]{false, true}) {
             RenderPipeline vanilla = GameSide.clouds(cull);
             for (boolean lit : new boolean[]{false, true}) {
                 RenderPipeline own = CloudPipelines.choose(GameSide.clouds(cull), lit, cull);
-                assert own != vanilla && !own.getLocation().equals(vanilla.getLocation());
-                assert own.getLocation().getNamespace().equals("atmosphere-tweaks");
-                assert own.getShaders().size() == 2 && own.getShaders().values().stream().allMatch(id -> id.getNamespace().equals("atmosphere-tweaks"));
-                // Everything but the shaders, the name and the mod's own block of values is the game's.
-                assert own.isCull() == vanilla.isCull() && own.isCull() == cull;
-                assert own.getPrimitiveTopology() == vanilla.getPrimitiveTopology();
-                // These two lists compare their entries by identity, so their written-out forms are compared.
-                assert own.getColorTargetStates().toString().equals(vanilla.getColorTargetStates().toString());
-                assert java.util.Objects.equals(own.getDepthStencilState(), vanilla.getDepthStencilState());
-                assert own.getShaderDefines().equals(vanilla.getShaderDefines());
-                assert own.getVertexFormatBindings().toString().equals(vanilla.getVertexFormatBindings().toString());
-                var layouts = own.getBindGroupLayouts();
-                // The order of the groups is not the order they were given in, so they are compared as sets.
-                java.util.Set<String> mine = new java.util.TreeSet<>(), theirs = new java.util.TreeSet<>();
-                layouts.forEach(layout -> mine.add(layout.toString()));
-                vanilla.getBindGroupLayouts().forEach(layout -> theirs.add(layout.toString()));
-                assert mine.containsAll(theirs) : mine + " | " + theirs;
-                mine.removeAll(theirs);
-                assert mine.size() == 1 && mine.iterator().next().contains("AtmosphereSky") : mine;
-                assert layouts.size() == vanilla.getBindGroupLayouts().size() + 1;
+                assert own != vanilla && own.isCull() == cull;
+                same(vanilla, own, lit);
             }
         }
         if (Arrays.asList(args).contains("--shaders")) {
@@ -58,9 +52,8 @@ public final class TestClouds {
             for (RenderPipeline vanilla : GameSide.transparentClouds()) {
                 for (boolean lit : new boolean[]{false, true}) {
                     RenderPipeline own = CloudPipelines.choose(vanilla, lit, vanilla.isCull());
-                    assert own != vanilla && own.getShaderDefines().equals(vanilla.getShaderDefines()) : own.getShaderDefines() + " " + vanilla.getShaderDefines();
-                    assert own.getColorTargetStates().toString().equals(vanilla.getColorTargetStates().toString());
-                    assert java.util.Objects.equals(own.getDepthStencilState(), vanilla.getDepthStencilState()) && own.isCull() == vanilla.isCull();
+                    assert own != vanilla;
+                    same(vanilla, own, lit);
                     assert own == CloudPipelines.choose(vanilla, lit, vanilla.isCull());
                     for (boolean zeroToOne : new boolean[]{false, true}) GameSide.compile(own, Path.of("src/main/resources"), zeroToOne, Set.of("CloudInfo", "CloudFaces"));
                 }
@@ -92,11 +85,10 @@ public final class TestClouds {
         Path file = Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere/sky.json");
         Map<String, Sky.Table> tables = Sky.read(JsonParser.parseString(Files.readString(file)).getAsJsonObject());
         TestWorld.Level level = TestWorld.create(Biomes.PLAINS, (x, y, z) -> Blocks.AIR.defaultBlockState());
-        level.type = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
+        level.type = GameSide.vanilla().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
         Vec3 place = new Vec3(8, 70, 8);
         var game = new AtmosphericFogEnvironment();
-        Vector4f vanillaGlow = new Vector4f(0.88f, 0.44f, 0.2f, 0.9f);
-        Vector3f white = new Vector3f(1, 1, 1);
+        Object vanillaGlow = GameSide.colour(0.88f, 0.44f, 0.2f, 0.9f), white = GameSide.colour(1, 1, 1);
         float[] nights = {0.3f, 0.8f, 1};
         int cases = 0, moved = 0;
         double worst = 0, worstNight = 0, mostSky = 0, most = 0;
@@ -118,12 +110,12 @@ public final class TestClouds {
                                 Sky.choose(true, true, true);
                                 level.clock = moment == 0 ? time : (long) CloudFog.morning(time);
                                 boolean west = level.clock >= 6000 && level.clock < 18000;
-                                Vector3fc sky = Sky.apply(level, Sky.SKY, white, place, true);
-                                Camera camera = camera(Map.of(EnvironmentAttributes.FOG_COLOR, Sky.<Vector3fc>apply(level, Sky.FOG, white, place, true),
-                                    EnvironmentAttributes.SUNRISE_SUNSET_COLOR, Sky.<Vector4fc>apply(level, Sky.SUNRISE, vanillaGlow, place, true),
+                                Object sky = Sky.apply(level, Sky.SKY, white, place, true);
+                                Camera camera = camera(Map.of(EnvironmentAttributes.FOG_COLOR, Sky.apply(level, Sky.FOG, white, place, true),
+                                    EnvironmentAttributes.SUNRISE_SUNSET_COLOR, Sky.apply(level, Sky.SUNRISE, vanillaGlow, place, true),
                                     EnvironmentAttributes.SKY_COLOR, sky, EnvironmentAttributes.SKY_FOG_END_DISTANCE, 512f,
                                     EnvironmentAttributes.SUN_ANGLE, west ? 85f : 275f), new Vector3f(west ? look[0] : -look[0], look[1], 0));
-                                fog[moment] = new Vector3f(game.getBaseColor(level, camera, (int) look[2], 1));
+                                fog[moment] = GameSide.baseColour(game, level, camera, (int) look[2]);
                                 if (moment == 0) {
                                     shift = CloudFog.shift(camera, new Vector4f(fog[0], 1), 0, (int) look[2], level, 1);
                                     for (int i = 0; i < nights.length; i++) {
@@ -141,7 +133,7 @@ public final class TestClouds {
                                         assert scaled.distance(new Vector3f(shift).mul(dark)) < 1e-3 : "darker: " + scaled + " " + shift;
                                     }
                                 }
-                                if (moment == 1) mostSky = Math.max(mostSky, difference(sky, skyBefore));
+                                if (moment == 1) mostSky = Math.max(mostSky, difference(GameSide.vector(sky), GameSide.vector(skyBefore)));
                                 skyBefore = sky;
                             }
                             Vector3f got = new Vector3f(fog[0]).add(shift);
@@ -163,10 +155,10 @@ public final class TestClouds {
         Sky.choose(false, false, false);
         System.out.printf("Evening fog for the clouds: %d cases, %d of them changed (by up to %.2f); against the morning's fog at most %.2f of 255 off, with night vision %.2f before its brightening; the sky colours of evening and morning differ by %.2f%n",
             cases, moved, most, worst * 255, worstNight * 255, mostSky * 255);
-        assert worst * 255 < 2 && worstNight * 255 < 2 && mostSky == 0 : worst * 255 + " " + worstNight * 255 + " " + mostSky;
+        assert worst * 255 < GameSide.ROUNDING && worstNight * 255 < GameSide.ROUNDING && mostSky == 0 : worst * 255 + " " + worstNight * 255 + " " + mostSky;
     }
 
-    private static Vector3fc skyBefore;
+    private static Object skyBefore;
 
     /** What night vision makes of a colour: brighter, at full strength until its strongest part is full. */
     private static Vector3f bright(Vector3fc colour, float night) {

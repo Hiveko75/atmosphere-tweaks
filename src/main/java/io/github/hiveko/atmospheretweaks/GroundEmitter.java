@@ -7,7 +7,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
@@ -102,7 +101,7 @@ final class GroundEmitter {
             double swirl = air.swirl(cx, cz);
             double flowX = air.flowX(swirl), flowZ = air.flowZ(swirl);
             float shade = air.shade(cx, cy, cz);
-            int light = LightCoordsUtil.getLightCoords(level, probe.set(pos.getX(), pos.getY() + 1, pos.getZ()));
+            int light = Compat.light(level, probe.set(pos.getX(), pos.getY() + 1, pos.getZ()));
             for (int i = 0; i < count; i++) {
                 double sx = cx + between(-0.5, 0.5), sy = cy + 0.56, sz = cz + between(-0.5, 0.5);
                 if (!look.allows(random, sx, sy, sz)) continue;
@@ -124,7 +123,7 @@ final class GroundEmitter {
                 result.starts.add(new SpawnWork.Start(SpawnWork.Kind.STORM, sx, sy, sz,
                     air.flowX(swirl) * between(0.75, 1), between(-0.004, 0.004), air.flowZ(swirl) * between(0.75, 1),
                     tint(colour[0], shade), tint(colour[1], shade), tint(colour[2], shade),
-                    LightCoordsUtil.getLightCoords(level, probe), (float) between(55, 100) * air.calm()));
+                    Compat.light(level, probe), (float) between(55, 100) * air.calm()));
             }
         }
 
@@ -168,7 +167,7 @@ final class GroundEmitter {
             probe.set(Mth.floor(x), pos.getY(), Mth.floor(z));
             if (level.getFluidState(probe).getType() != Fluids.WATER || !look.allows(random, x, y, z)) continue;
             SpawnWork.write(result.rings, look, x, y, z, 0, 0, 0, (float) between(9, 14), colour[0], colour[1], colour[2], 0,
-                LightCoordsUtil.getLightCoords(level, probe), 1, 0);
+                Compat.light(level, probe), 1, 0);
         }
     }
 

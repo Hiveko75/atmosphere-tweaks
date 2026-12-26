@@ -1,0 +1,235 @@
+package io.github.hiveko.atmospheretweaks;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
+import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.vulkan.glsl.GlslCompiler;
+import com.mojang.blaze3d.vulkan.glsl.IntermediaryShaderModule;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** What the checks need from the game and what differs between its versions. This one is for 26.2. */
+final class GameSide {
+    /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
+    static final boolean READS_HOOKS = false;
+
+    /** The method that asks for the rain picture, and what the game calls a texture there. */
+    static final String[] RAIN = {"render", "AbstractTexture"};
+
+    /** How many steps of 255 a mixed colour may be off. This version rounds to them after every step. */
+    static final double ROUNDING = 3;
+
+    private GameSide() {}
+
+    /** What a pipeline is made of, by name; two of them are compared part by part. */
+    static java.util.Map<String, Object> parts(RenderPipeline pipeline) {
+        var parts = new java.util.TreeMap<String, Object>();
+        parts.put("name", pipeline.getLocation().toString());
+        parts.put("vertex", pipeline.getVertexShader().toString());
+        parts.put("fragment", pipeline.getFragmentShader().toString());
+        // As sets and as text: the order of the values differs, and some of these compare by identity.
+        var values = new java.util.TreeSet<String>();
+        com.mojang.blaze3d.pipeline.BindGroupLayout.flattenUniforms(pipeline.getBindGroupLayouts()).forEach(value -> values.add(value.toString()));
+        values.addAll(com.mojang.blaze3d.pipeline.BindGroupLayout.flattenSamplers(pipeline.getBindGroupLayouts()));
+        parts.put("values", values);
+        parts.put("vertices", java.util.Arrays.toString(pipeline.getVertexFormatBindings()));
+        parts.put("primitive", pipeline.getPrimitiveTopology().toString());
+        parts.put("depth", String.valueOf(pipeline.getDepthStencilState()));
+        parts.put("colours", java.util.Arrays.toString(pipeline.getColorTargetStates()));
+        parts.put("state", pipeline.getPolygonMode() + " " + pipeline.isCull() + " " + pipeline.wantsDepthTexture());
+        parts.put("defines", pipeline.getShaderDefines());
+        return parts;
+    }
+
+    static java.util.Set<String> differences(java.util.Map<String, Object> a, java.util.Map<String, Object> b) {
+        var different = new java.util.TreeSet<String>();
+        assert a.keySet().equals(b.keySet());
+        for (String name : a.keySet()) if (!a.get(name).equals(b.get(name))) different.add(name);
+        return different;
+    }
+
+    static RenderPipeline endSky() {
+        return RenderPipelines.END_SKY;
+    }
+
+    static RenderPipeline sunset() {
+        return RenderPipelines.SUNRISE_SUNSET;
+    }
+
+    static RenderPipeline skyDisc() {
+        return RenderPipelines.SKY;
+    }
+
+    static RenderPipeline clouds(boolean cull) {
+        return cull ? RenderPipelines.CLOUDS : RenderPipelines.FLAT_CLOUDS;
+    }
+
+    /** The clouds' pipelines of further passes, where the version has them. */
+    static java.util.List<RenderPipeline> transparentClouds() {
+        return List.of();
+    }
+
+    /** A client world that is never constructed; the checks fill it in by hand. */
+    abstract static class BlankLevel extends net.minecraft.client.multiplayer.ClientLevel {
+        BlankLevel() {
+            super(null, null, null, null, 0, 0, null, false, 0, 0);
+        }
+
+        // The fields of a world that was never constructed are empty, so the game's way to a biome is made here.
+        @Override public net.minecraft.world.level.biome.BiomeManager getBiomeManager() {
+            return new net.minecraft.world.level.biome.BiomeManager(this, 0L);
+        }
+
+        /** The biome where no chunk is. */
+        abstract net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> elsewhere();
+
+        @Override public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) {
+            return elsewhere();
+        }
+    }
+
+    /** The block tags the checks need; without a server nothing else hands them out. */
+    static java.util.List<net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block>> tags() {
+        return java.util.List.of(net.minecraft.tags.BlockTags.REPLACEABLE, net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    static net.minecraft.core.HolderLookup.Provider vanilla() {
+        return net.minecraft.data.registries.VanillaRegistries.createLookup();
+    }
+
+    /** A colour as the game keeps one among its sky and fog values. */
+    static Object colour(float r, float g, float b, float a) {
+        return net.minecraft.util.ARGB.colorFromFloat(a, r, g, b);
+    }
+
+    static Object colour(float r, float g, float b) {
+        return colour(r, g, b, 1f);
+    }
+
+    static org.joml.Vector3f vector(Object colour) {
+        return net.minecraft.util.ARGB.vector3fFromRGB24((Integer) colour);
+    }
+
+    /** The fog colour as the game's own code mixes it for a camera. */
+    static org.joml.Vector3f baseColour(net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment game,
+                                        net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.client.Camera camera, int chunks) {
+        return vector(game.getBaseColor(level, camera, chunks, 1));
+    }
+
+    /** A graphics card that only hands on what is written into new buffers; it is never constructed. */
+    private static class Card extends com.mojang.blaze3d.systems.GpuDevice {
+        java.util.function.Consumer<java.nio.ByteBuffer> written;
+
+        private Card() {
+            super(null, null);
+        }
+
+        @Override public com.mojang.blaze3d.buffers.GpuBuffer createBuffer(java.util.function.Supplier<String> name, int usage, java.nio.ByteBuffer data) {
+            written.accept(data);
+            return null;
+        }
+    }
+
+    static AutoCloseable standIn(java.util.function.Consumer<java.nio.ByteBuffer> written) throws ReflectiveOperationException {
+        Card card = TestWorld.blank(Card.class);
+        card.written = written;
+        var field = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("DEVICE");
+        field.setAccessible(true);
+        Object before = field.get(null);
+        field.set(null, card);
+        return () -> field.set(null, before);
+    }
+
+    static void fill(net.minecraft.world.level.chunk.LevelChunk chunk, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        chunk.fillBiomesFromNoise((x, y, z, sampler) -> biome, null);
+    }
+
+    static net.minecraft.world.level.chunk.PalettedContainerFactory containers(net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> biomes) {
+        return net.minecraft.world.level.chunk.PalettedContainerFactory.create(
+            new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(List.of(biomes)));
+    }
+
+    static String read(Path resources, String path) {
+        try {
+            Path local = resources.resolve(path);
+            if (Files.isRegularFile(local)) return Files.readString(local);
+            try (var in = GameSide.class.getClassLoader().getResourceAsStream(path)) {
+                return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** A shader as the game hands it to the graphics card: includes put in by the game's own code, and the defines. */
+    static String source(Path resources, Identifier id, boolean vertex, net.minecraft.client.renderer.ShaderDefines defines) {
+        Set<String> once = new java.util.HashSet<>();
+        var preprocessor = new GlslPreprocessor() {
+            @Override public String applyImport(boolean relative, String path) {
+                Identifier include = Identifier.parse(path);
+                if (!once.add(include.toString())) return null;
+                String text = read(resources, "assets/" + include.getNamespace() + "/shaders/include/" + include.getPath());
+                assert text != null : "no include " + include;
+                return text;
+            }
+        };
+        String text = read(resources, "assets/" + id.getNamespace() + "/shaders/" + id.getPath() + (vertex ? ".vsh" : ".fsh"));
+        assert text != null : id;
+        return GlslPreprocessor.injectDefines(String.join("", preprocessor.process(text)), defines);
+    }
+
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne) throws Exception {
+        return compile(pipeline, resources, zeroToOne, Set.of("Globals", "DynamicTransforms", "Projection"));
+    }
+
+    /**
+     * Runs the compiler the game has for Vulkan over a pipeline's two shaders, without a graphics card. What one hands
+     * over has to be what the other takes, every uniform has to be in the pipeline's bind groups, and expected names some
+     * that have to be there. With OpenGL this version gives the text to the graphics driver; tools/link_old_shaders.py
+     * does that with a software one.
+     */
+    static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne, Set<String> expected) throws Exception {
+        Set<String> uniforms = new TreeSet<>(), given = new TreeSet<>(), taken = new TreeSet<>();
+        try (GlslCompiler compiler = new GlslCompiler()) {
+            for (boolean vertex : new boolean[]{true, false}) {
+                Identifier id = vertex ? pipeline.getVertexShader() : pipeline.getFragmentShader();
+                String text = source(resources, id, vertex, pipeline.getShaderDefines());
+                String folder = System.getProperty("shaders.out");
+                if (folder != null) {
+                    Files.createDirectories(Path.of(folder));
+                    Files.writeString(Path.of(folder, pipeline.getLocation().getPath().replace('/', '-') + (vertex ? ".vert" : ".frag")), text);
+                }
+                IntermediaryShaderModule module = compiler.createIntermediary(id.toString(), text, vertex ? ShaderType.VERTEX : ShaderType.FRAGMENT);
+                uniforms.addAll(names(module, "uniformBuffers"));
+                uniforms.addAll(names(module, "samplers"));
+                (vertex ? given : taken).addAll(names(module, vertex ? "outputs" : "inputs"));
+                module.close();
+            }
+        }
+        // A value nobody takes is allowed here; a missing one is not.
+        assert given.containsAll(taken) : pipeline.getLocation() + ": " + given + " | " + taken;
+        assert uniforms.containsAll(expected) : uniforms;
+        String groups = parts(pipeline).get("values").toString();
+        for (String name : uniforms) assert groups.contains(name) : name + " is not among the values of " + pipeline.getLocation() + ": " + groups;
+        System.out.println(pipeline.getLocation() + " shaders accepted: " + uniforms);
+        return uniforms;
+    }
+
+    /** The names of one kind of part; their classes are not open to others. */
+    private static List<String> names(IntermediaryShaderModule module, String kind) throws ReflectiveOperationException {
+        List<String> names = new java.util.ArrayList<>();
+        for (Object part : (List<?>) IntermediaryShaderModule.class.getMethod(kind).invoke(module)) {
+            var name = part.getClass().getMethod("name");
+            name.setAccessible(true);
+            names.add((String) name.invoke(part));
+        }
+        return names;
+    }
+}

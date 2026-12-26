@@ -3,7 +3,6 @@ package io.github.hiveko.atmospheretweaks;
 import com.mojang.serialization.Lifecycle;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.multiplayer.ClientChunkCache;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
@@ -11,12 +10,10 @@ import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
@@ -162,7 +159,7 @@ final class TestWorld {
      */
     private static void blockTags() throws ReflectiveOperationException {
         Map<Block, Set<TagKey<Block>>> tags = new HashMap<>();
-        for (TagKey<Block> tag : List.of(BlockTags.BLOCKS_MOTION_IN_HEIGHTMAP, BlockTags.REPLACEABLE, BlockTags.LEAVES)) {
+        for (TagKey<Block> tag : GameSide.tags()) {
             for (Identifier id : members(tag.location(), new LinkedHashSet<>())) {
                 tags.computeIfAbsent(BuiltInRegistries.BLOCK.getValue(id), block -> new HashSet<>()).add(tag);
             }
@@ -192,7 +189,7 @@ final class TestWorld {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
             blockTags();
-            var lookup = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.BIOME);
+            var lookup = GameSide.vanilla().lookupOrThrow(Registries.BIOME);
             registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
             for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA,
                     Biomes.OCEAN, Biomes.PALE_GARDEN, Biomes.THE_END)) {

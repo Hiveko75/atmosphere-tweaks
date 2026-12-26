@@ -5,8 +5,6 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
@@ -167,8 +165,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 return 1;
             }))));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-        LevelExtractionEvents.END_EXTRACTION.register(ctx -> ((FabricRenderState) ctx.levelState()).setData(KEY, frame));
-        LevelRenderEvents.AFTER_RENDER_PASS.register(ctx -> toDraw = ctx);
+        Compat.frames(state -> ((FabricRenderState) state).setData(KEY, frame), ctx -> toDraw = ctx);
     }
 
     /** Set between the game's main render pass and the end of its main stage, see {@link #afterMainStage}. */

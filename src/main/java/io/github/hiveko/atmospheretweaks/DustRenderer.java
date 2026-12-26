@@ -4,24 +4,11 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.buffers.TransientMemory;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.resources.Identifier;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.List;
 
 /**
@@ -40,20 +27,7 @@ final class DustRenderer {
     static final SpawnBuffer BUFFER = new SpawnBuffer("Atmosphere Tweaks dust", HEIGHT_BYTES / SpawnBuffer.TEXEL_BYTES,
         SpawnStore.OPEN_LIMIT, SpawnStore.SHELTERED_LIMIT);
     static final int HEIGHTS_BASE = BUFFER.texels - HEIGHT_BYTES / SpawnBuffer.TEXEL_BYTES;
-    static final RenderPipeline PIPELINE = builder("atmosphere-tweaks:pipeline/dust")
-        .withBindGroupLayout(BindGroupLayout.builder()
-            .withUniform("DustView", UniformType.UNIFORM_BUFFER)
-            .withUniform("DustGrains", UniformType.UNIFORM_BUFFER)
-            .withUniform("DustHeights", UniformType.UNIFORM_BUFFER)
-            .build())
-        .build();
-    static final RenderPipeline RESIDENT_PIPELINE = builder("atmosphere-tweaks:pipeline/dust_resident")
-        .withShaderDefine(SpawnDraw.RESIDENT_DEFINE)
-        .withBindGroupLayout(BindGroupLayout.builder()
-            .withUniform("DustView", UniformType.UNIFORM_BUFFER)
-            .withUniform("DustData", UniformType.TEXEL_BUFFER, SpawnBuffer.FORMAT)
-            .build())
-        .build();
+    static final RenderPipeline PIPELINE = Pipelines.dust(false), RESIDENT_PIPELINE = Pipelines.dust(true);
 
     /** Every part of the height map: one bit for each of its rows of chunks. */
     private static final int ALL_BANDS = (1 << Heights.CHUNKS) - 1;
@@ -61,19 +35,6 @@ final class DustRenderer {
     private static boolean residentFailed;
 
     private DustRenderer() {}
-
-    private static RenderPipeline.Builder builder(String location) {
-        return RenderPipeline.builder()
-            .withLocation(Identifier.parse(location))
-            .withVertexShader(Identifier.parse("atmosphere-tweaks:core/dust"))
-            .withFragmentShader(Identifier.parse("atmosphere-tweaks:core/dust"))
-            .withBindGroupLayout(BindGroupLayouts.FOG)
-            .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_STRIP)
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withCull(false);
-    }
 
     static void draw(LevelTerrainRenderContext ctx, SpawnStore.Packet packet) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
@@ -97,13 +58,12 @@ final class DustRenderer {
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
-        int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
         send(encoder, packet.store());
-        TransientMemory memory = encoder.transientMemory();
+        FrameMemory memory = new FrameMemory(encoder);
         SpawnStore.Span open = packet.open(), sheltered = packet.sheltered();
-        GpuBufferSlice openView = view(memory, align, camera, partial, packet, 3f, 1.5f, 3f, 4, true, BUFFER.base(0), open.first(), open.ring().limit);
-        GpuBufferSlice shelteredView = view(memory, align, camera, partial, packet, 1f, 0.5f, 1f, 3, false, BUFFER.base(1), sheltered.first(), sheltered.ring().limit);
+        GpuBufferSlice openView = view(memory, camera, partial, packet, 3f, 1.5f, 3f, 4, true, BUFFER.base(0), open.first(), open.ring().limit);
+        GpuBufferSlice shelteredView = view(memory, camera, partial, packet, 1f, 0.5f, 1f, 3, false, BUFFER.base(1), sheltered.first(), sheltered.ring().limit);
 
         try (var pass = Compat.pass(encoder, "Atmosphere Tweaks dust", target)) {
             Compat.use(pass, RESIDENT_PIPELINE);
@@ -111,11 +71,11 @@ final class DustRenderer {
             pass.setUniform("DustData", BUFFER.data());
             if (open.count() > 0) {
                 pass.setUniform("DustView", openView);
-                pass.draw(4, open.count() * 4, 0, 0);
+                Compat.squares(pass, open.count() * 4);
             }
             if (sheltered.count() > 0) {
                 pass.setUniform("DustView", shelteredView);
-                pass.draw(4, sheltered.count() * 3, 0, 0);
+                Compat.squares(pass, sheltered.count() * 3);
             }
         }
     }
@@ -146,22 +106,17 @@ final class DustRenderer {
         CameraRenderState camera = ctx.levelState().cameraRenderState;
         float partial = Compat.partial(ctx.levelState());
         var device = RenderSystem.getDevice();
-        int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
         var encoder = device.createCommandEncoder();
-        TransientMemory memory = encoder.transientMemory();
+        FrameMemory memory = new FrameMemory(encoder);
 
         // Everything is uploaded before the pass starts.
-        GpuBufferSlice heights;
-        try (var block = memory.allocateGpuMapped(HEIGHT_BYTES, align, GpuBuffer.USAGE_UNIFORM)) {
-            block.data().order(ByteOrder.nativeOrder()).asIntBuffer().put(packet.store().heights);
-            heights = block.slice();
-        }
+        GpuBufferSlice heights = memory.write(HEIGHT_BYTES, bytes -> bytes.asIntBuffer().put(packet.store().heights));
         // Open grains: four to a spawn, spread over 3 x 1.5 x 3 blocks, hidden under roofs.
-        GpuBufferSlice openView = view(memory, align, camera, partial, packet, 3f, 1.5f, 3f, 4, true, 0, 0, Integer.MAX_VALUE);
-        List<SpawnDraw.Block> open = SpawnDraw.blocks(memory, align, packet.open());
+        GpuBufferSlice openView = view(memory, camera, partial, packet, 3f, 1.5f, 3f, 4, true, 0, 0, Integer.MAX_VALUE);
+        List<SpawnDraw.Block> open = SpawnDraw.blocks(memory, packet.open());
         // Sheltered grains: three to a spawn, spread over 1 x 0.5 x 1 blocks.
-        GpuBufferSlice shelteredView = view(memory, align, camera, partial, packet, 1f, 0.5f, 1f, 3, false, 0, 0, Integer.MAX_VALUE);
-        List<SpawnDraw.Block> sheltered = SpawnDraw.blocks(memory, align, packet.sheltered());
+        GpuBufferSlice shelteredView = view(memory, camera, partial, packet, 1f, 0.5f, 1f, 3, false, 0, 0, Integer.MAX_VALUE);
+        List<SpawnDraw.Block> sheltered = SpawnDraw.blocks(memory, packet.sheltered());
 
         try (var pass = Compat.pass(encoder, "Atmosphere Tweaks dust", target)) {
             Compat.use(pass, PIPELINE);
@@ -170,12 +125,12 @@ final class DustRenderer {
             pass.setUniform("DustView", openView);
             for (SpawnDraw.Block block : open) {
                 pass.setUniform("DustGrains", block.data());
-                pass.draw(4, block.spawns() * 4, 0, 0);
+                Compat.squares(pass, block.spawns() * 4);
             }
             pass.setUniform("DustView", shelteredView);
             for (SpawnDraw.Block block : sheltered) {
                 pass.setUniform("DustGrains", block.data());
-                pass.draw(4, block.spawns() * 3, 0, 0);
+                Compat.squares(pass, block.spawns() * 3);
             }
         }
     }
@@ -185,12 +140,11 @@ final class DustRenderer {
      * is the texel where this kind's spawns start in the buffer that stays on the card, first and limit say which of
      * them comes first and after how many the ring starts over (the older way hands over the spawns in their order).
      */
-    private static GpuBufferSlice view(TransientMemory memory, int align, CameraRenderState camera, float partial,
+    private static GpuBufferSlice view(FrameMemory memory, CameraRenderState camera, float partial,
                                        SpawnStore.Packet packet, float boxX, float boxY, float boxZ, int perSpawn,
                                        boolean hideUnderRoofs, int grainBase, long first, int limit) {
         SpawnStore store = packet.store();
-        try (var block = memory.allocateGpuMapped(VIEW_BYTES, align, GpuBuffer.USAGE_UNIFORM)) {
-            ByteBuffer buffer = block.data().order(ByteOrder.nativeOrder());
+        return memory.write(VIEW_BYTES, buffer -> {
             camera.projectionMatrix.get(0, buffer);
             camera.viewRotationMatrix.get(64, buffer);
             buffer.position(128);
@@ -200,7 +154,6 @@ final class DustRenderer {
             buffer.putInt(store.x).putInt(store.y).putInt(store.z).putInt(HEIGHTS_BASE);
             buffer.putInt(store.heightBase).putInt(hideUnderRoofs ? 1 : 0).putInt(perSpawn).putInt(grainBase);
             buffer.putInt((int) (first % limit)).putInt(limit).putInt(store.heightX).putInt(store.heightZ);
-            return block.slice();
-        }
+        });
     }
 }

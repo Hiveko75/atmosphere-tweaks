@@ -4,7 +4,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
@@ -111,7 +110,7 @@ final class AirDust {
                        double vz, double life, float[] colour, float shade) {
         // The number after the colour is the seed that scatters the spawn's grains.
         SpawnWork.write(batch, look, x, y, z, vx, vy, vz, (float) life, tint(colour[0], shade), tint(colour[1], shade),
-            tint(colour[2], shade), random.nextFloat() * 100f, LightCoordsUtil.getLightCoords(look.level(), pos), 1, 0);
+            tint(colour[2], shade), random.nextFloat() * 100f, Compat.light(look.level(), pos), 1, 0);
     }
 
     /** Dust is slower just above the ground: full speed only with two blocks of air below. */

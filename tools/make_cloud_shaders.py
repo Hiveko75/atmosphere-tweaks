@@ -11,13 +11,14 @@ opaque; in the desert, the badlands and the eroded badlands they stay as faint i
 weather (make_sky_table.py sets that; the light needs the rain from somewhere else then); and in the evening the clouds
 have the fog colour of the morning with the sun at the same height (CloudFog.java works out the difference).
 26.4's files are in src/main. 26.3 draws clouds in three more passes with Improved Transparency; its two fragment shaders
-are in platform/mc26.3 and take the place of 26.4's in that version's jar.
+are in platform/mc26.3 and take the place of 26.4's in that version's jar. For 26.2 and older make_old_shaders.py calls this
+one and writes the files.
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
 import importlib.util, os, re, shutil, sys
 
 # resource pack format: the pack's overlays with the two sets, and where the files go
-VERSIONS = {104: ("_26_4", "src/main"), 97: ("", "platform/mc26.3")}
+VERSIONS = {104: ("_26_4", "src/main"), 97: ("", "platform/mc26.3"), 88: ("_26_2_down", None)}
 OWN = {"atmosphere_globals.glsl", "atmosphere_weather.glsl", "atmosphere_cloud_light.glsl", "fluffy_soft_edges.glsl"}
 GLOBALS = """// The values the light on the clouds needs from the mod, filled in before the clouds are drawn.
 layout(std140) uniform AtmosphereSky {
@@ -27,6 +28,9 @@ layout(std140) uniform AtmosphereSky {
     vec3 CloudFogShift;   // what the clouds' fog colour has more than FogColor in the evening; 0 in the morning
 };
 """
+# The same numbers as 26.4's file, written differently in the file for 26.2 and older.
+OLD_SPELLING = [("clamp(mix(color, FogColor, 0.5), 0, 0.9)", "clamp(mix(color, FogColor, 0.5), 0.0, 0.9)"),
+                ("vec3(0.85,0.9,1.3)", "vec3(0.85, 0.9, 1.3)")]
 # What is different from the pack on purpose: file, text of the pack, text of the mod.
 CHANGES = [
     ("clouds.fsh", "#include <minecraft:fog.glsl>\n", "#include <minecraft:fog.glsl>\n#include <atmosphere-tweaks:atmosphere_globals.glsl>\n"),
@@ -66,7 +70,13 @@ def shaders(pack, changes=CHANGES, form=104):
             if directory in names and first <= form <= last:
                 for path, data in files.items():
                     if path.startswith(directory + "/assets/minecraft/shaders/"):
-                        out[path.split("/shaders/", 1)[1]] = data.decode() if isinstance(data, bytes) else data
+                        text = data.decode() if isinstance(data, bytes) else data
+                        # 26.2 and older: another name for the files and for including one.
+                        name = path.split("/shaders/", 1)[1].replace("rendertype_clouds", "clouds")
+                        text = text.replace("#moj_import <", "#include <")
+                        for before, after in OLD_SPELLING:
+                            text = text.replace(before, after)
+                        out[name] = text if text.endswith("\n") else text + "\n"
         return out
 
     own = VERSIONS[form][0]
@@ -110,6 +120,8 @@ def main():
     pack = sys.argv[1]
     shared = shaders(pack)
     for form, (_, folder) in VERSIONS.items():
+        if folder is None:
+            continue
         files = {path: text for path, text in shaders(pack, form=form).items() if form == 104 or shared[path] != text}
         for path, text in files.items():
             to = os.path.join(folder, "resources/assets/atmosphere-tweaks/shaders", path)

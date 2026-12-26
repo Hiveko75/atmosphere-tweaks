@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeLayer;
 import net.minecraft.world.attribute.EnvironmentAttributeSystem;
@@ -18,8 +17,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
-import org.joml.Vector4fc;
 
 import java.io.Reader;
 import java.util.ArrayList;
@@ -380,12 +377,10 @@ public final class Sky {
             double[] v = new double[4], one = new double[4], sum = new double[4];
             if (base instanceof Float number) {
                 v[0] = number;
-            } else if (base instanceof Vector4fc) {
-                unpack(ARGB.colorFromVector4f((Vector4fc) base), v);
-            } else if (base instanceof Vector3fc) {
-                unpack(ARGB.colorFromVector3f((Vector3fc) base), v);
             } else {
-                return base;
+                Integer colour = Compat.argb(base);
+                if (colour == null) return base;
+                unpack(colour, v);
             }
             double time = Math.floorMod(level.getDefaultClockTime(), 24000L);
             double rain = 0.5 * level.getRainLevel(1f) + 0.5 * level.getThunderLevel(1f);
@@ -413,8 +408,7 @@ public final class Sky {
             if (!any && !moving) return base;
             if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
             // A colour of the sky or the fog has no alpha of its own.
-            if (base instanceof Vector4fc) return (T) ARGB.vector4fFromARGB32(pack(sum, sum[3]));
-            return (T) ARGB.vector3fFromRGB24(pack(sum, 0) & 0xFFFFFF);
+            return (T) Compat.colour(base, value == CLOUDS || value == SUNRISE ? pack(sum, sum[3]) : pack(sum, 1));
         } catch (RuntimeException e) {
             active = null;
             lightNumber = 0;
@@ -473,7 +467,8 @@ public final class Sky {
      * whose builder painted biomes there) got the mod's cloud colour and with it clouds.
      */
     static boolean noClouds(Object base) {
-        return base instanceof Vector4fc colour && ARGB.alpha(ARGB.colorFromVector4f(colour)) == 0;
+        Integer colour = Compat.argb(base);
+        return colour != null && colour >>> 24 == 0;
     }
 
     static void unpack(int argb, double[] out) {

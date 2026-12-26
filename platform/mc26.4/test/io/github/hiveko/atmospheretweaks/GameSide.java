@@ -13,6 +13,7 @@ import java.util.*;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.minecraft.resources.Identifier;
 
 /** What the checks need from the game and what differs between its versions. This one is for 26.4. */
@@ -23,7 +24,36 @@ final class GameSide {
     /** The method that asks for the rain picture, and what the game calls a texture there. */
     static final String[] RAIN = {"prepare", "TextureHandle"};
 
+    /** How many steps of 255 a mixed colour may be off. */
+    static final double ROUNDING = 2;
+
     private GameSide() {}
+
+    /** What a pipeline is made of, by name; two of them are compared part by part. */
+    static java.util.Map<String, Object> parts(RenderPipeline pipeline) {
+        var parts = new java.util.TreeMap<String, Object>();
+        parts.put("name", pipeline.getLocation().toString());
+        parts.put("vertex", pipeline.getShaders().get(ShaderType.VERTEX).toString());
+        parts.put("fragment", pipeline.getShaders().get(ShaderType.FRAGMENT).toString());
+        // As sets and as text: the order of the values differs, and some of these compare by identity.
+        var values = new java.util.TreeSet<String>();
+        pipeline.getBindGroupLayouts().forEach(layout -> values.add(layout.toString()));
+        parts.put("values", values);
+        parts.put("vertices", pipeline.getVertexFormatBindings().toString());
+        parts.put("primitive", pipeline.getPrimitiveTopology().toString());
+        parts.put("depth", String.valueOf(pipeline.getDepthStencilState()));
+        parts.put("colours", pipeline.getColorTargetStates().toString());
+        parts.put("state", pipeline.getPolygonMode() + " " + pipeline.isCull() + " " + pipeline.wantsDepthTexture() + " " + pipeline.pushConstantSize());
+        parts.put("defines", pipeline.getShaderDefines());
+        return parts;
+    }
+
+    static java.util.Set<String> differences(java.util.Map<String, Object> a, java.util.Map<String, Object> b) {
+        var different = new java.util.TreeSet<String>();
+        assert a.keySet().equals(b.keySet());
+        for (String name : a.keySet()) if (!a.get(name).equals(b.get(name))) different.add(name);
+        return different;
+    }
 
     static RenderPipeline endSky() {
         return RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY));
@@ -58,6 +88,49 @@ final class GameSide {
         @Override public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedBiome(int x, int y, int z) {
             return elsewhere();
         }
+    }
+
+    /** The block tags the checks need; without a server nothing else hands them out. */
+    static java.util.List<net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block>> tags() {
+        return java.util.List.of(net.minecraft.tags.BlockTags.BLOCKS_MOTION_IN_HEIGHTMAP, net.minecraft.tags.BlockTags.REPLACEABLE, net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    static net.minecraft.core.HolderLookup.Provider vanilla() {
+        return net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+    }
+
+    /** A colour as the game keeps one among its sky and fog values. */
+    static Object colour(float r, float g, float b, float a) {
+        return new org.joml.Vector4f(r, g, b, a);
+    }
+
+    static Object colour(float r, float g, float b) {
+        return new org.joml.Vector3f(r, g, b);
+    }
+
+    static org.joml.Vector3f vector(Object colour) {
+        return new org.joml.Vector3f((org.joml.Vector3fc) colour);
+    }
+
+    /** The fog colour as the game's own code mixes it for a camera. */
+    static org.joml.Vector3f baseColour(net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment game,
+                                        net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.client.Camera camera, int chunks) {
+        return new org.joml.Vector3f(game.getBaseColor(level, camera, chunks, 1));
+    }
+
+    /** While it is open the game has a graphics card that only hands on what is written into new buffers. */
+    static AutoCloseable standIn(java.util.function.Consumer<java.nio.ByteBuffer> written) throws ReflectiveOperationException {
+        var device = java.lang.reflect.Proxy.newProxyInstance(GameSide.class.getClassLoader(),
+            new Class<?>[]{com.mojang.renderpearl.api.device.GpuDevice.class}, (proxy, method, parameters) -> {
+                if (!method.getName().equals("createBuffer") || !(parameters[2] instanceof java.nio.ByteBuffer data)) throw new UnsupportedOperationException(method.getName());
+                written.accept(data);
+                return null;
+            });
+        var field = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("DEVICE");
+        field.setAccessible(true);
+        Object before = field.get(null);
+        field.set(null, device);
+        return () -> field.set(null, before);
     }
 
     static void fill(net.minecraft.world.level.chunk.LevelChunk chunk, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {

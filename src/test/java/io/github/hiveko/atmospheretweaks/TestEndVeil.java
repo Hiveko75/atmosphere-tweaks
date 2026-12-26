@@ -1,10 +1,7 @@
 package io.github.hiveko.atmospheretweaks;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.device.*;
-import com.mojang.renderpearl.api.pipeline.*;
 import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.resources.Identifier;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -18,41 +15,20 @@ public final class TestEndVeil {
     public static void main(String[] args) throws Exception {
         RenderPipeline vanilla = GameSide.endSky();
         RenderPipeline veil = EndVeilRenderer.pipeline();
-        assert veil.getLocation().equals(Identifier.parse("atmosphere-tweaks:pipeline/end_veil"));
-        assert veil.getShaders().values().stream().allMatch(id -> id.equals(Identifier.parse("atmosphere-tweaks:core/end_veil")));
-        assert veil.getShaders().size() == 2;
-        assert Set.copyOf(veil.getBindGroupLayouts()).equals(Set.copyOf(vanilla.getBindGroupLayouts()));
-        assert veil.getVertexFormatBindings().equals(vanilla.getVertexFormatBindings());
-        assert veil.getPrimitiveTopology() == vanilla.getPrimitiveTopology();
-        assert Objects.equals(veil.getDepthStencilState(), vanilla.getDepthStencilState());
-        assert veil.getPolygonMode() == vanilla.getPolygonMode();
-        assert veil.isCull() == vanilla.isCull();
-        assert veil.getColorTargetStates().size() == vanilla.getColorTargetStates().size();
-        for (int i = 0; i < veil.getColorTargetStates().size(); i++) {
-            assert veil.getColorTargetStates().get(i).equals(vanilla.getColorTargetStates().get(i));
-        }
-        assert veil.pushConstantSize() == vanilla.pushConstantSize();
-        assert veil.getShaderDefines().equals(vanilla.getShaderDefines());
+        var game = GameSide.parts(vanilla);
+        var own = GameSide.parts(veil);
+        assert own.get("name").equals("atmosphere-tweaks:pipeline/end_veil") : own;
+        assert own.get("vertex").equals("atmosphere-tweaks:core/end_veil") && own.get("fragment").equals("atmosphere-tweaks:core/end_veil") : own;
+        assert GameSide.differences(game, own).equals(Set.of("name", "vertex", "fragment")) : game + "\n" + own;
         assert EndVeilRenderer.compatible(vanilla);
         assert !EndVeilRenderer.compatible(veil);
         System.out.println("End Veil pipeline state matches vanilla End sky");
 
         // The pipeline that reads the stars from a picture: the same in everything but its name and the define.
         RenderPipeline texture = EndVeilRenderer.starTexturePipeline();
-        assert texture.getLocation().equals(Identifier.parse("atmosphere-tweaks:pipeline/end_veil_star_texture"));
-        assert texture.getShaders().equals(veil.getShaders());
-        assert Set.copyOf(texture.getBindGroupLayouts()).equals(Set.copyOf(veil.getBindGroupLayouts()));
-        assert texture.getVertexFormatBindings().equals(veil.getVertexFormatBindings());
-        assert texture.getPrimitiveTopology() == veil.getPrimitiveTopology();
-        assert Objects.equals(texture.getDepthStencilState(), veil.getDepthStencilState());
-        assert texture.getPolygonMode() == veil.getPolygonMode() && texture.isCull() == veil.isCull();
-        // Element by element: the game's list compares its entries by identity.
-        assert texture.getColorTargetStates().size() == veil.getColorTargetStates().size();
-        for (int i = 0; i < veil.getColorTargetStates().size(); i++) {
-            assert texture.getColorTargetStates().get(i).equals(veil.getColorTargetStates().get(i));
-        }
-        assert texture.pushConstantSize() == veil.pushConstantSize();
-        assert !texture.getShaderDefines().equals(veil.getShaderDefines());
+        var picture = GameSide.parts(texture);
+        assert picture.get("name").equals("atmosphere-tweaks:pipeline/end_veil_star_texture") : picture;
+        assert GameSide.differences(own, picture).equals(Set.of("name", "defines")) : own + "\n" + picture;
         assert texture.getShaderDefines().flags().equals(Set.of(EndVeilRenderer.STAR_TEXTURE));
         assert texture.getShaderDefines().values().isEmpty();
         System.out.println("End Veil star picture pipeline differs only by its define");
@@ -85,8 +61,8 @@ public final class TestEndVeil {
         for (float[] angle : angles) {
             // SkyRenderer.renderEndFlash and applyCelestialBodyTransform, read in the 26.4.1 jar.
             com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
-            pose.rotateDegrees(com.mojang.math.Axis.YP, 180f - angle[1]);
-            pose.rotateDegrees(com.mojang.math.Axis.XP, -90f - angle[0]);
+            pose.mulPose(new org.joml.Matrix4f().rotation(com.mojang.math.Axis.YP.rotationDegrees(180f - angle[1])));
+            pose.mulPose(new org.joml.Matrix4f().rotation(com.mojang.math.Axis.XP.rotationDegrees(-90f - angle[0])));
             org.joml.Vector3f middle = new org.joml.Matrix4f(pose.last().pose()).translate(0f, 100f, 0f).scale(60f, 1f, 60f)
                 .transformPosition(new org.joml.Vector3f(0f, 0f, 0f)).normalize();
             org.joml.Vector3f direction = EndVeilRenderer.flashDirection(angle[0], angle[1]);

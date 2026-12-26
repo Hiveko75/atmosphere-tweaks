@@ -11,7 +11,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 import org.joml.Vector4fc;
 
 /**
@@ -48,8 +47,8 @@ final class CloudFog {
         var probe = camera.attributeProbe();
         // As AtmosphericFogEnvironment.getBaseColor works out the fog colour (read in 26.4.1). Asking for the two
         // colours also makes sure that Sky has this tick's.
-        Vector3fc fog = probe.getValue(EnvironmentAttributes.FOG_COLOR, partial);
-        Vector4fc glow = probe.getValue(EnvironmentAttributes.SUNRISE_SUNSET_COLOR, partial);
+        Vector4fc fog = Compat.colour(probe, EnvironmentAttributes.FOG_COLOR, partial);
+        Vector4fc glow = Compat.colour(probe, EnvironmentAttributes.SUNRISE_SUNSET_COLOR, partial);
         double[] fogs = Sky.eveningFog(), glows = Sky.eveningGlow();
         if (fogs == null || glows == null) return new Vector3f();
         float towards = 0;
@@ -59,7 +58,7 @@ final class CloudFog {
         }
         float share = Math.min(probe.getValue(EnvironmentAttributes.SKY_FOG_END_DISTANCE, partial) / 16f, distance);
         share = 1 - (float) Math.pow(Mth.clampedLerp(share / 32f, 0.25f, 1f), 0.25);
-        return shift(drawn, night, fog, glow, fogs, glows, probe.getValue(EnvironmentAttributes.SKY_COLOR, partial),
+        return shift(drawn, night, fog, glow, fogs, glows, Compat.colour(probe, EnvironmentAttributes.SKY_COLOR, partial),
             towards, share, level.getRainLevel(partial), level.getThunderLevel(partial));
     }
 
@@ -74,16 +73,13 @@ final class CloudFog {
      * @param towards how much the camera looks towards the sun's side, -1 to 1
      * @param share   how much of the sky colour is in the fog colour
      */
-    static Vector3f shift(Vector4fc drawn, float night, Vector3fc fog, Vector4fc glow, double[] fogs, double[] glows,
-                          Vector3fc sky, float towards, float share, float rain, float thunder) {
+    static Vector3f shift(Vector4fc drawn, float night, Vector4fc fog, Vector4fc glow, double[] fogs, double[] glows,
+                          Vector4fc sky, float towards, float share, float rain, float thunder) {
         towards = Math.max(towards, 0);
-        float[] plain = new float[3];
+        // The colour as the game mixes it, before anything else is done to it.
+        float[] plain = Compat.mixed(fog, glow, sky, towards, share, rain, thunder);
         int strongest = 0;
-        for (int i = 0; i < 3; i++) {
-            float dark = (1 - rain * (i == 2 ? 0.4f : 0.5f)) * (1 - thunder * 0.5f);
-            plain[i] = Mth.lerp(share, Mth.lerp(towards * glow.w(), fog.get(i), glow.get(i)), sky.get(i) * dark);
-            if (plain[i] > plain[strongest]) strongest = i;
-        }
+        for (int i = 1; i < 3; i++) if (plain[i] > plain[strongest]) strongest = i;
         float[] wanted = new float[3];
         for (int i = 0; i < 3; i++) {
             double now = Mth.lerp(towards * glows[3], fogs[i], glows[i]);

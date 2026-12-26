@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.util.RandomSource;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
@@ -58,7 +57,7 @@ public final class Stars {
      */
     static MeshData mesh(ByteBufferBuilder bytes, int rolls, float size) {
         RandomSource random = RandomSource.createThreadLocalInstance(10842L);
-        BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
+        BufferBuilder builder = Compat.quads(bytes, DefaultVertexFormat.POSITION);
         for (int i = 0; i < rolls; i++) {
             float x = random.nextFloat() * 2f - 1f;
             float y = random.nextFloat() * 2f - 1f;

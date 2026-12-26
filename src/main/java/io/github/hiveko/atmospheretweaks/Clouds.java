@@ -2,7 +2,6 @@ package io.github.hiveko.atmospheretweaks;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.Minecraft;
@@ -10,7 +9,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
-import java.nio.ByteOrder;
 
 /**
  * Soft clouds, and the sun's and the moon's light on them: the game's own clouds drawn with the resource pack's
@@ -53,16 +51,11 @@ public final class Clouds {
             // The sun angle the game's own sky uses for this frame, in radians.
             float sunAngle = client.gameRenderer.mainCamera().attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partial) * 0.017453292f;
             Vector3f fog = eveningFog(client, level, partial);
-            var device = RenderSystem.getDevice();
-            int align = device.getDeviceInfo().limits().minUniformOffsetAlignment();
-            try (var block = device.createCommandEncoder().transientMemory().allocateGpuMapped(32L, align, GpuBuffer.USAGE_UNIFORM)) {
-                block.data().order(ByteOrder.nativeOrder())
-                    .putFloat((float) (sunAngle - Math.PI / 2))
-                    .putFloat((float) (level.getOverworldClockTime() % 192000L) + partial)
-                    .putFloat(Sky.lightNumber()).putFloat(0f)
-                    .putFloat(fog.x).putFloat(fog.y).putFloat(fog.z).putFloat(0f);
-                values = block.slice();
-            }
+            values = new FrameMemory(RenderSystem.getDevice().createCommandEncoder()).write(32L, bytes -> bytes
+                .putFloat((float) (sunAngle - Math.PI / 2))
+                .putFloat((float) (level.getOverworldClockTime() % 192000L) + partial)
+                .putFloat(Sky.lightNumber()).putFloat(0f)
+                .putFloat(fog.x).putFloat(fog.y).putFloat(fog.z).putFloat(0f));
         } catch (RuntimeException | LinkageError e) {
             values = null;
             fail(e);
@@ -87,7 +80,9 @@ public final class Clouds {
         drawing = false;
         if (!inUse() || values == null || EndVeilRenderer.shaderPackInUse()) return vanilla;
         RenderPipeline chosen = CloudPipelines.choose(vanilla, light, cull);
-        drawing = chosen != vanilla;
+        if (chosen == vanilla) return vanilla;
+        Compat.working(chosen);
+        drawing = true;
         return chosen;
     }
 

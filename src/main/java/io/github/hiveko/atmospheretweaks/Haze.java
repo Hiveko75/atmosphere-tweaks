@@ -204,7 +204,7 @@ final class Haze {
             kind = placed(kind, kind(level.getBiome(probe)));
             if (kind == null) return;
         }
-        int light = level.isOutsideBuildHeight(probe) ? LightCoordsUtil.pack(0, 15) : LightCoordsUtil.getLightCoords(level, probe);
+        int light = level.isOutsideBuildHeight(probe) ? LightCoordsUtil.pack(0, 15) : Compat.light(level, probe);
         // The resource pack gives a puff the same rise twice, where it is started and in the kind of particle.
         SpawnWork.write(kind.batch(result), look, x, y, z, drift(), kind.where == Where.MIST ? 0 : 0.002, drift(), kind.size,
             kind.red, kind.green, kind.blue, kind.number, light, kind.aspect(), LIFE);

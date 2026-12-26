@@ -3,25 +3,18 @@ package io.github.hiveko.atmospheretweaks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.Reader;
 import java.lang.reflect.Method;
-import java.util.Objects;
 import java.util.Set;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -86,8 +79,7 @@ public final class EndVeilRenderer {
     private static void uploadStars(int[] entries) {
         int height = EndVeilStars.height(entries.length);
         GpuDevice device = RenderSystem.getDevice();
-        starTexture = device.createTexture(() -> "End Veil stars", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-            GpuFormat.RGBA8_UNORM, EndVeilStars.WIDTH, height, 1, 1);
+        starTexture = Compat.texture("End Veil stars", EndVeilStars.WIDTH, height);
         starView = device.createTextureView(starTexture);
         try (NativeImage image = new NativeImage(EndVeilStars.WIDTH, height, true)) {
             for (int i = 0; i < entries.length; i++) {
@@ -115,23 +107,8 @@ public final class EndVeilRenderer {
     }
 
     private static final class PipelineHolder {
-        private static final Identifier SHADER = Identifier.parse("atmosphere-tweaks:core/end_veil");
-        private static final RenderPipeline INSTANCE = builder("atmosphere-tweaks:pipeline/end_veil").build();
-        private static final RenderPipeline STAR_TEXTURE_INSTANCE =
-            builder("atmosphere-tweaks:pipeline/end_veil_star_texture").withShaderDefine(STAR_TEXTURE).build();
-
-        private static RenderPipeline.Builder builder(String location) {
-            return Compat.globals()
-                .withLocation(Identifier.parse(location))
-                .withVertexShader(SHADER)
-                .withFragmentShader(SHADER)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS);
-        }
+        private static final RenderPipeline INSTANCE = Pipelines.endVeil("end_veil", null);
+        private static final RenderPipeline STAR_TEXTURE_INSTANCE = Pipelines.endVeil("end_veil_star_texture", STAR_TEXTURE);
     }
 
     /** Called only by SkyRenderer.renderEndSky. Don't replace another mod's alternative shader. */
@@ -143,14 +120,16 @@ public final class EndVeilRenderer {
         if (RenderSystem.getGlobalSettingsUniform() == null) return vanilla;
         if (!compatible(vanilla)) return vanilla;
         if (AtmosphereTweaks.settings().endVeilStarTables) {
+            RenderPipeline tables = Compat.working(pipeline());
             drawingVeil = true;
-            return pipeline();
+            return tables;
         }
         // Without the picture the game's own sky is drawn, not the tables: the picture is there to avoid them.
         if (starView == null) return vanilla;
+        RenderPipeline picture = Compat.working(starTexturePipeline());
         drawingWithStarTexture = true;
         drawingVeil = true;
-        return starTexturePipeline();
+        return picture;
     }
 
     /**
@@ -176,10 +155,24 @@ public final class EndVeilRenderer {
         if (!drawingVeil || flashFailed || !(flashIntensity > 1.0e-5f) || !AtmosphereTweaks.settings().endFlashInVeil) return game;
         Vector3f flash = flashDirection(flashXAngle, flashYAngle).mul(Math.min(1f, flashIntensity));
         // What the game wrote for this draw (DynamicGpuData.writeTransform(Matrix4f)), plus the offset.
-        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(),
+        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(Compat.modelView(),
             new Vector4f(1f, 1f, 1f, 1f), flash, new Matrix4f());
         flashInVeil = true;
         return slice;
+    }
+
+    /**
+     * The same where the values have to be there before the pipeline is chosen (26.2 and older): first finds out whether
+     * End Veil will draw in place of this pipeline of the game's.
+     */
+    public static GpuBufferSlice transformsAhead(GpuBufferSlice game, RenderPipeline vanilla) {
+        select(vanilla);
+        return transforms(game);
+    }
+
+    /** The pipeline was not exchanged after all, so the game's flash picture is wanted. */
+    public static void withoutVeil() {
+        flashInVeil = false;
     }
 
     /** The game draws its own flash picture from now on, until a resource reload. */
@@ -224,20 +217,7 @@ public final class EndVeilRenderer {
     /** Do not substitute for a pipeline whose shader, layout or render state another mod has changed. */
     static boolean compatible(RenderPipeline vanilla) {
         if (!Compat.uses(vanilla, VANILLA_SHADER)) return false;
-        RenderPipeline veil = pipeline();
-        // 26.3 keeps the groups in an order that differs from one start of the game to the next.
-        if (!Set.copyOf(veil.getBindGroupLayouts()).equals(Set.copyOf(vanilla.getBindGroupLayouts())) ||
-            !veil.getVertexFormatBindings().equals(vanilla.getVertexFormatBindings()) ||
-            veil.getPrimitiveTopology() != vanilla.getPrimitiveTopology() ||
-            !Objects.equals(veil.getDepthStencilState(), vanilla.getDepthStencilState()) ||
-            veil.getPolygonMode() != vanilla.getPolygonMode() || veil.isCull() != vanilla.isCull() ||
-            veil.pushConstantSize() != vanilla.pushConstantSize() ||
-            !veil.getShaderDefines().equals(vanilla.getShaderDefines()) ||
-            veil.getColorTargetStates().size() != vanilla.getColorTargetStates().size()) return false;
-        for (int i = 0; i < veil.getColorTargetStates().size(); i++) {
-            if (!veil.getColorTargetStates().get(i).equals(vanilla.getColorTargetStates().get(i))) return false;
-        }
-        return true;
+        return Compat.sameState(pipeline(), vanilla);
     }
 
     /** Suppress further attempts until a resource reload, rather than repeatedly failing the End sky draw. */

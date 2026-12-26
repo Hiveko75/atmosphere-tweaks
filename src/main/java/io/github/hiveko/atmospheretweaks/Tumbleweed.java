@@ -8,10 +8,8 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleLimit;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -149,8 +147,7 @@ final class Tumbleweed extends SingleQuadParticle {
         sentX = xd;
         sentY = yd;
         sentZ = zd;
-        Vec3 moved = Entity.collideBoundingBox(CollisionContext.positionContext(y), new Vec3(xd, yd, zd),
-            getBoundingBox(), level, List.of());
+        Vec3 moved = Compat.collide(new Vec3(xd, yd, zd), getBoundingBox(), level, y);
         if (moved.x != 0 || moved.y != 0 || moved.z != 0) {
             setBoundingBox(getBoundingBox().move(moved.x, moved.y, moved.z));
             setLocationFromBoundingbox();

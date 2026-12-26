@@ -1,6 +1,5 @@
 package io.github.hiveko.atmospheretweaks;
 
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
@@ -17,7 +16,7 @@ record Air(float storm, float thunder, double windX, double windZ, double time) 
      * Atmosphere resource pack's numbers were tuned.
      */
     static double noise(double x, double y) {
-        return NOISE.get(x * 2, y * 2);
+        return Compat.noise(NOISE, x * 2, y * 2);
     }
 
     /**

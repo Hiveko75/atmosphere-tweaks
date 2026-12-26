@@ -11,9 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -215,7 +213,7 @@ abstract class Grain extends SingleQuadParticle {
 
     /** The game's own answer, for shapes that are not full blocks. */
     private Vec3 byTheGame(double xa, double ya, double za) {
-        return Entity.collideBoundingBox(CollisionContext.positionContext(y), new Vec3(xa, ya, za), getBoundingBox(), level, List.of());
+        return Compat.collide(new Vec3(xa, ya, za), getBoundingBox(), level, y);
     }
 
     /** The grain's box around its place now. The one the game keeps for a particle is not kept up to date. */
@@ -227,7 +225,7 @@ abstract class Grain extends SingleQuadParticle {
 
     /** The light at the grain's place. Its own method because the checks run without a world. */
     int lookUpLight() {
-        return LightCoordsUtil.getLightCoords(level, BlockPos.containing(x, y, z));
+        return Compat.light(level, BlockPos.containing(x, y, z));
     }
 
     @Override

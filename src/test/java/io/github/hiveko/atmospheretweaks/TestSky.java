@@ -195,9 +195,9 @@ public final class TestSky {
         }
         assert angles[2] < 12f : "plains by day without the tint stays low: " + angles[2];
         // No clouds where the game has none: a fully transparent cloud colour is left alone (the End, the Nether).
-        assert Sky.noClouds(new org.joml.Vector4f(1f, 1f, 1f, 0f)) && Sky.noClouds(new org.joml.Vector4f(0f, 0f, 0f, 0f));
-        assert !Sky.noClouds(new org.joml.Vector4f(1f, 1f, 1f, 1f)) && !Sky.noClouds(new org.joml.Vector4f(1f, 1f, 1f, 0.01f));
-        assert !Sky.noClouds(Float.valueOf(0f)) && !Sky.noClouds(new org.joml.Vector3f(0f, 0f, 0f));
+        assert Sky.noClouds(GameSide.colour(1f, 1f, 1f, 0f)) && Sky.noClouds(GameSide.colour(0f, 0f, 0f, 0f));
+        assert !Sky.noClouds(GameSide.colour(1f, 1f, 1f, 1f)) && !Sky.noClouds(GameSide.colour(1f, 1f, 1f, 0.01f));
+        assert !Sky.noClouds(Float.valueOf(0f)) && !Sky.noClouds(GameSide.colour(0f, 0f, 0f, 1f));
         ringMesh();
         ringPipeline(args);
 
@@ -298,21 +298,11 @@ public final class TestSky {
     private static void ringPipeline(String[] args) throws Exception {
         var game = GameSide.sunset();
         var ring = HazeRing.pipeline();
-        assert game.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLE_FAN;
-        assert ring.getPrimitiveTopology() == com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES;
-        assert ring.getLocation().toString().equals("atmosphere-tweaks:pipeline/haze_ring") : ring.getLocation();
-        var fragment = com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT;
-        assert ring.getShaders().get(fragment).equals(game.getShaders().get(fragment)) && ring.getShaders().size() == 2 : ring.getShaders();
-        assert ring.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX).toString().equals("atmosphere-tweaks:core/haze_ring");
-        assert ring.getShaderDefines().equals(game.getShaderDefines());
-        assert java.util.Set.copyOf(ring.getBindGroupLayouts()).equals(java.util.Set.copyOf(game.getBindGroupLayouts()));
-        assert ring.getVertexFormatBindings().equals(game.getVertexFormatBindings());
-        // Compared as text: the game's blend descriptions print their parts but are not equal to their like.
-        assert ring.getColorTargetStates().toString().equals(game.getColorTargetStates().toString())
-            : ring.getColorTargetStates() + " " + game.getColorTargetStates();
-        assert java.util.Objects.equals(ring.getDepthStencilState(), game.getDepthStencilState());
-        assert ring.isCull() == game.isCull() && ring.getPolygonMode() == game.getPolygonMode();
-        assert ring.wantsDepthTexture() == game.wantsDepthTexture() && ring.pushConstantSize() == game.pushConstantSize();
+        var theirs = GameSide.parts(game);
+        var ours = GameSide.parts(ring);
+        assert theirs.get("primitive").equals("TRIANGLE_FAN") && ours.get("primitive").equals("TRIANGLES") : theirs + " " + ours;
+        assert ours.get("name").equals("atmosphere-tweaks:pipeline/haze_ring") && ours.get("vertex").equals("atmosphere-tweaks:core/haze_ring") : ours;
+        assert GameSide.differences(theirs, ours).equals(java.util.Set.of("name", "vertex", "primitive")) : theirs + "\n" + ours;
         if (java.util.Arrays.asList(args).contains("--shaders")) {
             for (boolean zeroToOne : new boolean[]{false, true}) {
                 GameSide.compile(ring, Path.of("src/main/resources"), zeroToOne,
@@ -451,16 +441,11 @@ public final class TestSky {
     private static void band(String[] args) throws Exception {
         var game = GameSide.skyDisc();
         var own = SkyBand.pipeline();
-        for (var id : game.getShaders().values()) assert id.toString().equals("minecraft:core/sky") : id;
-        for (var id : own.getShaders().values()) assert id.toString().equals("atmosphere-tweaks:core/sky_band") : id;
-        assert own.getPrimitiveTopology() == game.getPrimitiveTopology();
-        assert own.getShaderDefines().equals(game.getShaderDefines());
-        assert java.util.Set.copyOf(own.getBindGroupLayouts()).equals(java.util.Set.copyOf(game.getBindGroupLayouts()));
-        assert own.getVertexFormatBindings().equals(game.getVertexFormatBindings());
-        assert own.getColorTargetStates().equals(game.getColorTargetStates());
-        assert java.util.Objects.equals(own.getDepthStencilState(), game.getDepthStencilState());
-        assert own.isCull() == game.isCull() && own.getPolygonMode() == game.getPolygonMode();
-        assert own.wantsDepthTexture() == game.wantsDepthTexture() && own.pushConstantSize() == game.pushConstantSize();
+        var theirs = GameSide.parts(game);
+        var ours = GameSide.parts(own);
+        assert theirs.get("vertex").equals("minecraft:core/sky") && theirs.get("fragment").equals("minecraft:core/sky") : theirs;
+        assert ours.get("vertex").equals("atmosphere-tweaks:core/sky_band") && ours.get("fragment").equals("atmosphere-tweaks:core/sky_band") : ours;
+        assert GameSide.differences(theirs, ours).equals(java.util.Set.of("name", "vertex", "fragment")) : theirs + "\n" + ours;
         // Switched off, or not switched on yet: the game's.
         assert SkyBand.select(game) == game && SkyBand.offset() == null;
         if (java.util.Arrays.asList(args).contains("--shaders")) {
@@ -550,20 +535,8 @@ public final class TestSky {
      */
     private static void stars() throws Exception {
         java.nio.ByteBuffer[] game = {null};
-        var device = (com.mojang.renderpearl.api.device.GpuDevice) java.lang.reflect.Proxy.newProxyInstance(TestSky.class.getClassLoader(),
-            new Class<?>[]{com.mojang.renderpearl.api.device.GpuDevice.class}, (proxy, method, parameters) -> {
-                if (method.getName().equals("createBuffer") && parameters[2] instanceof java.nio.ByteBuffer data) {
-                    game[0] = java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip();
-                    return null;
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
-        var field = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("DEVICE");
-        field.setAccessible(true);
-        Object before = field.get(null);
-        field.set(null, device);
         int gameIndices;
-        try {
+        try (var card = GameSide.standIn(data -> game[0] = java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip())) {
             var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
             unsafeField.setAccessible(true);
             Object renderer = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(net.minecraft.client.renderer.SkyRenderer.class);
@@ -573,8 +546,6 @@ public final class TestSky {
             var count = net.minecraft.client.renderer.SkyRenderer.class.getDeclaredField("starIndexCount");
             count.setAccessible(true);
             gameIndices = count.getInt(renderer);
-        } finally {
-            field.set(null, before);
         }
         assert game[0] != null && gameIndices > 0;
         java.nio.ByteBuffer same = field(1500, 1f), own = field(Stars.ROLLS, Stars.SIZE);

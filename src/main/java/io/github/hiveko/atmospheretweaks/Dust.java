@@ -35,12 +35,12 @@ final class Dust {
         SOURCES.put(Blocks.RED_SAND, new Source(0.288f, 0.56f, 0.745f, 0.439f, 0.275f, false, true));
         SOURCES.put(Blocks.COARSE_DIRT, new Source(0.23f, 0.448f, 0.69f, 0.549f, 0.376f, false, false));
         terracotta(Blocks.TERRACOTTA, 0.659f, 0.431f, 0.322f);
-        terracotta(Blocks.DYED_TERRACOTTA.white(), 0.804f, 0.706f, 0.627f);
-        terracotta(Blocks.DYED_TERRACOTTA.lightGray(), 0.627f, 0.525f, 0.478f);
-        terracotta(Blocks.DYED_TERRACOTTA.brown(), 0.486f, 0.361f, 0.275f);
-        terracotta(Blocks.DYED_TERRACOTTA.red(), 0.627f, 0.345f, 0.275f);
-        terracotta(Blocks.DYED_TERRACOTTA.orange(), 0.69f, 0.408f, 0.243f);
-        terracotta(Blocks.DYED_TERRACOTTA.yellow(), 0.745f, 0.573f, 0.314f);
+        terracotta(Compat.block("white_terracotta"), 0.804f, 0.706f, 0.627f);
+        terracotta(Compat.block("light_gray_terracotta"), 0.627f, 0.525f, 0.478f);
+        terracotta(Compat.block("brown_terracotta"), 0.486f, 0.361f, 0.275f);
+        terracotta(Compat.block("red_terracotta"), 0.627f, 0.345f, 0.275f);
+        terracotta(Compat.block("orange_terracotta"), 0.69f, 0.408f, 0.243f);
+        terracotta(Compat.block("yellow_terracotta"), 0.745f, 0.573f, 0.314f);
         SOURCES.put(Blocks.GRASS_BLOCK, new Source(0.13f, 0.252f, 0.722f, 0.596f, 0.384f, true, false));
     }
 

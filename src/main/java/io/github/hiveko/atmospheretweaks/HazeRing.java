@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -14,13 +15,9 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -90,22 +87,8 @@ public final class HazeRing {
         return PipelineHolder.INSTANCE;
     }
 
-    /**
-     * The game's pipeline for the sunrise glow ({@code RenderPipelines.sky}, SUNRISE_SUNSET, read in 26.4.1) with
-     * two differences: a list of triangles in place of a triangle fan, so that a whole band is one draw call, and a
-     * vertex shader that sets the heights.
-     */
     private static final class PipelineHolder {
-        private static final RenderPipeline INSTANCE = Compat.globals()
-            .withLocation(Identifier.parse("atmosphere-tweaks:pipeline/haze_ring"))
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-            .withVertexShader(Identifier.parse("atmosphere-tweaks:core/haze_ring"))
-            .withFragmentShader("core/position_color")
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .build();
+        private static final RenderPipeline INSTANCE = Pipelines.hazeRing();
     }
 
     /** The fog colour, the time, the weather and the biome of this frame. */
@@ -141,9 +124,49 @@ public final class HazeRing {
      * colour the game hands to its own sky drawing.
      */
     public static void draw(RenderPass pass, float sunAngle, Vector4f fogColor) {
-        if (fogColor == null || !wanted() || EndVeilRenderer.shaderPackInUse()) return;
+        List<Band> bands = plan(sunAngle, fogColor);
+        if (!bands.isEmpty()) paint(pass, bands);
+    }
+
+    /** The same where each part of the sky has a pass of its own (26.2 and older): this one adds the ring's. */
+    public static void draw(RenderTarget target, float sunAngle, Vector4f fogColor) {
+        // The values are written before the pass is open; inside one those versions refuse it.
+        List<Band> bands = plan(sunAngle, fogColor);
+        if (bands.isEmpty()) return;
+        try (RenderPass pass = Compat.pass(RenderSystem.getDevice().createCommandEncoder(), "Atmosphere Tweaks haze ring", target)) {
+            paint(pass, bands);
+        }
+    }
+
+    /** A band to draw: its mesh and its values. */
+    private record Band(GpuBuffer mesh, GpuBufferSlice values) {}
+
+    private static void paint(RenderPass pass, List<Band> bands) {
+        try {
+            pass.pushDebugGroup(() -> "Atmosphere Tweaks haze ring");
+            Compat.use(pass, pipeline());
+            RenderSystem.bindDefaultUniforms(pass);
+            for (Band band : bands) {
+                pass.setUniform("DynamicTransforms", band.values);
+                Compat.triangles(pass, band.mesh, BAND_VERTICES);
+            }
+            pass.popDebugGroup();
+        } catch (RuntimeException e) {
+            fail(e);
+        }
+    }
+
+    private static void fail(RuntimeException e) {
+        failed = true;
+        AtmosphereTweaks.LOG.error("The haze ring could not be drawn; it is off until the game restarts", e);
+    }
+
+    /** What there is to draw on this frame; nothing while the ring is off or not to be seen. */
+    private static List<Band> plan(float sunAngle, Vector4f fogColor) {
+        List<Band> bands = new ArrayList<>(4);
+        if (fogColor == null || !wanted() || EndVeilRenderer.shaderPackInUse()) return bands;
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return;
+        if (client.level == null) return bands;
         try {
             frame(client.gameRenderer.mainCamera(), client.level, fogColor);
             long now = System.nanoTime();
@@ -161,22 +184,19 @@ public final class HazeRing {
 
             boolean drawRing = STATE.strength > 0.003f;
             ringDrawnAt = drawRing ? now : 0;
-            if (!drawRing) return;
+            if (!drawRing) return bands;
             if (bandUp == null) build();
 
             // The meshes' +x is the sun's side: the east (+x) at sunrise, the west at sunset.
-            Matrix4f base = RenderSystem.getModelViewMatrixCopy().scale(RADIUS);
+            Matrix4f base = Compat.modelView().scale(RADIUS);
             if (SkyBand.sunSide(dayTicks) < 0f) base.rotateY((float) Math.PI);
-            pass.pushDebugGroup(() -> "Atmosphere Tweaks haze ring");
-            Compat.use(pass, pipeline());
-            RenderSystem.bindDefaultUniforms(pass);
             float[] angles = STATE.ringAngles();
             float middle = tan(angles[1]);
             Vector3f below = new Vector3f(angles[0], angles[0], middle);
             Vector3f above = new Vector3f(angles[2], STATE.topAwayAngle(), middle);
             Vector4f color = new Vector4f(STATE.r, STATE.g, STATE.b, STATE.strength);
-            band(pass, bandUp, base, below, 0f, color);
-            band(pass, bandDown, base, above, STATE.red, color);
+            bands.add(band(bandUp, base, below, 0f, color));
+            bands.add(band(bandDown, base, above, STATE.red, color));
             // Twilight: the ring turned towards the twilight colour, fully towards the sun and less and less away from it.
             HazeSettings.Tint twilight = settings.twilight;
             float glow = twilight == null ? 0f : twilight.at(dayTicks);
@@ -187,15 +207,15 @@ public final class HazeRing {
                     Vector4f tint = new Vector4f(((twilight.color >> 16) & 255) / 255f,
                             ((twilight.color >> 8) & 255) / 255f, (twilight.color & 255) / 255f,
                             amount * Math.min(1f, STATE.strength));
-                    band(pass, sideUp, base, below, 0f, tint);
-                    band(pass, sideDown, base, above, STATE.red, tint);
+                    bands.add(band(sideUp, base, below, 0f, tint));
+                    bands.add(band(sideDown, base, above, STATE.red, tint));
                 }
             }
-            pass.popDebugGroup();
         } catch (RuntimeException e) {
-            failed = true;
-            AtmosphereTweaks.LOG.error("The haze ring could not be drawn; it is off until the game restarts", e);
+            fail(e);
+            bands.clear();
         }
+        return bands;
     }
 
     private static long ringDrawnAt;
@@ -211,14 +231,11 @@ public final class HazeRing {
     }
 
     /**
-     * One band, in one draw call. {@code heights}: what the vertex shader reads from the model offset; {@code byAngle}:
+     * One band, drawn in one call. {@code heights}: what the vertex shader reads from the model offset; {@code byAngle}:
      * how far the opacity fades by angle (0 to 1), handed over in the texture matrix, which this draw does not use otherwise.
      */
-    private static void band(RenderPass pass, GpuBuffer buffer, Matrix4f base, Vector3f heights, float byAngle, Vector4f color) {
-        GpuBufferSlice slice = RenderSystem.getDynamicUniforms().writeTransform(base, color, heights, new Matrix4f().m30(byAngle));
-        pass.setUniform("DynamicTransforms", slice);
-        pass.setVertexBuffer(0, buffer.slice());
-        pass.draw(BAND_VERTICES, 1, 0, 0);
+    private static Band band(GpuBuffer buffer, Matrix4f base, Vector3f heights, float byAngle, Vector4f color) {
+        return new Band(buffer, RenderSystem.getDynamicUniforms().writeTransform(base, color, heights, new Matrix4f().m30(byAngle)));
     }
 
     private static float tan(float degrees) {
@@ -299,7 +316,7 @@ public final class HazeRing {
     private static GpuBuffer band(boolean up, boolean oneSide) {
         float[] corners = corners(up, oneSide);
         try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(BAND_VERTICES * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
-            BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            BufferBuilder builder = Compat.triangles(bytes, DefaultVertexFormat.POSITION_COLOR);
             for (int corner : triangleList()) {
                 int at = corner * 4;
                 builder.addVertex(corners[at], corners[at + 1], corners[at + 2]).setColor(ARGB.white(corners[at + 3]));

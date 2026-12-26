@@ -75,7 +75,7 @@ public class Build {
         }
         Files.writeString(out.resolve("classpath.txt"),cp.toString());
         compile(classes,"src/main/java","platform/mc26.4/java");
-        compile(tests,"src/test/java","platform/mc26.4/test");
+        compile(tests,"src/test/java","platform/renderpearl/test","platform/mc26.4/test");
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestDust"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestEndVeil"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestHaze"));

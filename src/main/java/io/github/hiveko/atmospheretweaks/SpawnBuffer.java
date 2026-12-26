@@ -1,7 +1,6 @@
 package io.github.hiveko.atmospheretweaks;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import org.lwjgl.system.MemoryUtil;
@@ -12,12 +11,10 @@ import java.util.function.Consumer;
 /**
  * A buffer on the graphics card that holds one or more rings of spawns ({@link SpawnStore}) and stays there. A tick
  * sends only its new spawns; they go through the game's own copy command, which keeps the order with the frames that
- * still read the buffer. The shader reads it as a buffer of texels, each four 32-bit numbers ({@link #FORMAT}), the
+ * still read the buffer. The shader reads it as a buffer of texels, each four 32-bit numbers ({@link Pipelines}), the
  * same kind the game's terrain shader reads its vertices from. Render thread only.
  */
 final class SpawnBuffer {
-    /** What a texel is: four unsigned 32-bit numbers. Floats are stored bit for bit. */
-    static final GpuFormat FORMAT = GpuFormat.RGBA32_UINT;
     static final int TEXEL_BYTES = 16;
     static final int SPAWN_TEXELS = SpawnStore.RECORD * Float.BYTES / TEXEL_BYTES;
 
