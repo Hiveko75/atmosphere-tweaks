@@ -40,6 +40,11 @@ final class Benchmark {
         return s;
     }
 
+    /** The world is held by /tick freeze: the test waits, and the time until it goes on is no frame time. */
+    void hold() {
+        if (!done()) samples[leg()].hold();
+    }
+
     String[] results() {
         String[] result = new String[DUST.length];
         for (int i = 0; i < result.length; i++) result[i] = samples[i].summary(i);
@@ -58,6 +63,10 @@ final class Benchmark {
                 frames[n++] = now - previous;
             }
             previous = now;
+        }
+
+        synchronized void hold() {
+            previous = 0;
         }
 
         private static double percentile(long[] sorted, double q) {

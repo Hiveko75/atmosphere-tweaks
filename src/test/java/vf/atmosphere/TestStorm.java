@@ -348,7 +348,21 @@ public final class TestStorm {
         assert store.version == 2 && store.time(60) == 0;
         assert store.open.data[SpawnStore.RECORD] == 0.5f - 600 && store.open.data[SpawnStore.RECORD + 1] == -6;
         assert store.open.data[SpawnStore.RECORD + SpawnStore.BORN] == -30 : "30 ticks old";
+        // The world held by /tick freeze: the count of ticks stands, so every tick draws the same.
+        SpawnStore.Packet held = store.packet(80);
+        for (int i = 0; i < 1000; i++) assert store.packet(80).equals(held) && held.open().count() == 2 : "held";
+        assert store.packet(81).now() == held.now() + 1 && store.packet(81).open().count() == 2 : "goes on where it stood";
         assert store.packet(129).open().count() == 2 && store.packet(130).open().count() == 0;
+        // The test of frame times waits too: 7 and 9 ms count, the 50 seconds in between do not.
+        Benchmark waits = new Benchmark();
+        for (int i = 0; i < Benchmark.WARM; i++) assert waits.record(1, 1, 0) == null;
+        Benchmark.Sample sample = waits.record(1, 1, 0);
+        sample.frame(1_000_000L);
+        sample.frame(8_000_000L);
+        waits.hold();
+        sample.frame(50_000_000_000L);
+        sample.frame(50_009_000_000L);
+        assert waits.record(1, 1, 0) == sample && waits.results()[0].contains("7.00/9.00/9.00 ms") && waits.results()[0].endsWith("| 2 frames") : waits.results()[0];
         store.follow(1600 + SpawnStore.REACH, 70, -2001, 200);
         assert store.version == 2 : "near enough";
         // A puff's lifetime is the last number of its record. A kind that is switched off is gone at once.

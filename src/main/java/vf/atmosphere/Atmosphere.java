@@ -62,7 +62,7 @@ public final class Atmosphere implements ClientModInitializer {
     private static final Settings settings = new Settings();
     private final SpawnWork work = new SpawnWork();
     private SpawnStore store = new SpawnStore();
-    /** Counts the ticks that were not paused. */
+    /** Counts the ticks in which the world ran: not paused and not held by /tick freeze. */
     private long ticks;
     private long background;
     private boolean missingWarned;
@@ -277,16 +277,20 @@ public final class Atmosphere implements ClientModInitializer {
             benchmark = null;
         }
         boolean on = !packDraws && (benchmark != null ? benchmark.dust() : settings.sandstorm);
+        // While /tick freeze holds the world, the game's rain and particles stand still; so does all this. The count of
+        // ticks stands, nothing starts, and a finished search waits. /tick step lets single ticks through.
+        boolean runs = level.tickRateManager().runsNormally();
         long begin = System.nanoTime();
-        ticks++;
+        if (runs) ticks++;
         Air now = Air.at(level.getGameTime(), level.getRainLevel(1f), level.getThunderLevel(1f));
         air = now;
         viewer = client.player.position();
         // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own.
         SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.DRAW.ready() ? NO_HAZE
             : new SpawnWork.HazeKinds(settings.netherHaze, settings.endHaze, settings.overworldHaze);
-        SpawnStore.Packet spawns = packDraws ? null : spawns(client, level, now, on, haze);
-        Benchmark.Sample sample = benchmark == null ? null
+        SpawnStore.Packet spawns = packDraws ? null : spawns(client, level, now, on, haze, runs);
+        if (benchmark != null && !runs) benchmark.hold();
+        Benchmark.Sample sample = benchmark == null || !runs ? null
             : benchmark.record(System.nanoTime() - begin, background, spawns == null ? 0 : spawns.open().count() + spawns.sheltered().count());
         frame = spawns == null && sample == null ? null : new Frame(spawns, sample);
     }
@@ -294,10 +298,10 @@ public final class Atmosphere implements ClientModInitializer {
     private static final SpawnWork.HazeKinds NO_HAZE = new SpawnWork.HazeKinds(false, false, false);
 
     /**
-     * A tick's share of the work: takes what the background search has found, makes the game's particles from it,
-     * hands the rest to the store, and starts the next search. Returns what there is to draw, or null.
+     * What there is to draw in this tick, or null. While the world is held (runs is false) that is what was there
+     * before, at the same moment of its flight.
      */
-    private SpawnStore.Packet spawns(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze) {
+    private SpawnStore.Packet spawns(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze, boolean runs) {
         // What is switched off is gone at once. Grains already handed to the game's particle engine run out by themselves.
         if (!dust) {
             store.open.clear();
@@ -309,7 +313,16 @@ public final class Atmosphere implements ClientModInitializer {
             store.mist.clear();
         }
         if (!Water.rainRings()) store.rings.clear();
+        if (runs) advance(client, level, now, dust, haze);
+        SpawnStore.Packet packet = store.packet(ticks);
+        return packet.isEmpty() ? null : packet;
+    }
 
+    /**
+     * A tick's share of the work: takes what the background search has found, makes the game's particles from it,
+     * hands the rest to the store, and starts the next search.
+     */
+    private void advance(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze) {
         SpawnWork.Result result = work.take();
         background = result == null ? 0 : result.nanos;
         if (result != null) {
@@ -342,8 +355,6 @@ public final class Atmosphere implements ClientModInitializer {
                 now.thunder() > 0.5f, client.getSoundManager().getSoundEvent(GroundEmitter.SOFT_WIND) != null
                     && client.getSoundManager().getSoundEvent(GroundEmitter.STRONG_WIND) != null));
         }
-        SpawnStore.Packet packet = store.packet(ticks);
-        return packet.isEmpty() ? null : packet;
     }
 
     /** The pictures for new particles from the game's atlases, or null while the atlas lacks the mod's. */

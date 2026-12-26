@@ -568,6 +568,19 @@ Times for one tick in a test world of real chunks, without the game, on the Linu
 | End haze, client thread | 0.15 ms | 0.001 ms, and 0.06 ms in the background |
 | Rain on a sea, client thread | 0.15 ms, and 1,220 rings to tick and to put together on every frame | 0.002 ms, and 0.07 ms in the background |
 
+## /tick freeze (26 December 2026, after test build 19)
+
+While `/tick freeze` holds the world, the game's falling rain, its splashes and its particles stand still (read in the
+26.4.1 classes: the rain goes by the world's game time, the partial tick stays at 1, the weather tick and the particle
+engine are left out). The mod went on: dust, haze and rain rings flew, and storm grains, ground grains and tumbleweeds
+waited in the particle engine's queue and came all at once afterwards. Now the mod's count of ticks stands as well and
+nothing new starts, so everything goes on from where it was. `/tick step` moves it tick by tick. The dust,
+or all haze, still goes at once when it is switched off in the settings; grains already in the air stay. `/atmosphere
+test` waits.
+
+What the resource pack does with `/tick freeze` is not known. `TestStorm` checks the standing clock of the store and
+the waiting frame time test; **not tried in the game yet.**
+
 ## RTX 5090, Minecraft 26.4.1
 
 Ran the client with Fabric Loader 0.20.1, Fabric API 0.170.0+26.4.1, Sodium 0.9.4 and AsyncParticles 26.4.2.0 on Windows, NVIDIA driver 621.47. An isolated test client created a fresh flat world for each run. No Iris, Polytone, custom shader pack or full modpack was loaded. The offline test profile logged expected account and Realms errors.
