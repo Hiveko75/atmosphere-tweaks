@@ -167,6 +167,13 @@ the rain itself, the mod leaves those three to it and does not show their switch
 If Polytone is installed and the Atmosphere resource pack with its own storm is loaded, the mod leaves dust, haze,
 rain rings and colours to the pack, so nothing is drawn twice.
 
+Another mod can have the Nether haze, the End haze, the Overworld haze (with its low mist) or the rain rings left out
+for the moment, through the class `io.github.hiveko.atmospheretweaks.api.Parts`. Modpack Patches does that while an
+Iris shader pack is on, by its rules for shader packs (`shaders.hidden_particles` and
+`shaders.hidden_particles_by_pack` in `config/modpack-patches.properties`, with the names of the resource pack's
+particles, `vf_atmosphere:nether_haze` and so on). While the rain rings are left out, the game's own rain drops on
+water are back. Without such a mod nothing is left out.
+
 For the test, stand outdoors in a desert during a thunderstorm and keep the camera still. Each of the four parts
 lasts 15 seconds; the first 3 seconds of each are left out. Frame times are the intervals between the game's world
 render calls and include the whole game. "Own tick work" is this mod's work on the client tick, "background" its

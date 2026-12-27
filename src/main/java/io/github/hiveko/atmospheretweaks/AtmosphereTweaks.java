@@ -1,5 +1,6 @@
 package io.github.hiveko.atmospheretweaks;
 
+import io.github.hiveko.atmospheretweaks.api.Parts;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -261,9 +262,12 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         Air now = Air.at(level.getGameTime(), level.getRainLevel(1f), level.getThunderLevel(1f));
         air = now;
         viewer = client.player.position();
-        // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own.
+        // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own. Another
+        // mod may leave a kind out for now (api.Parts), for example while a shader pack has its own haze.
         SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.DRAW.ready() ? NO_HAZE
-            : new SpawnWork.HazeKinds(settings.netherHaze, settings.endHaze, settings.overworldHaze);
+            : new SpawnWork.HazeKinds(settings.netherHaze && !Parts.leftOut(Parts.NETHER_HAZE),
+                settings.endHaze && !Parts.leftOut(Parts.END_HAZE),
+                settings.overworldHaze && !Parts.leftOut(Parts.OVERWORLD_HAZE));
         SpawnStore.Packet spawns = packDraws ? null : spawns(client, level, now, on, haze, runs);
         if (benchmark != null && !runs) benchmark.hold();
         Benchmark.Sample sample = benchmark == null || !runs ? null

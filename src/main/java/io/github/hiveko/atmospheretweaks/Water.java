@@ -1,5 +1,6 @@
 package io.github.hiveko.atmospheretweaks;
 
+import io.github.hiveko.atmospheretweaks.api.Parts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
@@ -68,8 +69,9 @@ public final class Water {
         sprites = complete ? new Sprites(drops, bubble, new Frames(pops)) : null;
     }
 
+    /** True while rain rings are made: switched on, and not left out by another mod for the moment (api.Parts). */
     static boolean rainRings() {
-        return rainRings;
+        return rainRings && !Parts.leftOut(Parts.RAIN_RING);
     }
 
     /** The picture the game draws its falling rain from: the mod's slim streaks while "Rain look" is on. */
@@ -92,7 +94,7 @@ public final class Water {
         if (drop.getClass() != WaterDropParticle.class) return;   // not the splashes of boats and fishing
         BlockPos pos = BlockPos.containing(x, y, z);
         Sprites grey;
-        if (rainRings && !level.getFluidState(pos).isEmpty()) {
+        if (rainRings() && !level.getFluidState(pos).isEmpty()) {
             drop.scale(0f);
             drop.remove();
         } else if (rainLook && (grey = sprites) != null) {
