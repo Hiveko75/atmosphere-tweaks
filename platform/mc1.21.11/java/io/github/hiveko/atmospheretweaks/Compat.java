@@ -81,6 +81,15 @@ import java.util.function.Supplier;
 public final class Compat {
     private Compat() {}
 
+    /** Not in this version: with an Iris shader pack the dust, the haze and the rain rings are drawn as without one. */
+    static final boolean AFTER_SHADER_PACK = false;
+
+    static void keepFog() {}
+
+    static void withKeptFog(Runnable draw) {
+        draw.run();
+    }
+
     /** A pass that adds to a picture with depth. */
     static RenderPass pass(CommandEncoder encoder, String name, RenderTarget target) {
         makeCorners();

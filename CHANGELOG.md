@@ -10,8 +10,11 @@ rings, the sky, fog and cloud colours per biome, soft clouds with the sun's and 
 haze ring, black rain and the sun and moon in the rain came over from Presentation Tweaks. What each part does, the
 settings and what is different in 1.21.1 are in [README.md](README.md).
 
-File of 27 December, second build: another mod can have a haze kind or the rain rings left out for the moment
-(`api.Parts`), which Modpack Patches uses for its shader pack rules. Nothing else changed.
+File of 27 December, second build:
+- Another mod can have a haze kind or the rain rings left out for the moment (`api.Parts`), which Modpack Patches
+  uses for its shader pack rules.
+- With an Iris shader pack on Minecraft 26.1.2 and newer, the dust in the air, the haze and the rain rings are drawn
+  after the shader pack's last pass, so they show on its picture. Not tried in the game.
 
 Not on Modrinth. Only 26.4.1 has run in the game, in earlier test builds; the checks made without the game are in
 [TESTING.md](TESTING.md).

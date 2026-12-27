@@ -81,6 +81,35 @@ import java.util.function.Supplier;
 final class Compat {
     private Compat() {}
 
+    /**
+     * True where the dust, the haze and the rain rings wait for an Iris shader pack's last pass (AtmosphereTweaks
+     * .afterShaderPack): the shader pack writes its finished picture over everything drawn before that.
+     */
+    static final boolean AFTER_SHADER_PACK = true;
+
+    private static com.mojang.renderpearl.api.buffers.GpuBufferSlice keptFog;
+
+    /** Remembers the fog of the main stage for a draw later in the frame. */
+    static void keepFog() {
+        keptFog = RenderSystem.getShaderFog();
+    }
+
+    /** Runs a draw with the fog kept by keepFog, then puts back the one that was set. */
+    static void withKeptFog(Runnable draw) {
+        com.mojang.renderpearl.api.buffers.GpuBufferSlice kept = keptFog, now = RenderSystem.getShaderFog();
+        keptFog = null;
+        if (kept == null) {
+            draw.run();
+            return;
+        }
+        RenderSystem.setShaderFog(kept);
+        try {
+            draw.run();
+        } finally {
+            if (now != null) RenderSystem.setShaderFog(now);
+        }
+    }
+
     /** A pipeline that has the game's Globals block (the clock). */
     static RenderPipeline.Builder globals() {
         return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET);

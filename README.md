@@ -241,7 +241,12 @@ tick's new spawns are dropped, and after 40 failures in a row the search moves t
 
 - The light of a grain in the air, a haze puff and a rain ring is the light at the place and time where it started.
 - After a roof is built or removed it can take 8 ticks until the dust in the air is hidden or shown under it.
-- Shader packs have not been tried.
+- With an Iris shader pack (Minecraft 26.1.2 and newer): the shader pack writes its finished picture over everything
+  drawn before, so the dust in the air, the haze and the rain rings are drawn just after its last pass, on that
+  picture. Walls still hide them (the world's depth is kept), but the shader pack does not light or colour them, and
+  what is very close can lie over the hand. Written after the way Modpack Patches drew Polytone's particles on 26.3;
+  **not tried in the game on any version.** On 1.21.11 and 1.21.1 they are drawn as without a shader pack, which a
+  shader pack's picture covers.
 
 ## Minecraft versions
 

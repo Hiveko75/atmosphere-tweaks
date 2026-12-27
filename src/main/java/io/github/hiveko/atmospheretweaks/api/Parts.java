@@ -34,6 +34,15 @@ public final class Parts {
         failed = false;
     }
 
+    /**
+     * True in the versions of the mod that draw the haze, the rain rings and the dust after an Iris shader pack's last
+     * pass (Minecraft 26.1.2 and newer), so that they show on its picture. False where a shader pack's picture covers
+     * them; there it saves work to leave them all out while one is on.
+     */
+    public static boolean shownWithShaderPacks() {
+        return io.github.hiveko.atmospheretweaks.AtmosphereTweaks.drawsAfterShaderPack();
+    }
+
     /** True while the part is left out. A question that throws is not asked again. */
     public static boolean leftOut(String part) {
         Predicate<String> test = leftOut;

@@ -167,6 +167,44 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     public static void afterMainStage() {
         Scene scene = Compat.scene();
         if (scene == null || failed) return;
+        if (Compat.AFTER_SHADER_PACK && EndVeilRenderer.shaderPackInUse()) {
+            keptScene = scene;
+            Compat.keepFog();
+            return;
+        }
+        draw(scene);
+    }
+
+    /**
+     * The frame kept while an Iris shader pack is on. Iris builds its picture in targets of its own and writes the
+     * finished one over the game's main target when the level is done, so what is drawn at the end of the main stage
+     * would be gone. The draw waits for that moment instead (afterShaderPack).
+     */
+    private static Scene keptScene;
+
+    /** The start of a level's frame: nothing is kept from a frame that did not end. */
+    public static void levelFrameBegins() {
+        keptScene = null;
+    }
+
+    /**
+     * Just after an Iris shader pack's last pass: draws what afterMainStage kept, on the finished picture, with the
+     * fog of the main stage. The depth of the world is still in the main target, so walls hide what is behind them.
+     * The shader pack does not light or colour these draws; they look as they do without one.
+     */
+    public static void afterShaderPack() {
+        Scene scene = keptScene;
+        keptScene = null;
+        if (scene == null || failed) return;
+        Compat.withKeptFog(() -> draw(scene));
+    }
+
+    /** True in the versions where the dust, the haze and the rain rings are drawn after an Iris shader pack's last pass. */
+    public static boolean drawsAfterShaderPack() {
+        return Compat.AFTER_SHADER_PACK;
+    }
+
+    private static void draw(Scene scene) {
         try {
             SpawnStore.Packet spawns = scene.frame().spawns;
             if (spawns != null) {

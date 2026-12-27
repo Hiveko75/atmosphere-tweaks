@@ -17,7 +17,8 @@
     "RainLookMixin",
     "QuadColorAccessor",
     "SunInRainMixin",
-    "MainStageMixin"
+    "MainStageMixin",
+    "AfterShaderPackMixin"
   ],
   "injectors": {
     "defaultRequire": 1
