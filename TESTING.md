@@ -5,8 +5,8 @@ settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes
 
 ## The other Minecraft versions, 26 December 2026
 
-The source for 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.1 was written this day. **None of the five has run in the game, and
-no jar was built.** Checked without the game, on Linux:
+The source for 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.1 was written this day. **None of the five has run in the
+game.** Test build 25 of 27 December has all six jars. Checked without the game, on Linux:
 
 | Check | Result |
 | --- | --- |
@@ -16,6 +16,7 @@ no jar was built.** Checked without the game, on Linux:
 | `TestDust`, `TestWater`, `TestStorm` and `TestHooks` on 1.21.1 | pass; 32 hooks, two of them in Sodium 0.8.13 |
 | `TestDrawing` on 1.21.1: what the mod draws there, in a real OpenGL 4.5 context on Mesa's software driver | ten pipelines compile; dust, haze, rain rings, the sky disc with its band, the haze ring and End Veil are drawn without an OpenGL error and leave the game's state as it was; `gpu_upload=tick` and `frame` give the same picture, and so do `end_veil_stars=texture` and `tables`; ten of the game's shaders and Sodium's terrain shader compile with the fog of the air |
 | The colours and distances the 1.21.1 hooks hand to the game, in a desert at four times of day, dry and in a thunderstorm | the table's numbers; with the setting off the game's own values come back untouched. The blend between biomes is the game's at 500 random places |
+| The six jars of test build 25 | every hook finds its place in the game's own classes, for 1.21.11 and 1.21.1 under the names the game has there; every call into the game, Fabric and the libraries exists (5,349 to 5,584 in a jar); the files in them equal the source |
 | The pack with the settings for Atmospherics, read with each version's own code | taken as made for that version. It was only marked for 26.4 before |
 
 Found on the way and corrected in 26.4.1 too: dust, haze and rain rings did not move with view bobbing, the tilt of a

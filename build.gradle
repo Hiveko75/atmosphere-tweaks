@@ -16,6 +16,9 @@ base {
 
 apply from: 'gradle/port.gradle'
 
+// The programs in src/test need a version's own half from platform/ and are run by hand, not by Gradle.
+sourceSets.test.java.srcDirs = []
+
 repositories {
     maven {
         name = 'Modrinth'
