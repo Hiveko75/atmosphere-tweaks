@@ -59,6 +59,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     private ClientLevel world;
     private volatile Frame frame;
     private boolean packDraws;
+    private boolean atmosphericsClouds;
     private Benchmark benchmark;
     private boolean openSettings;
 
@@ -268,16 +269,25 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             packsLoaded = true;
             if (packDraws) LOG.info("The Atmosphere resource pack draws the dust and sandstorms through Polytone; the mod's dust stays off");
         }
-        if (packsLoaded) {
+        boolean refresh = packsLoaded;
+        if (refresh) {
             packsLoaded = false;
             Water.refresh(packDraws);
-            // Sky, fog and colours: not where the resource pack sets them through Polytone, and not beside Atmospherics.
-            // The clouds: not where the resource pack replaces the game's cloud shaders for Polytone.
-            Clouds.set(settings.softClouds && !packDraws, settings.cloudLight && !packDraws);
+        }
+        // Atmospherics can change its cloud setting without a resource reload or a change to our settings.
+        boolean otherClouds = level != null && !packDraws && (settings.softClouds || settings.cloudLight)
+            && AtmosphericsCompat.cloudsEnabled();
+        if (refresh || otherClouds != atmosphericsClouds) {
+            atmosphericsClouds = otherClouds;
+            boolean clouds = !packDraws && !otherClouds;
+            boolean light = settings.cloudLight && clouds;
+            Clouds.set(settings.softClouds && clouds, light);
             boolean sky = settings.skyAndFog && !packDraws && !atmosphericsInstalled();
-            Sky.choose(sky, Clouds.inUse(), settings.cloudLight && !packDraws);
-            SkyBand.set(sky);
-            Stars.set(sky);
+            Sky.choose(sky, Clouds.inUse(), light);
+            if (refresh) {
+                SkyBand.set(sky);
+                Stars.set(sky);
+            }
         }
         // In a world only: before the first resource load has finished there is no particle atlas to ask.
         if (level != null) Water.tick(client);

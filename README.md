@@ -82,6 +82,10 @@ over on the first start.
 - **Sun and moon light on the clouds.** The sun and the moon light up the clouds around them; less in rain. The
   light is part of the soft clouds, so those are used while it is on.
 
+On Minecraft 1.21.11, 26.1.2 and 26.2, Atmospherics 2.6.6 passes cloud settings to its own vertex shader.
+Replacing that shader would bypass those settings. While Atmospherics clouds are on, Atmosphere Tweaks
+pauses soft clouds and cloud lighting. Turning Atmospherics clouds off restores your choices without a restart.
+
 Not in the mod: the pack's switch "Cloud blur" for Minecraft 26.1.2 and 26.2, which is off at first there.
 
 ## Settings

@@ -25,6 +25,46 @@ import java.util.Set;
 
 /** Checks of the cloud pipelines that need no running game; --shaders also uses the game's shader compiler. */
 public final class TestClouds {
+    // Same public fields and getter as Atmospherics 2.6.6. No Fabric client or optional mod needed.
+    public static final class Client {
+        static Config current;
+        public static Config getConfig() { return current; }
+    }
+
+    public static final class Config {
+        public Options clouds;
+    }
+
+    public static final class Options {
+        public boolean enabled;
+    }
+
+    private static void atmospherics() throws ReflectiveOperationException {
+        for (String game : new String[]{"1.21.11", "26.1.2", "26.2"}) {
+            assert AtmosphericsCompat.sharesCloudRenderer(game) : game;
+        }
+        for (String game : new String[]{"1.21.1", "26.3", "26.4", "26.4.1"}) {
+            assert !AtmosphericsCompat.sharesCloudRenderer(game) : game;
+        }
+        var reader = new AtmosphericsCompat.Reader(Client.class);
+        Client.current = null;
+        assert !reader.enabled();
+        Client.current = new Config();
+        assert !reader.enabled();
+        Client.current.clouds = new Options();
+        assert !reader.enabled();
+        Client.current.clouds.enabled = true;
+        assert reader.enabled();
+        Client.current.clouds.enabled = false;
+        assert !reader.enabled();
+        Client.current.clouds.enabled = true;
+        Client.current.clouds = new Options();
+        assert !reader.enabled();
+        Client.current.clouds.enabled = true;
+        Client.current = new Config();
+        assert !reader.enabled();
+    }
+
     /** Everything but the shaders, the name and the mod's own block of values is the game's. */
     private static void same(RenderPipeline vanilla, RenderPipeline own, boolean lit) {
         var theirs = GameSide.parts(vanilla);
@@ -39,6 +79,7 @@ public final class TestClouds {
     }
 
     public static void main(String[] args) throws Exception {
+        atmospherics();
         for (boolean cull : new boolean[]{false, true}) {
             RenderPipeline vanilla = GameSide.clouds(cull);
             for (boolean lit : new boolean[]{false, true}) {
