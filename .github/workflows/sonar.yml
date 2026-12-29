@@ -1,0 +1,50 @@
+name: SonarQube
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sonar-main
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    if: github.repository == 'Hiveko75/atmosphere-tweaks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Compile analysis bytecode only
+        run: |
+          chmod +x gradlew
+          for spec in versions/*.properties; do
+            mc=$(basename "$spec" .properties)
+            echo "::group::Minecraft $mc"
+            if [[ -d "mc$mc" ]]; then
+              ./gradlew -p "mc$mc" -PsonarBytecode analysisBytecode
+            else
+              bash .github/mc-gradle.sh "$mc" "-Pmc=$mc" -PsonarBytecode analysisBytecode
+            fi
+            echo "::endgroup::"
+          done
+          javac -proc:none -d build/sonar/tool Build.java
+          python3 .github/sonar/analysis.py configure
+      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+      - name: Verify published Java paths and revision
+        run: python3 .github/sonar/analysis.py verify

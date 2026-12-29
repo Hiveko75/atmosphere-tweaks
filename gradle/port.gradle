@@ -60,6 +60,12 @@ def port = { String kind ->
 def java = port('java')
 def resources = port('resources')
 
+// Only the push analysis needs bytecode for the standalone test programs.
+if (project.hasProperty('sonarBytecode')) {
+    ext.renameForAnalysis = renamed
+    apply from: new File(root, '.github/sonar/bytecode.gradle')
+}
+
 sourceSets.main {
     it.java.srcDirs = [java]
     it.resources.srcDirs = [resources]

@@ -1,0 +1,45 @@
+// Use the same Loom classpath and name mapping as this target's compileJava.
+def root = project.modRoot
+def versionId = project.mc
+def spec = project.v
+def renameSource = project.renameForAnalysis
+def output = new File(root, "build/sonar/${versionId}")
+def main = tasks.named('compileJava', JavaCompile)
+main.configure {
+    destinationDirectory.set(new File(output, 'main'))
+}
+
+def tests = tasks.register('prepareAnalysisTests') {
+    def dest = new File(output, 'sources')
+    outputs.dir(dest)
+    outputs.upToDateWhen { false }
+    doLast {
+        delete(dest)
+        def skipped = (spec.without_tests ?: '').tokenize(' ').collect { it + '.java' }
+        def mapping = new File(root, "versions/${versionId}.renames")
+        def names = mapping.isFile() ? mapping.readLines().findAll { it.contains('=') }.collect { it.trim().split('=') } : []
+        fileTree(new File(root, 'src/test/java')).matching { include '**/*.java' }.visit { f ->
+            if (f.directory || f.name in skipped) return
+            def target = new File(dest, f.relativePath.pathString)
+            target.parentFile.mkdirs()
+            target.setText(renameSource(f.file.getText('UTF-8'), names), 'UTF-8')
+        }
+        spec.folders.tokenize(' ').each { folder ->
+            copy {
+                from new File(root, "platform/${folder}/test")
+                into dest
+            }
+        }
+    }
+}
+
+tasks.register('analysisBytecode', JavaCompile) {
+    dependsOn main
+    source tests
+    classpath = files(main.get().destinationDirectory, main.get().classpath)
+    destinationDirectory.set(new File(output, 'test'))
+    options.compilerArgs.add('-proc:none')
+    doLast {
+        new File(output, 'libraries').text = main.get().classpath.files.findAll { it.exists() }.join(',')
+    }
+}
