@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Himmel, Nebel und Farben",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Himmels-, Nebel-, Wolken- und Sternfarben für jedes Biom, die Nebelentfernungen, der Streifen in Nebelfarbe am Horizont und der Dunstring (mit Presentation Tweaks). Aus: Himmel und Nebel des Spiels.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Himmels-, Nebel-, Wolken- und Sternfarben für jedes Biom, die Nebelentfernungen, der Streifen in Nebelfarbe am Horizont und der Dunstring. Aus: Himmel und Nebel des Spiels.",
   "config.atmosphere-tweaks.haze_ring": "Dunstring",
   "config.atmosphere-tweaks.sun_in_rain": "Sonne und Mond im Regen",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Bei Regen bleiben Sonne und Mond schwach sichtbar, statt zu verschwinden. Bei Gewitter verschwinden sie weiterhin. Aus, solange ein Shaderpaket verwendet wird.",

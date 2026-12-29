@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Небо, туман і кольори",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Кольори неба, туману, хмар і зірок для кожного біому, відстані туману, смуга кольору туману на горизонті та кільце серпанку (з Presentation Tweaks). ВИМК.: небо й туман самої гри.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Кольори неба, туману, хмар і зірок для кожного біому, відстані туману, смуга кольору туману на горизонті та кільце серпанку. ВИМК.: небо й туман самої гри.",
   "config.atmosphere-tweaks.haze_ring": "Кільце серпанку",
   "config.atmosphere-tweaks.sun_in_rain": "Сонце й місяць у дощ",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "У дощ сонце й місяць лишаються слабко видимими, а не зникають. У грозу вони зникають, як і раніше. Вимкнено, поки використовується пакет шейдерів.",

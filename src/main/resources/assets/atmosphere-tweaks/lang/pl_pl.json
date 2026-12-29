@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Niebo, mgła i kolory",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Kolory nieba, mgły, chmur i gwiazd dla każdego biomu, odległości mgły, pas w kolorze mgły na horyzoncie i pierścień zamglenia (z Presentation Tweaks). Wył.: niebo i mgła z gry.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Kolory nieba, mgły, chmur i gwiazd dla każdego biomu, odległości mgły, pas w kolorze mgły na horyzoncie i pierścień zamglenia. Wył.: niebo i mgła z gry.",
   "config.atmosphere-tweaks.haze_ring": "Pierścień zamglenia",
   "config.atmosphere-tweaks.sun_in_rain": "Słońce i księżyc w deszczu",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Gdy pada deszcz, słońce i księżyc pozostają słabo widoczne, zamiast znikać. Podczas burzy nadal znikają. Wyłączone, gdy używany jest pakiet shaderów.",

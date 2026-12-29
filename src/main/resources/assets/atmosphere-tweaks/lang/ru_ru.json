@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Небо, туман и цвета",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Цвета неба, тумана, облаков и звёзд для каждого биома, дальность тумана, полоса цвета тумана у горизонта и кольцо дымки (с Presentation Tweaks). Выкл: небо и туман самой игры.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Цвета неба, тумана, облаков и звёзд для каждого биома, дальность тумана, полоса цвета тумана у горизонта и кольцо дымки. Выкл: небо и туман самой игры.",
   "config.atmosphere-tweaks.haze_ring": "Кольцо дымки",
   "config.atmosphere-tweaks.sun_in_rain": "Солнце и луна в дождь",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "В дождь солнце и луна остаются слабо видимыми, а не исчезают. В грозу они исчезают, как и раньше. Отключено, пока используется набор шейдеров.",

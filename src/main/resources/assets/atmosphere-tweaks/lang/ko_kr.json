@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "하늘, 안개, 색",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "생물 군계마다 하늘, 안개, 구름, 별의 색, 안개 거리, 지평선의 안개 색 띠, 연무 고리(Presentation Tweaks 사용 시). 꺼짐: 게임 자체의 하늘과 안개.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "생물 군계마다 하늘, 안개, 구름, 별의 색, 안개 거리, 지평선의 안개 색 띠, 연무 고리. 꺼짐: 게임 자체의 하늘과 안개.",
   "config.atmosphere-tweaks.haze_ring": "연무 고리",
   "config.atmosphere-tweaks.sun_in_rain": "빗속의 태양과 달",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "비가 올 때 태양과 달이 사라지지 않고 희미하게 보입니다. 폭풍우 때는 그대로 사라집니다. 셰이더 팩을 사용하는 동안에는 꺼집니다.",

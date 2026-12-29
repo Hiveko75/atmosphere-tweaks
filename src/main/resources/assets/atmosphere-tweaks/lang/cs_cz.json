@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Obloha, mlha a barvy",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Barvy oblohy, mlhy, mraků a hvězd pro každý biom, vzdálenosti mlhy, pás v barvě mlhy na obzoru a prstenec oparu (s Presentation Tweaks). NE: obloha a mlha ze hry.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Barvy oblohy, mlhy, mraků a hvězd pro každý biom, vzdálenosti mlhy, pás v barvě mlhy na obzoru a prstenec oparu. NE: obloha a mlha ze hry.",
   "config.atmosphere-tweaks.haze_ring": "Prstenec oparu",
   "config.atmosphere-tweaks.sun_in_rain": "Slunce a měsíc v dešti",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Za deště zůstávají slunce a měsíc slabě vidět, místo aby zmizely. Při bouřce mizí jako dřív. Při použití balíčku shaderů je vypnuto.",

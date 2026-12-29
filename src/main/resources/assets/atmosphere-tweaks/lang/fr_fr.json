@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Ciel, brouillard et couleurs",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Couleurs du ciel, du brouillard, des nuages et des étoiles pour chaque biome, distances du brouillard, bande de la couleur du brouillard à l'horizon et anneau de brume (avec Presentation Tweaks). Non : le ciel et le brouillard du jeu.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Couleurs du ciel, du brouillard, des nuages et des étoiles pour chaque biome, distances du brouillard, bande de la couleur du brouillard à l'horizon et anneau de brume. Non : le ciel et le brouillard du jeu.",
   "config.atmosphere-tweaks.haze_ring": "Anneau de brume",
   "config.atmosphere-tweaks.sun_in_rain": "Soleil et lune sous la pluie",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Sous la pluie, le soleil et la lune restent faiblement visibles au lieu de disparaître. Pendant un orage, ils disparaissent toujours. Désactivé tant qu'un pack de shaders est utilisé.",

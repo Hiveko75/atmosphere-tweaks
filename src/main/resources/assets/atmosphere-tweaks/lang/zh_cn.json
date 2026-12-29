@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "天空、雾和颜色",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "每个生物群系的天空、雾、云和星星颜色，雾的距离，地平线上的雾色带以及雾霭环（配合Presentation Tweaks）。关：游戏自带的天空和雾。",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "每个生物群系的天空、雾、云和星星颜色，雾的距离，地平线上的雾色带以及雾霭环。关：游戏自带的天空和雾。",
   "config.atmosphere-tweaks.haze_ring": "雾霭环",
   "config.atmosphere-tweaks.sun_in_rain": "雨中的太阳和月亮",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "下雨时太阳和月亮不会消失，而是保持淡淡可见。雷雨时仍会消失。使用光影包时关闭。",

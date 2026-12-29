@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Sky, fog and colours",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Sky, fog, cloud and star colours for every biome, the fog distances, the band of fog colour at the horizon and the haze ring (with Presentation Tweaks). Off: the game's own sky and fog.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Sky, fog, cloud and star colours for every biome, the fog distances, the band of fog colour at the horizon and the haze ring. Off: the game's own sky and fog.",
   "config.atmosphere-tweaks.haze_ring": "Haze ring",
   "config.atmosphere-tweaks.sun_in_rain": "Sun and moon in the rain",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "In rain the sun and the moon stay faintly visible instead of disappearing. In a thunderstorm they still go out. Off while a shader pack is in use.",

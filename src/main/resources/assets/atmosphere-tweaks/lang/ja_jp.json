@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "空・霧・色",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "バイオームごとの空・霧・雲・星の色、霧の距離、地平線の霧色の帯、もやの輪（Presentation Tweaks使用時）。オフ：ゲーム本来の空と霧。",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "バイオームごとの空・霧・雲・星の色、霧の距離、地平線の霧色の帯、もやの輪。オフ：ゲーム本来の空と霧。",
   "config.atmosphere-tweaks.haze_ring": "もやの輪",
   "config.atmosphere-tweaks.sun_in_rain": "雨の中の太陽と月",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "雨のとき、太陽と月が消えずにうっすらと見えたままになります。雷雨のときは今までどおり消えます。シェーダーパックの使用中はオフになります。",

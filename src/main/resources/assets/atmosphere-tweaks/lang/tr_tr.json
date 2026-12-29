@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Gökyüzü, sis ve renkler",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Her biyom için gökyüzü, sis, bulut ve yıldız renkleri, sis mesafeleri, ufuktaki sis rengi şerit ve pus halkası (Presentation Tweaks ile). KAPALI: oyunun kendi gökyüzü ve sisi.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Her biyom için gökyüzü, sis, bulut ve yıldız renkleri, sis mesafeleri, ufuktaki sis rengi şerit ve pus halkası. KAPALI: oyunun kendi gökyüzü ve sisi.",
   "config.atmosphere-tweaks.haze_ring": "Pus halkası",
   "config.atmosphere-tweaks.sun_in_rain": "Yağmurda güneş ve ay",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Yağmurda güneş ve ay kaybolmak yerine hafifçe görünür kalır. Fırtınada yine kaybolurlar. Bir shader paketi kullanılırken kapalıdır.",

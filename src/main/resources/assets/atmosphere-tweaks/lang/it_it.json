@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Cielo, nebbia e colori",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Colori del cielo, della nebbia, delle nuvole e delle stelle per ogni bioma, le distanze della nebbia, la fascia del colore della nebbia all'orizzonte e l'anello di foschia (con Presentation Tweaks). No: il cielo e la nebbia del gioco.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Colori del cielo, della nebbia, delle nuvole e delle stelle per ogni bioma, le distanze della nebbia, la fascia del colore della nebbia all'orizzonte e l'anello di foschia. No: il cielo e la nebbia del gioco.",
   "config.atmosphere-tweaks.haze_ring": "Anello di foschia",
   "config.atmosphere-tweaks.sun_in_rain": "Sole e luna sotto la pioggia",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Con la pioggia il sole e la luna restano debolmente visibili invece di sparire. Durante un temporale spariscono ancora. Disattivato mentre è in uso un pacchetto di shader.",

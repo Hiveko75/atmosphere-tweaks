@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Cielo, niebla y colores",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Colores del cielo, la niebla, las nubes y las estrellas para cada bioma, las distancias de la niebla, la franja del color de la niebla en el horizonte y el anillo de bruma (con Presentation Tweaks). NO: el cielo y la niebla del propio juego.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Colores del cielo, la niebla, las nubes y las estrellas para cada bioma, las distancias de la niebla, la franja del color de la niebla en el horizonte y el anillo de bruma. NO: el cielo y la niebla del propio juego.",
   "config.atmosphere-tweaks.haze_ring": "Anillo de bruma",
   "config.atmosphere-tweaks.sun_in_rain": "Sol y luna con lluvia",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Con lluvia, el sol y la luna siguen viéndose débilmente en vez de desaparecer. Con tormenta siguen desapareciendo. Desactivado mientras se usa un paquete de shaders.",

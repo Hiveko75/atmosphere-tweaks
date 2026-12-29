@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Ég, köd és színek",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Biomonként az ég, a köd, a felhők és a csillagok színe, a ködtávolságok, a horizonton a ködszínű sáv és a légköri pára (Presentation Tweaks moddal). Kikapcsolva: a játék saját ege és köde.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Biomonként az ég, a köd, a felhők és a csillagok színe, a ködtávolságok, a horizonton a ködszínű sáv és a légköri pára. Kikapcsolva: a játék saját ege és köde.",
   "config.atmosphere-tweaks.haze_ring": "Légköri pára",
   "config.atmosphere-tweaks.sun_in_rain": "Nap és hold az esőben",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Esőben a nap és a hold halványan látszik, nem tűnik el teljesen. Viharban továbbra is eltűnnek. Shadercsomag használata közben nem működik.",

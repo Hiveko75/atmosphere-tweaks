@@ -1,7 +1,7 @@
 {
   "config.atmosphere-tweaks.header": "Atmosphere Tweaks",
   "config.atmosphere-tweaks.sky_and_fog": "Lucht, mist en kleuren",
-  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Kleuren van lucht, mist, wolken en sterren voor elk bioom, de mistafstanden, de band in mistkleur aan de horizon en de nevelring (met Presentation Tweaks). UIT: de eigen lucht en mist van het spel.",
+  "config.atmosphere-tweaks.sky_and_fog.tooltip": "Kleuren van lucht, mist, wolken en sterren voor elk bioom, de mistafstanden, de band in mistkleur aan de horizon en de nevelring. UIT: de eigen lucht en mist van het spel.",
   "config.atmosphere-tweaks.haze_ring": "Nevelring",
   "config.atmosphere-tweaks.sun_in_rain": "Zon en maan in de regen",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Bij regen blijven de zon en de maan zwak zichtbaar in plaats van te verdwijnen. Bij onweer verdwijnen ze nog steeds. Uit zolang er een shaderpakket in gebruik is.",
