@@ -80,28 +80,27 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         return FabricLoader.getInstance().isModLoaded("atmospherics");
     }
 
-    private static Boolean olderPresentationTweaks;
+    private static final class Presentation {
+        static final boolean LEGACY = detect();
+
+        private static boolean detect() {
+            if (!FabricLoader.getInstance().isModLoaded("presentation-tweaks")) return false;
+            try {
+                Class.forName("io.github.hiveko.presentationtweaks.sky.SunInRain", false, AtmosphereTweaks.class.getClassLoader());
+                LOG.info("An older Presentation Tweaks is installed: the haze ring, black rain and the sun in the rain are left to it");
+                return true;
+            } catch (ClassNotFoundException | LinkageError e) {
+                return false;
+            }
+        }
+    }
 
     /**
      * True beside a Presentation Tweaks from before 25 December 2026, which still draws the haze ring, colours the
      * rain of the pale garden and keeps the sun in the rain itself. The mod leaves those three to it then.
      */
     static boolean olderPresentationTweaks() {
-        Boolean known = olderPresentationTweaks;
-        if (known == null) {
-            boolean found = false;
-            if (FabricLoader.getInstance().isModLoaded("presentation-tweaks")) {
-                try {
-                    Class.forName("io.github.hiveko.presentationtweaks.sky.SunInRain", false, AtmosphereTweaks.class.getClassLoader());
-                    found = true;
-                } catch (ClassNotFoundException | LinkageError e) {
-                    found = false;
-                }
-            }
-            if (found) LOG.info("An older Presentation Tweaks is installed: the haze ring, black rain and the sun in the rain are left to it");
-            olderPresentationTweaks = known = found;
-        }
-        return known;
+        return Presentation.LEGACY;
     }
 
     static boolean failed() {

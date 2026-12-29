@@ -49,13 +49,17 @@ public final class TestClient {
             fabric.when(FabricLoader::getInstance).thenReturn(loader);
             compat.when(Compat::particlePictures).thenReturn(atlas);
             compat.when(() -> Compat.missing(atlas)).thenReturn(missing);
+            assert !AtmosphereTweaks.olderPresentationTweaks();
+            assert !EndVeilRenderer.shaderPackInUse();
             tick.invoke(mod, client);
             assert Clouds.inUse() && Water.pops(null) != null;
             var original = Water.pops(null);
-            AtmosphericsClient.current.clouds.enabled = true;
+            var previous = AtmosphericsClient.getConfig();
+            AtmosphericsClient.clouds(true);
+            assert !previous.clouds.enabled && AtmosphericsClient.getConfig().clouds.enabled;
             tick.invoke(mod, client);
             assert !Clouds.inUse() && Water.pops(null) == original;
-            AtmosphericsClient.current.clouds = new AtmosphericsClient.Options();
+            AtmosphericsClient.clouds(false);
             tick.invoke(mod, client);
             assert Clouds.inUse();
 
@@ -90,10 +94,10 @@ public final class TestClient {
             Water.tick(client);
             assert Water.pops(null) == null;
             acceptResults(mod, client);
-            AtmosphericsClient.broken = true;
+            AtmosphericsClient.failReads(true);
             assert !AtmosphericsCompat.cloudsEnabled();
-            AtmosphericsClient.broken = false;
-            AtmosphericsClient.current.clouds.enabled = true;
+            AtmosphericsClient.failReads(false);
+            AtmosphericsClient.clouds(true);
             assert !AtmosphericsCompat.cloudsEnabled() : "broken accessor should stay disabled";
         }
     }

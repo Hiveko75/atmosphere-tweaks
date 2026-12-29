@@ -47,6 +47,10 @@ import java.util.regex.Pattern;
  * are written there. Also compiles every shader of the game whose fog function the mod adds to.
  */
 public final class TestDrawing {
+    private static final Pattern SODIUM_IMPORT = Pattern.compile("#import <sodium:([\\w/.]+)>");
+
+    private static final Pattern GAME_IMPORT = Pattern.compile("#moj_import <\\w+\\.glsl>");
+
     private static final int SIZE = 512;
     private static TextureTarget target;
     private static final Matrix4f PROJECTION = new Matrix4f().perspective((float) Math.toRadians(70), 1, 0.05f, 1024);
@@ -145,11 +149,13 @@ public final class TestDrawing {
             .getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD).value();
         set(net.minecraft.client.multiplayer.ClientLevel.class, level, "effects", new net.minecraft.client.renderer.DimensionSpecialEffects.OverworldEffects());
         set(Minecraft.class, null, "instance", game);
-        RenderPipeline.files = id -> {
-            String text = GameSide.read(Path.of("src/main/resources"), "assets/" + id.getNamespace() + "/shaders/" + id.getPath());
-            assert text != null : id;
-            return text;
-        };
+        RenderPipeline.swapLoader(TestDrawing::shaderText);
+    }
+
+    private static String shaderText(ResourceLocation id) {
+        String text = GameSide.read(Path.of("src/main/resources"), "assets/" + id.getNamespace() + "/shaders/" + id.getPath());
+        assert text != null : id;
+        return text;
     }
 
     private static final ResourceManager FILES = (ResourceManager) java.lang.reflect.Proxy.newProxyInstance(TestDrawing.class.getClassLoader(),
@@ -169,15 +175,17 @@ public final class TestDrawing {
     /** Every pipeline of the mod compiles and links with this driver; the texts are written out as well. */
     private static void shaders() throws Exception {
         // An unsuccessful fragment compile must not poison the next resource load.
-        var files = RenderPipeline.files;
+        var files = RenderPipeline.swapLoader(id -> {
+            if (id.getPath().endsWith(".fsh")) return "#version 330\n#error intentional";
+            return shaderText(id);
+        });
         try {
-            RenderPipeline.files = id -> id.getPath().endsWith(".fsh") ? "#version 330\n#error intentional" : files.apply(id);
             DustRenderer.PIPELINE.ready();
             throw new AssertionError("invalid fragment shader accepted");
         } catch (IllegalStateException expected) {
             noError("failed fragment shader cleanup");
         } finally {
-            RenderPipeline.files = files;
+            RenderPipeline.swapLoader(files);
             RenderPipeline.forgetAll();
         }
         var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.RENDERER.pipeline, HazeRenderer.RENDERER.residentPipeline,
@@ -203,7 +211,7 @@ public final class TestDrawing {
             assert text != null : name;
             boolean uses = text.contains("#moj_import <fog.glsl>");
             text = text.replace("#moj_import <fog.glsl>", more.replaceFirst("#version \\d+", ""));
-            text = Pattern.compile("#moj_import <\\w+\\.glsl>").matcher(text).replaceAll("");
+            text = GAME_IMPORT.matcher(text).replaceAll("");
             compile(GL20C.GL_FRAGMENT_SHADER, text, name);
             if (uses) count++;
         }
@@ -213,7 +221,7 @@ public final class TestDrawing {
             String own = AirFog.sodium(terrain);
             assert own.contains("AtmosphereAirFog") && AirFog.sodium(own).equals(own) : own;
             for (String define : new String[]{"#define USE_FOG\n", "", "#define USE_FOG\n#define USE_FRAGMENT_DISCARD\n"}) {
-                String text = Pattern.compile("#import <sodium:([\\w/.]+)>").matcher(own).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
+                String text = SODIUM_IMPORT.matcher(own).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(
                     GameSide.read(Path.of("none"), "assets/sodium/shaders/" + m.group(1)).replaceFirst("#version .*", "")));
                 text = text.replaceFirst("#version .*", "");
                 compile(GL20C.GL_FRAGMENT_SHADER, "#version 330 core\n#define MAX_TEXTURE_LOD_BIAS 4\n" + define + text, "Sodium's terrain");

@@ -239,29 +239,36 @@ public final class EndVeilRenderer {
         return Iris.active();
     }
 
-    private static final class Iris {
+    private record Iris(Object api, Method check) {
         private static final boolean PRESENT = FabricLoader.getInstance().isModLoaded("iris");
-        private static Object api;
-        private static Method active;
-        private static boolean unavailable;
+        // Class initialization publishes the API and its method together, even across render callbacks.
+        private static final Iris INSTANCE = PRESENT ? lookup() : null;
+        private static volatile boolean unavailable = false;
+
+        private static Iris lookup() {
+            try {
+                Class<?> type = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                return new Iris(type.getMethod("getInstance").invoke(null), type.getMethod("isShaderPackInUse"));
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                warn(e);
+                return null;
+            }
+        }
 
         static boolean active() {
             if (!PRESENT) return false;
-            if (unavailable) return true;
+            if (INSTANCE == null || unavailable) return true;
             try {
-                if (active == null) {
-                    Class<?> type = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-                    Object instance = type.getMethod("getInstance").invoke(null);
-                    Method method = type.getMethod("isShaderPackInUse");
-                    api = instance;
-                    active = method;
-                }
-                return (boolean) active.invoke(api);
+                return (boolean) INSTANCE.check.invoke(INSTANCE.api);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 unavailable = true;
-                AtmosphereTweaks.LOG.warn("End Veil could not query Iris; leaving the original sky in charge", e);
+                warn(e);
                 return true;
             }
+        }
+
+        private static void warn(Throwable e) {
+            AtmosphereTweaks.LOG.warn("End Veil could not query Iris; leaving the original sky in charge", e);
         }
     }
 }

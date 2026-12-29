@@ -59,7 +59,9 @@ final class Tumbleweed extends Quad {
         friction = 1;
         gravity = 0;
         quadSize = 0;
-        xd = yd = zd = 0;
+        xd = 0;
+        yd = 0;
+        zd = 0;
         setSize(0.9f, 0.9f);
         setColor(1, 1, 1);
         setAlpha(1);

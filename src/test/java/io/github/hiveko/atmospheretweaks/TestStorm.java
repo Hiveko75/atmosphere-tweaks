@@ -26,6 +26,7 @@ public final class TestStorm {
         controls();
         callbacks();
         heights();
+        sharedColumns();
         collisions();
         flight();
         starts();
@@ -37,6 +38,46 @@ public final class TestStorm {
         mainStage();
         disconnect();
         System.out.println("Storm checks passed");
+    }
+
+    /** The particle reader must see writes after the map was shared, without another share call. */
+    private static void sharedColumns() throws Exception {
+        Heights map = new Heights();
+        map.set(0, 0, 20);
+        int[] upload = map.packedSnapshot();
+        int old = upload[0];
+        upload[0] ^= 255;
+        assert map.packedSnapshot()[0] == old;
+        Heights.share(map);
+        try {
+            assert Heights.clear(0, 0, 0, 0, 50, 0);
+            var seen = new java.util.concurrent.atomic.AtomicInteger();
+            long start = System.nanoTime();
+            // The acknowledgement runs from reader to writer. Only the column carries the update back.
+            var reader = java.util.concurrent.CompletableFuture.runAsync(() -> {
+                for (int n = 1; n <= 1024; n++) {
+                    boolean clear = (n & 1) == 0;
+                    while (Heights.clear(0, 0, 0, 0, 50, 0) != clear) spin(start);
+                    seen.set(n);
+                }
+            });
+            for (int n = 1; n <= 1024; n++) {
+                map.set(0, 0, (n & 1) == 0 ? 20 : 80);
+                while (seen.get() < n) spin(start);
+            }
+            reader.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            map.set(Heights.SIZE, 0, 20);
+            assert !Heights.clear(0, 0, 0, 0, 50, 0) : "reused slot must reject the old coordinate";
+            assert Heights.clear(Heights.SIZE, Heights.SIZE, 0, 0, 50, 0);
+        } finally {
+            Heights.share(null);
+        }
+        assert !Heights.clear(Heights.SIZE, Heights.SIZE, 0, 0, 50, 0);
+    }
+
+    private static void spin(long start) {
+        if (System.nanoTime() - start > 10_000_000_000L) throw new AssertionError("stale particle height");
+        Thread.onSpinWait();
     }
 
     private static void benchmark() {
@@ -97,6 +138,14 @@ public final class TestStorm {
     }
 
     private static void worldChange() throws Exception {
+        var colours = new Sky.Evening(1, 2, 3, 4, 5, 6, 7, 8);
+        for (int i = 0; i < 3; i++) {
+            assert colours.channel(i) == i + 1;
+            assert colours.cloudChannel(i) == i + 5;
+        }
+        assert colours.alpha() == 4 && colours.cloudAlpha() == 8;
+        field(Sky.class, "eveningFog").set(null, colours);
+        field(Sky.class, "eveningGlow").set(null, colours);
         Field sample = field(Sky.class, "sampledLevel"), fade = field(Sky.class, "fadeLevel");
         Field last = field(HazeRing.class, "lastLevel"), drawn = field(HazeRing.class, "ringDrawnAt");
         sample.set(null, world);
@@ -107,6 +156,7 @@ public final class TestStorm {
         assert HazeRing.horizonColor() == null;
         drawn.setLong(null, System.nanoTime());
         Sky.forget();
+        assert Sky.eveningFog() == null && Sky.eveningGlow() == null;
         HazeRing.worldChanged();
         assert sample.get(null) == null && fade.get(null) == null && last.get(null) == null;
         assert HazeRing.horizonColor() == null;
@@ -212,7 +262,8 @@ public final class TestStorm {
 
     private static byte[] bytes(Heights heights) {
         byte[] bytes = new byte[Heights.COLUMN_COUNT];
-        for (int slot = 0; slot < bytes.length; slot++) bytes[slot] = (byte) (heights.packed()[slot >> 2] >> (slot & 3) * 8);
+        int[] packed = heights.packedSnapshot();
+        for (int slot = 0; slot < bytes.length; slot++) bytes[slot] = (byte) (packed[slot >> 2] >> (slot & 3) * 8);
         return bytes;
     }
 

@@ -16,7 +16,8 @@ public final class TestHaze {
         SpawnStore.Batch batch = new SpawnStore.Batch();
         batch.data[batch.next() + 11] = Haze.Kind.NETHER_WASTES.number;
         batch.data[batch.next() + 11] = Haze.Kind.THE_END.number;
-        store.deep.first = store.deep.next = store.deep.limit - 1;
+        store.deep.first = store.deep.limit - 1;
+        store.deep.next = store.deep.first;
         store.deep.add(batch, 0);
         store.haze.add(batch, 0);
         store.mist.add(batch, 0);
@@ -29,7 +30,8 @@ public final class TestHaze {
         assert store.deep.count() == 0;
 
         HazeSettings.Look look = new HazeSettings.Look();
-        look.strength = look.nightStrength = 1;
+        look.strength = 1;
+        look.nightStrength = 1;
         look.nightColor = 0xffffff;
         look.weatherNightDarkening = 0.5f;
         look.thunderNightColor = 0xff0000;

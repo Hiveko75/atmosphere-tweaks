@@ -5,6 +5,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 
 /**
@@ -28,7 +30,9 @@ final class Heights {
     private static final int HEIGHT_OFFSET = 2048, HEIGHT_BITS = 12, NO_CHUNK = 4095;
 
     /** The map in use, for the grains. Null while there is no dust. */
-    private static volatile int[] shared;
+    private static volatile Heights shared;
+    // Publication of the map alone cannot publish subsequent updates to its individual columns.
+    private static final VarHandle COLUMN = MethodHandles.arrayElementVarHandle(int[].class);
 
     private final int[] columns = new int[COLUMN_COUNT];
     /** For each slot of a chunk: which chunk was read and its height map as it was then. */
@@ -91,7 +95,7 @@ final class Heights {
 
     void set(int x, int z, int height) {
         int slot = slot(x, z);
-        columns[slot] = column(x, z, height);
+        COLUMN.setRelease(columns, slot, column(x, z, height));
         pack(slot, height);
     }
 
@@ -115,19 +119,15 @@ final class Heights {
         return bits == NO_CHUNK ? MISSING : bits - HEIGHT_OFFSET;
     }
 
-    private static int top(int[] columns, int x, int z) {
-        int column = columns[slot(x, z)];
-        return (column ^ column(x, z, MISSING)) >>> HEIGHT_BITS == 0 ? height(column) : UNKNOWN;
-    }
-
     /** The first free height of a column. MISSING where its chunk is not there, UNKNOWN outside the map. */
     int top(int x, int z) {
-        return top(columns, x, z);
+        int column = (int) COLUMN.getAcquire(columns, slot(x, z));
+        return (column ^ column(x, z, MISSING)) >>> HEIGHT_BITS == 0 ? height(column) : UNKNOWN;
     }
 
     /** Makes this the map that the grains ask, or takes the shared map away (null). */
     static void share(Heights heights) {
-        shared = heights == null ? null : heights.columns;
+        shared = heights;
     }
 
     /**
@@ -135,11 +135,11 @@ final class Heights {
      * also where the map does not know.
      */
     static boolean clear(int minX, int maxX, int minZ, int maxZ, double bottom, double above) {
-        int[] columns = shared;
-        if (columns == null) return false;
+        Heights map = shared;
+        if (map == null) return false;
         for (int z = minZ; z <= maxZ; z++) {
             for (int x = minX; x <= maxX; x++) {
-                int top = top(columns, x, z);
+                int top = map.top(x, z);
                 if (top == UNKNOWN || top == MISSING || bottom < top + above) return false;
             }
         }
@@ -159,8 +159,8 @@ final class Heights {
         return minZ;
     }
 
-    int[] packed() {
-        return packed;
+    int[] packedSnapshot() {
+        return packed.clone();
     }
 
     /** Which rows of chunks (bits 0 to 7, by slot) changed in the packed map since this was last asked. */

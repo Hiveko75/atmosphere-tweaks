@@ -46,7 +46,7 @@ final class CloudFog {
         // colours also makes sure that Sky has this tick's.
         Vector4fc fog = Compat.colour(probe, EnvironmentAttributes.FOG_COLOR, partial);
         Vector4fc glow = Compat.colour(probe, EnvironmentAttributes.SUNRISE_SUNSET_COLOR, partial);
-        double[] fogs = Sky.eveningFog(), glows = Sky.eveningGlow();
+        Sky.Evening fogs = Sky.eveningFog(), glows = Sky.eveningGlow();
         if (fogs == null || glows == null) return new Vector3f();
         float towards = 0;
         if (distance >= 4) {
@@ -64,13 +64,13 @@ final class CloudFog {
      * @param night   how much of night vision is in it, 0 to 1
      * @param fog     the biomes' fog colour in it
      * @param glow    the sunrise and sunset colour, which the game mixes in towards the sun
-     * @param fogs    the fog colour of this tick (first three) and the one the clouds should have (last three)
+     * @param fogs    the fog colour of this tick and the one the clouds should have
      * @param glows   the same for the glow, four numbers each
      * @param sky     the sky colour, before the rain darkens it
      * @param towards how much the camera looks towards the sun's side, -1 to 1
      * @param share   how much of the sky colour is in the fog colour
      */
-    static Vector3f shift(Vector4fc drawn, float night, Vector4fc fog, Vector4fc glow, double[] fogs, double[] glows,
+    static Vector3f shift(Vector4fc drawn, float night, Vector4fc fog, Vector4fc glow, Sky.Evening fogs, Sky.Evening glows,
                           Vector4fc sky, float towards, float share, float rain, float thunder) {
         towards = Math.max(towards, 0);
         // The colour as the game mixes it, before anything else is done to it.
@@ -79,8 +79,8 @@ final class CloudFog {
         for (int i = 1; i < 3; i++) if (plain[i] > plain[strongest]) strongest = i;
         float[] wanted = new float[3];
         for (int i = 0; i < 3; i++) {
-            double now = Mth.lerp(towards * glows[3], fogs[i], glows[i]);
-            double then = Mth.lerp(towards * glows[7], fogs[3 + i], glows[4 + i]);
+            double now = Mth.lerp(towards * glows.alpha(), fogs.channel(i), glows.channel(i));
+            double then = Mth.lerp(towards * glows.cloudAlpha(), fogs.cloudChannel(i), glows.cloudChannel(i));
             // Near the bottom of the world, with a boss's dark sky and with night vision the game then makes the
             // colour darker or brighter; the difference goes the same way. A part of the colour that is next to
             // nothing does not show how much, so it goes by the strongest one.

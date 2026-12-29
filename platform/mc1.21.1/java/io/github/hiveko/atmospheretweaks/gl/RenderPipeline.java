@@ -31,7 +31,14 @@ public final class RenderPipeline {
     private static final List<RenderPipeline> COMPILED = new ArrayList<>();
 
     /** The text of a file in the shaders folder, from the game's resource packs; the checks have none of those. */
-    public static Function<ResourceLocation, String> files = id -> read("shaders/", id);
+    private static Function<ResourceLocation, String> files = id -> read("shaders/", id);
+
+    /** Swap only between shader loads on the render thread. Return the loader to restore after a test. */
+    public static Function<ResourceLocation, String> swapLoader(Function<ResourceLocation, String> loader) {
+        var previous = files;
+        files = java.util.Objects.requireNonNull(loader);
+        return previous;
+    }
 
     private final ResourceLocation location, vertexShader, fragmentShader;
     private final Set<String> defines;

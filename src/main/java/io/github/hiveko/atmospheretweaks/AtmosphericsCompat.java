@@ -17,24 +17,37 @@ final class AtmosphericsCompat {
 
     // Keep Fabric lookup out of the standalone cloud tests. On 26.3+ Atmospherics draws its own clouds.
     private static final class Live {
-        static final boolean present = AtmosphereTweaks.atmosphericsInstalled()
+        private static final boolean PRESENT = AtmosphereTweaks.atmosphericsInstalled()
             && FabricLoader.getInstance().getModContainer("minecraft")
                 .map(game -> sharesCloudRenderer(game.getMetadata().getVersion().getFriendlyString())).orElse(false);
-        static Reader reader;
-        static boolean unavailable;
+        static final Reader READER = lookup();
+        static boolean unavailable = false;
+
+        private static Reader lookup() {
+            if (!PRESENT) return null;
+            try {
+                return new Reader(Class.forName("com.beash.atmospherics.AtmosphericsClient"));
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                warn(e);
+                return null;
+            }
+        }
     }
 
     /** Client tick only. Cache the accessors, never the config or its cloud settings (presets can replace both). */
     static boolean cloudsEnabled() {
-        if (!Live.present || Live.unavailable) return false;
+        if (Live.READER == null || Live.unavailable) return false;
         try {
-            if (Live.reader == null) Live.reader = new Reader(Class.forName("com.beash.atmospherics.AtmosphericsClient"));
-            return Live.reader.enabled();
+            return Live.READER.enabled();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Live.unavailable = true;
-            AtmosphereTweaks.LOG.warn("Could not read Atmospherics cloud settings; keeping Atmosphere Tweaks cloud preferences", e);
+            warn(e);
             return false;
         }
+    }
+
+    private static void warn(Throwable e) {
+        AtmosphereTweaks.LOG.warn("Could not read Atmospherics cloud settings; keeping Atmosphere Tweaks cloud preferences", e);
     }
 
     static final class Reader {

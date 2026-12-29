@@ -178,14 +178,36 @@ public final class Sky {
         final Map<String, Program[]> biomes = new HashMap<>();
     }
 
-    private static Map<String, Table> tables = Map.of();
+    private static volatile Map<String, Table> tables = Map.of();
     private static volatile Table active;
     private static final IdentityHashMap<Biome, Program[]> known = new IdentityHashMap<>();
     private static final Program[] NONE = new Program[VALUES + 1];
     /** The rain number for the light on the clouds, 1 to 255 as in clouds_lit.vsh, or 0 while there is none. */
     private static volatile int lightNumber;
     /** What the camera sees of the fog colour and of the glow, each followed by what the clouds should have of it. */
-    private static volatile double[] eveningFog, eveningGlow;
+    private static volatile Evening eveningFog, eveningGlow;
+
+    // Publish a finished value. Never share the working arrays used by the biome mixer.
+    record Evening(double red, double green, double blue, double alpha,
+                   double cloudRed, double cloudGreen, double cloudBlue, double cloudAlpha) {
+        double channel(int i) {
+            return switch (i) {
+                case 0 -> red;
+                case 1 -> green;
+                case 2 -> blue;
+                default -> throw new IndexOutOfBoundsException(i);
+            };
+        }
+
+        double cloudChannel(int i) {
+            return switch (i) {
+                case 0 -> cloudRed;
+                case 1 -> cloudGreen;
+                case 2 -> cloudBlue;
+                default -> throw new IndexOutOfBoundsException(i);
+            };
+        }
+    }
 
     // The last look at the biomes around a place: all values of one frame are asked for at the same place.
     private static Level sampledLevel;
@@ -293,7 +315,7 @@ public final class Sky {
     }
 
     /** For the checks: the tables as read from a file. */
-    static void use(Map<String, Table> read) {
+    static synchronized void use(Map<String, Table> read) {
         tables = read;
         active = null;
         forget();
@@ -307,7 +329,7 @@ public final class Sky {
      * Picks the table for the settings. sky: "Sky, fog and colours" is on. clouds: the mod's cloud shaders are in
      * use and read the rain number from the cloud colour. light: the light on the clouds is on.
      */
-    static void choose(boolean sky, boolean clouds, boolean light) {
+    static synchronized void choose(boolean sky, boolean clouds, boolean light) {
         Table next = sky ? tables.get(clouds ? "sky" : "sky_plain_clouds") : light && clouds ? tables.get("cloud_rain") : null;
         fading = sky;
         if (next != active) {
@@ -370,21 +392,23 @@ public final class Sky {
                 if (fading) fade(level, LIGHT, sum);
                 lightNumber = channel(sum[3]);
             }
-            double[] evening = null;
-            if (blended && (value == FOG || value == SUNRISE)) {
-                int parts = value == FOG ? 3 : 4;
-                evening = new double[2 * parts];
+            boolean evening = blended && (value == FOG || value == SUNRISE);
+            double red = 0, green = 0, blue = 0, alpha = 0;
+            if (evening) {
                 mix(value, CloudFog.morning(time), rain, v, one, sum);
                 if (fading) fade(level, value == FOG ? CLOUD_FOG : CLOUD_GLOW, sum);
-                System.arraycopy(sum, 0, evening, parts, parts);
+                red = sum[0];
+                green = sum[1];
+                blue = sum[2];
+                alpha = sum[3];
             }
             mix(value, time, rain, v, one, sum);
             // Only what the camera sees is blended (it is the one that hands over the game's biome blend).
             boolean moving = blended && fading && fade(level, value, sum);
-            if (evening != null) {
-                System.arraycopy(sum, 0, evening, 0, evening.length / 2);
-                if (value == FOG) eveningFog = evening;
-                else eveningGlow = evening;
+            if (evening) {
+                Evening colours = new Evening(sum[0], sum[1], sum[2], sum[3], red, green, blue, alpha);
+                if (value == FOG) eveningFog = colours;
+                else eveningGlow = colours;
             }
             if (!any && !moving) return null;
             if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
@@ -428,12 +452,12 @@ public final class Sky {
     }
 
     /** The fog colour of this tick (three numbers) and the one for the clouds; null while there is none. */
-    static double[] eveningFog() {
+    static Evening eveningFog() {
         return eveningFog;
     }
 
     /** The sunrise and sunset colour of this tick (four numbers) and the one for the clouds; null while there is none. */
-    static double[] eveningGlow() {
+    static Evening eveningGlow() {
         return eveningGlow;
     }
 

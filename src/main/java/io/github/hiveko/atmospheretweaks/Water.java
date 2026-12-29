@@ -89,15 +89,16 @@ public final class Water {
         return rainLook && GAME_STREAKS.equals(asked) ? STREAKS : asked;
     }
 
+    record RainColour(float red, float green, float blue) {}
+    private static final RainColour SWAMP = new RainColour(0.672f, 0.793f, 0.604f);
+    private static final RainColour MANGROVE = new RainColour(0.599f, 0.781f, 0.690f);
+    private static final RainColour ELSEWHERE = new RainColour(0.692f, 0.713f, 0.800f);
+
     /** Colour of rain drops and rain rings by biome: greenish in swamps, light blue elsewhere. */
-    static float[] rain(Holder<Biome> biome) {
+    static RainColour rain(Holder<Biome> biome) {
         if (biome.is(Biomes.SWAMP)) return SWAMP;
         return biome.is(Biomes.MANGROVE_SWAMP) ? MANGROVE : ELSEWHERE;
     }
-
-    private static final float[] SWAMP = {0.672f, 0.793f, 0.604f};
-    private static final float[] MANGROVE = {0.599f, 0.781f, 0.690f};
-    private static final float[] ELSEWHERE = {0.692f, 0.713f, 0.800f};
 
     /** A rain drop the game has just made: hidden on water where rings are drawn, else grey and coloured by its biome. */
     public static void rainDrop(SingleQuadParticle drop, ClientLevel level, double x, double y, double z) {
@@ -111,8 +112,8 @@ public final class Water {
             // The game picks one of its four drop pictures at random; so does this. Not the level's random
             // source: that one must not be asked from two threads.
             ((QuadColorAccessor) drop).atmosphereTweaks$setSprite(grey.drops[ThreadLocalRandom.current().nextInt(DROPS)]);
-            float[] colour = rain(level.getBiome(pos));
-            drop.setColor(colour[0], colour[1], colour[2]);
+            RainColour colour = rain(level.getBiome(pos));
+            drop.setColor(colour.red(), colour.green(), colour.blue());
         }
     }
 
@@ -131,8 +132,8 @@ public final class Water {
 
     /** The pictures a popping bubble runs through: the mod's grey ones while "Water-coloured bubbles" is on. */
     public static SpriteSet pops(SpriteSet game) {
-        Sprites grey;
-        return bubbles && (grey = sprites) != null ? grey.pops : game;
+        Sprites grey = sprites;
+        return bubbles && grey != null ? grey.pops : game;
     }
 
     private static void colour(SingleQuadParticle bubble, ClientLevel level, double x, double y, double z) {

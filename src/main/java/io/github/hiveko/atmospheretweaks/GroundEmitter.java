@@ -166,8 +166,8 @@ final class GroundEmitter {
             probe.set(Mth.floor(x), pos.getY(), Mth.floor(z));
             Holder<Biome> biome = rainSurface(level, probe);
             if (biome == null || !look.allows(random, x, y, z)) continue;
-            float[] colour = Water.rain(biome);
-            SpawnWork.write(result.rings, look, x, y, z, 0, 0, 0, (float) between(9, 14), colour[0], colour[1], colour[2], 0,
+            Water.RainColour colour = Water.rain(biome);
+            SpawnWork.write(result.rings, look, x, y, z, 0, 0, 0, (float) between(9, 14), colour.red(), colour.green(), colour.blue(), 0,
                 Compat.light(level, probe), 1, 0);
         }
     }

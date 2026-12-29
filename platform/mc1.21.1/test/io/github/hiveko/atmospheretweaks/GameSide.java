@@ -12,6 +12,8 @@ import java.util.TreeSet;
 
 /** What the checks need from the game and what differs between its versions. This one is for 1.21.1. */
 final class GameSide {
+    private static final java.util.regex.Pattern UNIFORM_BLOCK = java.util.regex.Pattern.compile("(?m)^\\s*(?:layout\\(std140\\) uniform (\\w+)|uniform [iu]?sampler\\w+ (\\w+);)");
+
     /** The checks of 26.4's hooks that name its methods; TestHooks looks at the hooks of every version. */
     static final boolean READS_HOOKS = false;
 
@@ -157,7 +159,7 @@ final class GameSide {
                 Files.createDirectories(Path.of(folder));
                 Files.writeString(Path.of(folder, pipeline.getLocation().getPath().replace('/', '-') + (vertex ? ".vert" : ".frag")), text);
             }
-            var block = java.util.regex.Pattern.compile("(?m)^\\s*(?:layout\\(std140\\) uniform (\\w+)|uniform [iu]?sampler\\w+ (\\w+);)").matcher(text);
+            var block = UNIFORM_BLOCK.matcher(text);
             while (block.find()) uniforms.add(block.group(1) == null ? block.group(2) : block.group(1));
         }
         assert uniforms.containsAll(expected) : pipeline.getLocation() + ": " + uniforms;

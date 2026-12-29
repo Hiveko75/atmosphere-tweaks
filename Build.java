@@ -7,9 +7,10 @@ import java.util.zip.*;
 
 /** Offline 26.4.1 build. Run java Build.java [ModrinthApp directory] [Fabric API jar]. */
 public class Build {
-    static Path out=Path.of("build"), classes=out.resolve("classes"), tests=out.resolve("tests");
+    static final Path out=Path.of("build");
+    static final Path classes=out.resolve("classes"), tests=out.resolve("tests");
     static StringJoiner cp=new StringJoiner(File.pathSeparator);
-    static void run(List<String> cmd)throws Exception {
+    static void run(List<String> cmd)throws IOException, InterruptedException {
         if(new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException(cmd.getFirst()+" failed");
     }
     /** Compiles these folders together: the shared source and what platform/ has for 26.4. */
@@ -26,7 +27,7 @@ public class Build {
         run(cmd);
     }
     /** fabric.mod.json with the numbers of versions/26.4.properties, as gradle/port.gradle fills them in. */
-    static String described(String text)throws Exception{
+    static String described(String text)throws IOException{
         var v=new Properties();
         try(var in=Files.newBufferedReader(Path.of("versions/26.4.properties"))){v.load(in);}
         return text.replace("${version}","0.1.0+"+v.getProperty("minecraft_version")).replace("${minecraft_version}",v.getProperty("minecraft_version"))

@@ -95,7 +95,7 @@ final class SpawnWork {
             if (result.near) {
                 heights.update(look.level, (int) Math.floor(look.eye.x), (int) Math.floor(look.eye.y), (int) Math.floor(look.eye.z), look.tick);
                 result.bands = heights.pending();
-                if (result.bands != 0) result.heights = heights.packed().clone();
+                if (result.bands != 0) result.heights = heights.packedSnapshot();
                 result.heightBase = heights.base();
                 result.heightX = heights.minX();
                 result.heightZ = heights.minZ();
