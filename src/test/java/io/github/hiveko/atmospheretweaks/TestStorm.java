@@ -550,12 +550,13 @@ public final class TestStorm {
     /** Rings land on every still surface, plants and waterlogged blocks included, and only where the game's drops are hidden. */
     private static void waterPlants() throws Exception {
         var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+        var flowing = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3);
         var dry = Blocks.STONE.defaultBlockState();
         // Rows of water one block deep between rows of something else.
-        for (var other : java.util.List.of(Blocks.SEAGRASS.defaultBlockState(), Blocks.KELP.defaultBlockState(), slab, dry)) {
+        for (var other : java.util.List.of(Blocks.SEAGRASS.defaultBlockState(), Blocks.KELP.defaultBlockState(), slab, flowing, dry)) {
             TestWorld.Level shallow = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState()
                 : (x & 1) == 0 ? Blocks.WATER.defaultBlockState() : other);
-            boolean still = other != dry;
+            boolean still = other != flowing && other != dry;
             BlockPos at = new BlockPos(1, 62, 0);
             assert (GroundEmitter.rainSurface(shallow, at) != null) == still : other;
             assert !still || !shallow.getFluidState(at).isEmpty() : "a ring without the drop hidden: " + other;
@@ -571,6 +572,14 @@ public final class TestStorm {
             }
             // A ring starts within a block of a water block's middle: half of them come down beside it.
             assert all > 0 && (still ? beside > all / 3 : beside == 0) : other + ": " + beside + " of " + all;
+        }
+        // Nor does a ring start from flowing water.
+        TestWorld.Level stream = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState() : flowing);
+        GroundEmitter emitter = new GroundEmitter();
+        for (int tick = 0; tick < 200; tick++) {
+            SpawnWork.Result result = new SpawnWork.Result();
+            emitter.tick(look(stream, Air.at(5000, 1, 0), tick, new Vec3(0.5, 64, 0.5), Vec3.ZERO, true, true), result);
+            assert result.rings.count == 0;
         }
     }
 

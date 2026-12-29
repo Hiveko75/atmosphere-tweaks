@@ -184,7 +184,7 @@ final class GroundEmitter {
      */
     private void rings(SpawnWork.Look look, SpawnWork.Result result) {
         ClientLevel level = look.level();
-        if (random.nextFloat() >= look.air().storm() || level.getFluidState(pos).getType() != Fluids.WATER) return;
+        if (random.nextFloat() >= look.air().storm() || !level.getFluidState(pos).isSourceOfType(Fluids.WATER)) return;
         if (!free(level, 1, 1)) return;
         for (int i = 0; i < 2; i++) {
             double x = pos.getX() + 0.5 + between(-1, 1), y = pos.getY() + 0.905, z = pos.getZ() + 0.5 + between(-1, 1);
@@ -200,9 +200,10 @@ final class GroundEmitter {
     /**
      * The randomized destination may be across a roof, a biome boundary or the snow line. As in the resource pack
      * a ring starts from a water block and lands on any still water, so also on seagrass or a waterlogged block.
+     * Since 26.4 flowing water is the same fluid, so the water has to be a source.
      */
     static Holder<Biome> rainSurface(ClientLevel level, BlockPos water) {
-        if (level.getFluidState(water).getType() != Fluids.WATER) return null;
+        if (!level.getFluidState(water).isSourceOfType(Fluids.WATER)) return null;
         BlockPos above = water.above();
         if (!level.isEmptyBlock(above) || !level.canSeeSky(above)) return null;
         Holder<Biome> biome = level.getBiome(above);
