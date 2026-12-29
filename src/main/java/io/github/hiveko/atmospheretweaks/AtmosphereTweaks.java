@@ -104,6 +104,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     }
 
     static boolean failed() {
+        // skipcq: JAVA-W1060
         return failed;
     }
 
@@ -166,6 +167,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
      */
     public static void afterMainStage() {
         Scene scene = Compat.scene();
+        // skipcq: JAVA-W1060
         if (scene == null || failed) return;
         if (drawsAfterShaderPack() && EndVeilRenderer.shaderPackInUse()) {
             keptScene = scene;
@@ -195,6 +197,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     public static void afterShaderPack() {
         Scene scene = keptScene;
         keptScene = null;
+        // skipcq: JAVA-W1060
         if (scene == null || failed) return;
         Compat.withKeptFog(() -> draw(scene));
     }

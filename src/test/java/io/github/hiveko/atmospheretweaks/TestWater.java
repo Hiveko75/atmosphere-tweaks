@@ -17,8 +17,9 @@ import java.util.List;
  */
 public final class TestWater {
     public static void main(String[] args) throws Exception {
+        if (!TestWater.class.desiredAssertionStatus()) throw new AssertionError("Run TestWater with -ea");
         // The four parts that used to be resource packs are settings, on at first.
-        settingsFile();
+        testSettingsFile();
         Settings fresh = new Settings();
         assert fresh.skyAndFog && fresh.endVeil && fresh.rainLook && fresh.bubbles;
 
@@ -166,7 +167,7 @@ public final class TestWater {
     }
 
     /** The settings file from before the mod's new name: taken over when it is the only one, else left alone. */
-    private static void settingsFile() throws Exception {
+    private static void testSettingsFile() throws Exception {
         Path folder = Files.createTempDirectory("atmosphere-tweaks-test"), now = folder.resolve("atmosphere-tweaks.properties"), old = folder.resolve("atmosphere.properties");
         assert Settings.inFolder(folder).equals(now) && Files.notExists(now) : "nothing there";
         Files.writeString(old, "sandstorm=false");

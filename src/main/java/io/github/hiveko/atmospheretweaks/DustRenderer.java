@@ -37,6 +37,7 @@ final class DustRenderer {
     static void draw(Scene scene, SpawnStore.Packet packet) {
         GpuBufferSlice fog = RenderSystem.getShaderFog();
         if (!Compat.hasDepth(Compat.target()) || fog == null) return;
+        // skipcq: JAVA-W1060
         if (!residentFailed && AtmosphereTweaks.settings().residentBuffers && BUFFER.fits()) {
             try {
                 drawResident(scene, packet, fog);

@@ -93,6 +93,7 @@ final class SpawnStore {
     record Span(Ring ring, long first, int count) {
         static Span of(Ring ring, float now) {
             ring.retire(now);
+            // skipcq: JAVA-W1035
             return new Span(ring, ring.first, ring.count());
         }
     }

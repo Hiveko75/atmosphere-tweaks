@@ -5,8 +5,11 @@ def spec = project.v
 def renameSource = project.renameForAnalysis
 def output = new File(root, "build/sonar/${versionId}")
 def main = tasks.named('compileJava', JavaCompile)
-// Standalone offline tests stay dependency-free. The analysis fixtures simulate a live client.
-def mocks = configurations.detachedConfiguration(dependencies.create('org.mockito:mockito-core:5.21.0'))
+// Only test JVMs use constructor-free fixtures. Mockito also supports the analysis client tests.
+def mocks = configurations.detachedConfiguration(
+    dependencies.create('org.mockito:mockito-core:5.21.0'),
+    dependencies.create('org.objenesis:objenesis:3.5')
+)
 main.configure {
     destinationDirectory.set(new File(output, 'main'))
 }

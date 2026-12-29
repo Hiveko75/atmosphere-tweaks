@@ -13,6 +13,7 @@ import java.util.*;
 /** Headless checks of the native End Veil pipeline. Optional --shaders also uses the game's native shader compiler. */
 public final class TestEndVeil {
     public static void main(String[] args) throws Exception {
+        if (!TestEndVeil.class.desiredAssertionStatus()) throw new AssertionError("Run TestEndVeil with -ea");
         RenderPipeline vanilla = GameSide.endSky();
         RenderPipeline veil = EndVeilRenderer.pipeline();
         var game = GameSide.parts(vanilla);
@@ -32,9 +33,9 @@ public final class TestEndVeil {
         assert texture.getShaderDefines().flags().equals(Set.of(EndVeilRenderer.STAR_TEXTURE));
         assert texture.getShaderDefines().values().isEmpty();
         System.out.println("End Veil star picture pipeline differs only by its define");
-        if (GameSide.READS_HOOKS) hook();
-        flash();
-        stars();
+        if (GameSide.READS_HOOKS) testHook();
+        testFlash();
+        testStars();
 
         Path resources = Path.of("src/main/resources");
         // End Veil is a setting, on at first; no resource pack switches it.
@@ -56,7 +57,7 @@ public final class TestEndVeil {
      * that picture; and the three places in the game's class the hooks rely on are there once each, in the order
      * they are relied on.
      */
-    private static void flash() throws Exception {
+    private static void testFlash() throws Exception {
         float[][] angles = {{0f, 0f}, {-60f, 0f}, {10f, 0f}, {-25f, 90f}, {-25f, -90f}, {-40f, 137f}, {5f, -180f}, {-13.5f, 61.25f}};
         for (float[] angle : angles) {
             // SkyRenderer.renderEndFlash and applyCelestialBodyTransform, read in the 26.4.1 jar.
@@ -118,7 +119,7 @@ public final class TestEndVeil {
     }
 
     /** Check precisely one targeted pipeline call in the actual game class, not just a matching method name. */
-    private static void hook() throws Exception {
+    private static void testHook() throws Exception {
         int[] matches = {0};
         int[] textures = {0};
         try (var in = TestEndVeil.class.getClassLoader().getResourceAsStream(
@@ -161,7 +162,7 @@ public final class TestEndVeil {
      * of its edges, and no other; the 3665 stars are all there; and a star keeps its place in the order wherever
      * it is listed, so a pixel adds up its stars in the same order whatever the tile size.
      */
-    private static void tiles(int[] entries) {
+    private static void testTiles(int[] entries) {
         int across = EndVeilStars.TILES_ACROSS, size = EndVeilStars.PLACES / across, margin = EndVeilStars.MARGIN;
         assert across * size == EndVeilStars.PLACES && margin < size;
         int distinct = 0;
@@ -227,7 +228,7 @@ public final class TestEndVeil {
     }
 
     /** The star picture's numbers are the shader file's numbers, in the layout the shader reads. */
-    private static void stars() throws Exception {
+    private static void testStars() throws Exception {
         String shader = Files.readString(Path.of("src/main/resources/assets/atmosphere-tweaks/shaders/include/end_veil_tables.glsl"));
         int[] entries = EndVeilStars.parse(shader);
         // Counted here a second way: every number between the start of a table and the start of the next.
@@ -250,7 +251,7 @@ public final class TestEndVeil {
             && sky.contains("ivec2 tile = ivec2(pos/EV_TILE_SIZE);")
             && sky.contains("int key = (face*EV_TILES_ACROSS+tile.y)*EV_TILES_ACROSS+tile.x;");
         assert EndVeilStars.height(entries.length) == 98;
-        tiles(entries);
+        testTiles(entries);
         int most = 0, drawn = 0;
         for (int i = 0; i < EndVeilStars.TILES; i++) {
             most = Math.max(most, entries[i] >>> 24);

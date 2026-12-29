@@ -175,6 +175,7 @@ public final class SkyColours {
         try {
             RenderPipeline chosen = EndVeilRenderer.select(Pipelines.GAME_END_SKY);
             if (chosen == Pipelines.GAME_END_SKY) return false;
+            // skipcq: JAVA-E1053
             if (cube == null) cube = cube();
             try (RenderPass pass = new RenderPass(true)) {
                 pass.setPipeline(chosen);

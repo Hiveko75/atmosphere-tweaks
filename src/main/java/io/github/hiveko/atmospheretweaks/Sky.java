@@ -481,6 +481,7 @@ public final class Sky {
 
     /** Lets a value follow its target over time; false when it is there. A world's first values show at once. */
     private static boolean fade(Level level, int value, double[] target) {
+        // skipcq: JAVA-E1053
         if (level != fadeLevel) {
             fadeLevel = level;
             for (Fade fade : fades) fade.forget();
@@ -521,6 +522,7 @@ public final class Sky {
     /** Which biomes lie around the place, and how much each counts: the game's own blend between biomes. */
     private static void look(Level level, Table table, Vec3 place, boolean blended) {
         long tick = level.getGameTime();
+        // skipcq: JAVA-E1053
         if (level == sampledLevel && table == sampledTable && tick == sampledTick && blended == sampledBlended && place.equals(sampledAt)) return;
         sampledLevel = level;
         sampledTable = table;
@@ -596,6 +598,7 @@ public final class Sky {
             row = rowIn(row, overworldSky);
         }
         for (int i = 0; i < sourceCount; i++) {
+            // skipcq: JAVA-E1053
             if (sources[i] == row) {
                 weights[i] += weight;
                 return;

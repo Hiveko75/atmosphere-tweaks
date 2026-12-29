@@ -12,6 +12,7 @@ public final class Stars {
 
     /** The setting. Makes the star field the first time it is wanted; called on the client tick, on the render thread. */
     static void set(boolean wanted) {
+        // skipcq: JAVA-E1053, JAVA-W1060
         if (wanted && buffer == null && !failed) {
             try (var bytes = Compat.bytes(StarField.BYTES)) {
                 buffer = upload(made -> made.upload(StarField.mesh(bytes, StarField.ROLLS, StarField.SIZE)));

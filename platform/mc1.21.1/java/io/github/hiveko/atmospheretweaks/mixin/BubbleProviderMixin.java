@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin({BubbleParticle.Provider.class, BubbleColumnUpParticle.Provider.class, WaterCurrentDownParticle.Provider.class})
 abstract class BubbleProviderMixin {
     @ModifyReturnValue(method = "createParticle(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("RETURN"))
+    // skipcq: JAVA-W0324
     private Particle atmosphereTweaks$colour(Particle particle, @Local(argsOnly = true) ClientLevel level,
             @Local(argsOnly = true, ordinal = 0) double x, @Local(argsOnly = true, ordinal = 1) double y, @Local(argsOnly = true, ordinal = 2) double z) {
         if (particle instanceof SingleQuadParticle bubble) Water.bubble(bubble, level, x, y, z);

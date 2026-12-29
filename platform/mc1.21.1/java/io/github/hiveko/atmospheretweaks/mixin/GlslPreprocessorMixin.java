@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(GlslPreprocessor.class)
 abstract class GlslPreprocessorMixin {
     @ModifyReturnValue(method = "process", at = @At("RETURN"))
+    // skipcq: JAVA-W0324
     private List<String> atmosphereTweaks$airFog(List<String> parts) {
         return AirFog.game(parts);
     }

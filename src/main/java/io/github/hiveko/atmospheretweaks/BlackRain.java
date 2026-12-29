@@ -128,7 +128,9 @@ public final class BlackRain {
     }
 
     private static boolean cell(int cellX, int cellZ) {
+        // skipcq: JAVA-W1060
         int x = cellX - cellsX;
+        // skipcq: JAVA-W1060
         int z = cellZ - cellsZ;
         return x >= 0 && z >= 0 && x < cellsSize && z < cellsSize && cells[x * cellsSize + z];
     }
@@ -141,6 +143,7 @@ public final class BlackRain {
         int size = (2 * (radius + REACH) + 1) / 4 + 2;
         long time = level.getGameTime();
         if (time == cellsTime && fromX == cellsX && fromZ == cellsZ && y == cellsY && size == cellsSize) return;
+        // skipcq: JAVA-E1053
         if (cells.length != size * size) cells = new boolean[size * size];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean any = false;

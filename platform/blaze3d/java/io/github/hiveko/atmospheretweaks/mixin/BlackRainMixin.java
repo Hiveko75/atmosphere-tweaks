@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class BlackRainMixin {
     @ModifyExpressionValue(method = "renderInstances",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;white(F)I"))
+    // skipcq: JAVA-W0324
     private int atmosphereTweaks$blackRain(int color, @Local WeatherEffectRenderer.ColumnInstance column,
             @Local(argsOnly = true) Vec3 camera, @Local(argsOnly = true) int radius,
             @Local(argsOnly = true, ordinal = 0) float maxAlpha) {

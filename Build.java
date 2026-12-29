@@ -34,7 +34,18 @@ public class Build {
             .replace("${loader_min}",v.getProperty("loader_min")).replace("${java_version}",v.getProperty("java"))
             .replace("${fabric_api_min}",v.getProperty("fabric_api").split("\\+")[0]);
     }
-    public static void main(String[] args)throws IOException, InterruptedException{
+    private static Path fixtureLibrary() throws IOException, java.security.NoSuchAlgorithmException {
+        Path jar = Path.of(".gradle/test-libs/objenesis-3.5.jar");
+        if (!Files.isRegularFile(jar)) throw new IOException("Missing " + jar + ". See the offline instructions in README.md");
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(jar));
+        if (!HexFormat.of().formatHex(digest).equals("6f5abd42cf3ebc0f2bdae73dbc57820fc4a1cb8930492841e29e9a9f9dcc86e0")) {
+            throw new IOException("Unexpected SHA-256 for " + jar);
+        }
+        return jar;
+    }
+
+    public static void main(String[] args)throws IOException, InterruptedException, java.security.NoSuchAlgorithmException{
+        Path fixtures = fixtureLibrary();
         var home=args.length>0?Path.of(args[0]):Path.of(System.getenv().getOrDefault("APPDATA",
             System.getProperty("user.home")+"/Library/Application Support"),"ModrinthApp");
         var meta=home.resolve("meta");
@@ -84,6 +95,7 @@ public class Build {
         }
         Files.writeString(out.resolve("classpath.txt"),cp.toString());
         compile(classes,"src/main/java","platform/mc26.4/java");
+        cp.add(fixtures.toString());
         compile(tests,"src/test/java","platform/renderpearl/test","platform/mc26.4/test");
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestDust"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestEndVeil"));

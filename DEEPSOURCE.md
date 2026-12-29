@@ -1,6 +1,15 @@
 # Java review notes
 
-These findings were checked against the six source sets at c3a2208 and the batch 5 changes. Keep the checks enabled. Revisit these conclusions if a caller, thread or test runner changes.
+The review at 5eb7982 covered 67 occurrences across the six source sets. Each skipcq comment names the rule for the following line. Keep all other lines and rules enabled. Recheck the comment whenever the associated handler, thread ownership or contract changes.
+
+| Classification | Occurrences | Decision |
+| --- | ---: | --- |
+| Test dependency | 4 | Replace direct internal JDK access in TestWorld |
+| Test discovery | 2 | Name the checks in TestWater and TestEndVeil and fail if assertions are disabled |
+| False positives | 59 | 31 injected callbacks, 10 initialization reports, 16 static field reads, one record and one test helper |
+| Intentional contracts | 2 | Nullable horizon colour and a mutable cloud configuration fixture |
+
+Two sky-cache comparisons on one line share a single E1053 directive. The star-buffer condition and the test config accessor each have two distinct rules on one line.
 
 ## Calls and tests that the scanner misses
 
@@ -15,6 +24,6 @@ These findings were checked against the six source sets at c3a2208 and the batch
 * **E1053**. Sky sample, source and fade caches are reached through synchronized entry points. Comparing world, table and row identities selects or invalidates cached data. The render path owns the Stars and SkyColours buffers, EndVeilRenderer texture cleanup and HazeRing frame state. BlackRain builds its cell grid for drawing columns. Keep GPU calls on their owning thread. Recheck ownership before moving any of these operations to a worker.
 * **W1060**. Water publishes a volatile sprite reference that starts absent. RenderPass has no previous pipeline at startup. Renderer failure flags start false and HazeRing uses zero for its first frame. Ring buffers are prepared before drawing. BlackRain starts with an empty grid and invalidates its size on world changes. TestClouds exercises the absent config explicitly.
 
-## Remaining test dependency
+## Constructor-free fixtures
 
-**E1030** is a genuine portability risk. TestWorld.blank uses sun.misc.Unsafe.allocateInstance so headless tests can create game objects without starting a client or GPU. TestSky now shares that helper. The offline test runner has no separate constructor bypass library. Keep this dependency in tests and check it on each JDK upgrade.
+TestWorld.blank delegates to Objenesis 3.5. TestStorm checks that two instances have independent state and skip field initializers. The analysis configuration and the offline runner add the library to test compilation and execution only. See the [offline setup](README.md#build-from-a-local-modrinth-installation).

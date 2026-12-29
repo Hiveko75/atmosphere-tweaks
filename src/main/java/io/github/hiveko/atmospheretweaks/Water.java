@@ -67,6 +67,7 @@ public final class Water {
     static void tick(Minecraft client) {
         TextureAtlas atlas = Compat.particlePictures();
         TextureAtlasSprite bubble = atlas.getSprite(Identifier.parse("atmosphere-tweaks:bubble"));
+        // skipcq: JAVA-W1060
         Sprites now = sprites;
         if (now != null && now.bubble == bubble) return;
         TextureAtlasSprite missing = Compat.missing(atlas);

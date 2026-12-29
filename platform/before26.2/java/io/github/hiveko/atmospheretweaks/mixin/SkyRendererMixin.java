@@ -48,6 +48,7 @@ abstract class SkyRendererMixin {
      */
     @WrapOperation(method = "renderEndSky", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
+    // skipcq: JAVA-W0324
     private GpuBufferSlice atmosphereTweaks$endFlashValues(DynamicUniforms uniforms, Matrix4fc modelView, Vector4fc color, Vector3fc offset,
                                                             Matrix4fc texture, Operation<GpuBufferSlice> original) {
         GpuBufferSlice values = original.call(uniforms, modelView, color, offset, texture);
@@ -62,6 +63,7 @@ abstract class SkyRendererMixin {
     /** Only the pipeline of the End sky's draw changes; its mesh, its clock and its draw call stay the game's. */
     @WrapOperation(method = "renderEndSky", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$endVeil(RenderPass pass, RenderPipeline vanilla, Operation<Void> original) {
         RenderPipeline chosen = vanilla;
         try {
@@ -76,6 +78,7 @@ abstract class SkyRendererMixin {
     /** The star picture in place of the End sky texture, which End Veil's shader does not read. */
     @WrapOperation(method = "renderEndSky", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderPass;bindTexture(Ljava/lang/String;Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$endVeilStars(RenderPass pass, String name, GpuTextureView texture, GpuSampler sampler, Operation<Void> original) {
         GpuTextureView stars = EndVeilRenderer.starPicture();
         if (stars != null) original.call(pass, name, stars, EndVeilRenderer.starSampler());
@@ -98,6 +101,7 @@ abstract class SkyRendererMixin {
     /** The band of fog colour at the horizon: the time of day's share of the red in the model offset, see SkyBand. */
     @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
+    // skipcq: JAVA-W0324
     private GpuBufferSlice atmosphereTweaks$skyBandValues(DynamicUniforms uniforms, Matrix4fc modelView, Vector4fc color, Vector3fc offset,
                                                            Matrix4fc texture, Operation<GpuBufferSlice> original,
             @Share("bandValues") LocalRef<GpuBufferSlice> band) {
@@ -109,6 +113,7 @@ abstract class SkyRendererMixin {
 
     @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$skyBand(RenderPass pass, RenderPipeline vanilla, Operation<Void> original,
             @Share("bandSelected") LocalBooleanRef selected) {
         RenderPipeline chosen = SkyBand.selectOrVanilla(vanilla);
@@ -119,6 +124,7 @@ abstract class SkyRendererMixin {
     /** The transform is prepared before the pipeline is known. Keep the original on every fallback. */
     @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setUniform(Ljava/lang/String;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$bindBand(RenderPass pass, String name, GpuBufferSlice game, Operation<Void> original,
             @Share("bandValues") LocalRef<GpuBufferSlice> band, @Share("bandSelected") LocalBooleanRef selected) {
         original.call(pass, name, SkyBand.transform(name, game, band.get(), selected.get()));
@@ -127,12 +133,14 @@ abstract class SkyRendererMixin {
     /** The mod's star field in place of the game's: the vertices, and the number of indices (read twice). */
     @ModifyExpressionValue(method = "renderStars", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
         target = "Lnet/minecraft/client/renderer/SkyRenderer;starBuffer:Lcom/mojang/blaze3d/buffers/GpuBuffer;"))
+    // skipcq: JAVA-W0324
     private GpuBuffer atmosphereTweaks$stars(GpuBuffer game) {
         return Stars.buffer(game);
     }
 
     @ModifyExpressionValue(method = "renderStars", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
         target = "Lnet/minecraft/client/renderer/SkyRenderer;starIndexCount:I"), require = 2)
+    // skipcq: JAVA-W0324
     private int atmosphereTweaks$starIndices(int game) {
         return Stars.indexCount(game);
     }

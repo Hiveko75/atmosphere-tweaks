@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.gl.shader.ShaderLoader", remap = false)
 abstract class SodiumShaderLoaderMixin {
     @ModifyReturnValue(method = "getShaderSource", at = @At("RETURN"), require = 0)
+    // skipcq: JAVA-W0324
     private static String atmosphereTweaks$airFog(String source) {
         return AirFog.sodium(source);
     }

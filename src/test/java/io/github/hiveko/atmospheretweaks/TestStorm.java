@@ -20,6 +20,7 @@ public final class TestStorm {
     private static TestWorld.Level world;
 
     public static void main(String[] args) throws Exception {
+        blankFixtures();
         world = TestWorld.create(Biomes.DESERT, TestWorld::desert);
         benchmark();
         worldChange();
@@ -40,6 +41,19 @@ public final class TestStorm {
         mainStage();
         disconnect();
         System.out.println("Storm checks passed");
+    }
+
+    private static final class Fixture {
+        int value = 42;
+    }
+
+    private static void blankFixtures() {
+        assert new Fixture().value == 42;
+        var first = TestWorld.blank(Fixture.class);
+        var second = TestWorld.blank(Fixture.class);
+        assert first.value == 0 : "fixture ran its initializer";
+        first.value = 7;
+        assert first != second && second.value == 0 : "shared state between fixtures";
     }
 
     /** The particle reader must see writes after the map was shared, without another share call. */

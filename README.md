@@ -212,7 +212,7 @@ through the other thread does not show; the game's particles start one tick late
 a search is not done by the next tick, that tick starts nothing; nothing waits for it. Where no biome with dust or
 haze is within 32 blocks and no rain rings are wanted, the search runs once a second.
 
-For the roofs, the mod keeps the height of every column in the 8 × 8 chunks around the camera and hands it to the
+For the roofs, the mod keeps the height of every column in the 8 Ă— 8 chunks around the camera and hands it to the
 dust's shader, which hides open dust under a roof wherever that map reaches. A tick sends only the rows of chunks in
 which a height changed.
 
@@ -291,6 +291,10 @@ is started by hand only. The test programs in `src/test` and `platform/*/test` a
 ## Build from a local Modrinth installation
 
 This one is for 26.4.1 only.
+
+Before going offline, save [Objenesis 3.5](https://repo.maven.apache.org/maven2/org/objenesis/objenesis/3.5/objenesis-3.5.jar)
+as `.gradle/test-libs/objenesis-3.5.jar` in the checkout. The runner verifies its SHA-256 and adds it only for tests.
+The game and distributed mod do not need this library.
 
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS

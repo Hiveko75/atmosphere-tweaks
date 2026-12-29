@@ -26,6 +26,7 @@ abstract class MainStageMixin {
 
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;execute(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$drawLast(FrameGraphBuilder frame, GraphicsResourceAllocator resources, FrameGraphBuilder.Inspector inspector, Operation<Void> original) {
         original.call(frame, resources, inspector);
         AtmosphereTweaks.afterMainStage();

@@ -100,6 +100,7 @@ public final class HazeRing {
         dayTicks = (float) (Compat.time(level) % 24000L);
         rain = Math.max(0f, Math.min(1f, level.getRainLevel(1f)));
         thunder = Math.max(0f, Math.min(1f, level.getThunderLevel(1f)));
+        // skipcq: JAVA-E1053
         if (level != lastLevel) {
             lastLevel = level;
             biome = null;
@@ -116,6 +117,7 @@ public final class HazeRing {
 
     /** Whether the mod draws the ring at all: switched on, not failed, and not left to another mod. */
     static boolean wanted() {
+        // skipcq: JAVA-W1060
         return !failed && AtmosphereTweaks.settings().hazeRing && !AtmosphereTweaks.atmosphericsInstalled()
             && !AtmosphereTweaks.olderPresentationTweaks();
     }
@@ -176,6 +178,7 @@ public final class HazeRing {
         try {
             frame(Compat.camera(), client.level, fogColor);
             long now = System.nanoTime();
+            // skipcq: JAVA-W1060
             float seconds = lastFrame == 0 ? 0f : (now - lastFrame) / 1.0e9f;
             lastFrame = now;
 
@@ -200,7 +203,9 @@ public final class HazeRing {
             Vector3f below = new Vector3f(angles[0], angles[0], middle);
             Vector3f above = new Vector3f(angles[2], STATE.topAwayAngle(), middle);
             Vector4f color = new Vector4f(STATE.r, STATE.g, STATE.b, STATE.strength);
+            // skipcq: JAVA-W1060
             bands.add(band(bandUp, base, below, 0f, color));
+            // skipcq: JAVA-W1060
             bands.add(band(bandDown, base, above, STATE.red, color));
             // Twilight: the ring turned towards the twilight colour, fully towards the sun and less and less away from it.
             HazeSettings.Tint twilight = settings.twilight;
@@ -212,7 +217,9 @@ public final class HazeRing {
                     Vector4f tint = new Vector4f(((twilight.color >> 16) & 255) / 255f,
                             ((twilight.color >> 8) & 255) / 255f, (twilight.color & 255) / 255f,
                             amount * Math.min(1f, STATE.strength));
+                    // skipcq: JAVA-W1060
                     bands.add(band(sideUp, base, below, 0f, tint));
+                    // skipcq: JAVA-W1060
                     bands.add(band(sideDown, base, above, STATE.red, tint));
                 }
             }
@@ -230,6 +237,7 @@ public final class HazeRing {
      * strong as the ring is. Null when there is no ring (off, strength 0, shader pack, not drawn lately).
      */
     public static float[] horizonColor() {
+        // skipcq: JAVA-W1066
         if (ringDrawnAt == 0 || System.nanoTime() - ringDrawnAt > 1_000_000_000L) return null;
         float a = Math.min(1f, STATE.strength);
         return new float[] {fogR + (STATE.r - fogR) * a, fogG + (STATE.g - fogG) * a, fogB + (STATE.b - fogB) * a};

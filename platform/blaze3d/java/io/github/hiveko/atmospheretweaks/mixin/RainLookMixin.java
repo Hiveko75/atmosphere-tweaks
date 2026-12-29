@@ -15,6 +15,7 @@ import io.github.hiveko.atmospheretweaks.Water;
 abstract class RainLookMixin {
     @ModifyArg(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/texture/TextureManager;getTexture(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;"))
+    // skipcq: JAVA-W0324
     private Identifier atmosphereTweaks$rainLook(Identifier asked) {
         return Water.streaks(asked);
     }

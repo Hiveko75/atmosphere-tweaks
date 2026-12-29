@@ -16,18 +16,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class FogRendererMixin {
     @ModifyExpressionValue(method = "setupColor", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/multiplayer/ClientLevel;getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;"))
+    // skipcq: JAVA-W0324
     private static Vec3 atmosphereTweaks$skyInFog(Vec3 sky, @Local(argsOnly = true, ordinal = 0) float partial) {
         return SkyColours.skyInFog(sky, partial);
     }
 
     @ModifyExpressionValue(method = "setupColor", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/util/CubicSampler;gaussianSampleVec3(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/util/CubicSampler$Vec3Fetcher;)Lnet/minecraft/world/phys/Vec3;"))
+    // skipcq: JAVA-W0324
     private static Vec3 atmosphereTweaks$fog(Vec3 fog) {
         return SkyColours.fog(fog);
     }
 
     @ModifyExpressionValue(method = "setupColor", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F"))
+    // skipcq: JAVA-W0324
     private static float[] atmosphereTweaks$sunrise(float[] colour) {
         return SkyColours.sunrise(colour);
     }
@@ -35,6 +38,7 @@ abstract class FogRendererMixin {
     @ModifyExpressionValue(method = "setupColor", at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"),
         @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getThunderLevel(F)F")})
+    // skipcq: JAVA-W0324
     private static float atmosphereTweaks$darkening(float level) {
         return SkyColours.darkening(level);
     }

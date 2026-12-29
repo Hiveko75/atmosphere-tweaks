@@ -19,6 +19,7 @@ import io.github.hiveko.atmospheretweaks.Water;
 abstract class BubblePopParticleMixin {
     @ModifyArg(method = {"<init>", "tick"}, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/particle/BubblePopParticle;setSpriteFromAge(Lnet/minecraft/client/particle/SpriteSet;)V"))
+    // skipcq: JAVA-W0324
     private SpriteSet atmosphereTweaks$greyPictures(SpriteSet game) {
         return Water.pops(game);
     }

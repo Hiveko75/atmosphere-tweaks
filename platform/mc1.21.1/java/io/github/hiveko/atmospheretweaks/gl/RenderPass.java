@@ -23,6 +23,7 @@ public final class RenderPass implements AutoCloseable {
 
     /** Lets the GL regression check distinguish a real resident draw from a silent fallback. */
     public static RenderPipeline takeLastSquares() {
+        // skipcq: JAVA-W1060
         RenderPipeline drawn = lastSquares;
         lastSquares = null;
         return drawn;

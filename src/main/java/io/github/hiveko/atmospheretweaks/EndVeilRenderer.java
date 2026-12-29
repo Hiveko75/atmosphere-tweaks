@@ -90,7 +90,9 @@ public final class EndVeilRenderer {
     }
 
     private static void closeStarTexture() {
+        // skipcq: JAVA-E1053
         if (starView != null) starView.close();
+        // skipcq: JAVA-E1053
         if (starTexture != null) starTexture.close();
         starView = null;
         starTexture = null;

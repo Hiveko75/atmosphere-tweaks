@@ -32,6 +32,7 @@ abstract class LevelRendererMixin {
     /** The sky disc is the first of the three meshes of the Overworld's sky; the stars and the dark disc follow. */
     @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", ordinal = 0,
         target = "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"))
+    // skipcq: JAVA-W0324
     private void atmosphereTweaks$skyBand(VertexBuffer disc, Matrix4f pose, Matrix4f projection, ShaderInstance shader, Operation<Void> original) {
         if (SkyColours.disc(disc, pose)) return;
         disc.bind();
@@ -40,18 +41,21 @@ abstract class LevelRendererMixin {
 
     @ModifyExpressionValue(method = "renderSky", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F"))
+    // skipcq: JAVA-W0324
     private float[] atmosphereTweaks$sunrise(float[] colour) {
         return SkyColours.sunrise(colour);
     }
 
     @ModifyExpressionValue(method = "renderSky", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"))
+    // skipcq: JAVA-W0324
     private float atmosphereTweaks$sunInRain(float rain, @Local(argsOnly = true) float partial) {
         return SkyColours.rainOnSun(rain, partial);
     }
 
     @ModifyExpressionValue(method = "renderSky", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"))
+    // skipcq: JAVA-W0324
     private float atmosphereTweaks$starBrightness(float brightness, @Local(argsOnly = true) float partial) {
         return SkyColours.stars(brightness, partial);
     }
@@ -59,6 +63,7 @@ abstract class LevelRendererMixin {
     /** The mod's star field in place of the game's: where it is bound and where it is drawn. */
     @ModifyExpressionValue(method = "renderSky", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
         target = "Lnet/minecraft/client/renderer/LevelRenderer;starBuffer:Lcom/mojang/blaze3d/vertex/VertexBuffer;"), require = 2)
+    // skipcq: JAVA-W0324
     private VertexBuffer atmosphereTweaks$stars(VertexBuffer game) {
         return Stars.buffer(game);
     }
@@ -80,6 +85,7 @@ abstract class LevelRendererMixin {
 
     @ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;isFoggyAt(II)Z"))
+    // skipcq: JAVA-W0324
     private boolean atmosphereTweaks$thick(boolean thick) {
         return SkyColours.thick(thick);
     }
@@ -97,6 +103,7 @@ abstract class LevelRendererMixin {
     /** Rain look: the falling rain is drawn from the mod's own picture; the snow's name is left alone. */
     @ModifyArg(method = "renderSnowAndRain", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"))
+    // skipcq: JAVA-W0324
     private ResourceLocation atmosphereTweaks$rainLook(ResourceLocation asked) {
         return Water.streaks(asked);
     }

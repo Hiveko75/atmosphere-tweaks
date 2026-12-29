@@ -11,11 +11,13 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin {
     @ModifyReturnValue(method = "getSkyColor", at = @At("RETURN"))
+    // skipcq: JAVA-W0324
     private Vec3 atmosphereTweaks$sky(Vec3 colour) {
         return SkyColours.sky(colour);
     }
 
     @ModifyReturnValue(method = "getCloudColor", at = @At("RETURN"))
+    // skipcq: JAVA-W0324
     private Vec3 atmosphereTweaks$clouds(Vec3 colour) {
         return SkyColours.clouds(colour);
     }

@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(SkyRenderer.class)
 public abstract class SunInRainMixin {
     @ModifyVariable(method = "renderSunMoonAndStars", at = @At("HEAD"), argsOnly = true, ordinal = 3)
+    // skipcq: JAVA-W0324
     private float atmosphereTweaks$sunInRain(float strength, @Local(argsOnly = true, ordinal = 0) float sunAngle,
             @Local(argsOnly = true, ordinal = 1) float moonAngle) {
         return SunInRain.strength(strength, (float) Math.cos(sunAngle), (float) Math.cos(moonAngle));

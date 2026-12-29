@@ -28,6 +28,7 @@ public final class TestClouds {
     // Same public fields and getter as Atmospherics 2.6.6. No Fabric client or optional mod needed.
     public static final class Client {
         static Config current;
+        // skipcq: JAVA-S1049, JAVA-W1060
         public static Config getConfig() { return current; }
     }
 

@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = ParticleEngine.class, priority = 1100)
 public abstract class BlackRainSplashMixin {
     @ModifyReturnValue(method = "makeParticle", at = @At("RETURN"))
+    // skipcq: JAVA-W0324
     private Particle atmosphereTweaks$blackSplash(Particle particle, @Local(argsOnly = true) ParticleOptions options,
             @Local(argsOnly = true, ordinal = 0) double x, @Local(argsOnly = true, ordinal = 1) double y,
             @Local(argsOnly = true, ordinal = 2) double z) {

@@ -10,6 +10,15 @@ suite() {
   for file in "$out"/test/io/github/hiveko/atmospheretweaks/Test*.class; do
     name=$(basename "$file" .class)
     case "$name" in *'$'*|TestResources|TestWorld) continue ;; esac
+    if [[ $name == TestWater || $name == TestEndVeil || $name == TestDust ]]; then
+      if java -da -cp "$(cat "$out/runtime")" "io.github.hiveko.atmospheretweaks.$name" "$resources" \
+          >"$out/$name.disabled.log" 2>&1 || ! grep -Fq "AssertionError: Run $name with -ea" "$out/$name.disabled.log"; then
+        echo "::error::$mc $name did not reject disabled assertions as expected"
+        failed=1
+      else
+        echo "Verified assertion guard $mc $name"
+      fi
+    fi
     agents=()
     if [[ $name == TestClient || $name == TestSkyPass ]]; then
       agents+=("-javaagent:$(cat "$out/mockito")")

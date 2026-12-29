@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 /** Follow gradle/port.gradle precedence for checks run from the source tree. Explicit staged roots win. */
+// skipcq: JAVA-W1088
 final class TestResources {
     private TestResources() {}
 

@@ -46,27 +46,13 @@ import java.util.Set;
 final class TestWorld {
     /** Chunks from -RADIUS to RADIUS exist. */
     static final int RADIUS = 6;
-    private static final sun.misc.Unsafe UNSAFE;
-
-    static {
-        try {
-            var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            UNSAFE = (sun.misc.Unsafe) field.get(null);
-        } catch (ReflectiveOperationException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
+    private static final org.objenesis.ObjenesisStd FIXTURES = new org.objenesis.ObjenesisStd();
 
     private TestWorld() {}
 
-    /** An object without running a constructor. */
+    /** Leave fields at JVM defaults until the fixture supplies the parts needed by the test. */
     static <T> T blank(Class<T> type) {
-        try {
-            return type.cast(UNSAFE.allocateInstance(type));
-        } catch (InstantiationException e) {
-            throw new IllegalStateException(e);
-        }
+        return FIXTURES.newInstance(type);
     }
 
     /** What stands where: the block at a place. */
