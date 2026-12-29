@@ -305,19 +305,24 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             && AtmosphericsCompat.cloudsEnabled();
         if (refresh || otherClouds != atmosphericsClouds) {
             atmosphericsClouds = otherClouds;
-            boolean clouds = !packDraws && !otherClouds;
-            boolean light = settings.cloudLight && clouds;
-            Clouds.set(settings.softClouds && clouds, light);
-            boolean atmospherics = atmosphericsInstalled();
-            boolean sky = settings.skyAndFog && !packDraws && !atmospherics;
-            // Even unlit soft clouds need the biome opacity when Atmospherics replaces their alpha.
-            Sky.choose(sky, Clouds.inUse(), light || atmospherics);
+            boolean sky = configureClouds(otherClouds);
             if (refresh) {
                 SkyBand.set(sky);
                 Stars.set(sky);
             }
         }
         return refresh;
+    }
+
+    private boolean configureClouds(boolean otherClouds) {
+        boolean clouds = !packDraws && !otherClouds;
+        boolean light = settings.cloudLight && clouds;
+        Clouds.set(settings.softClouds && clouds, light);
+        boolean atmospherics = atmosphericsInstalled();
+        boolean sky = settings.skyAndFog && !packDraws && !atmospherics;
+        // Even unlit soft clouds need the biome opacity when Atmospherics replaces their alpha.
+        Sky.choose(sky, Clouds.inUse(), light || atmospherics);
+        return sky;
     }
 
     private SpawnWork.HazeKinds hazeKinds() {

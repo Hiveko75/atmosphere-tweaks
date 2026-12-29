@@ -149,6 +149,11 @@ def original_rain_ok(pixels, peak):
     return pixels <= 20 and peak <= 130 / 255
 
 
+def matched_images_ok(worst, mean, pixels):
+    # At a texel boundary, rounding can decide which of two unsmoothed texels is sampled.
+    return worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
+
+
 def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mod, settings, block, per_view, record, patches=()):
     pack_prog = ctx.program(vertex_shader=prepared(PACK + pack_shader + '.vsh'), fragment_shader=prepared(PACK + pack_shader + '.fsh'))
     mod_prog = ctx.program(vertex_shader=prepared(MOD + 'shaders/core/' + mod_shader + '.vsh', patches),
@@ -184,8 +189,7 @@ def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mo
     if rain:
         print(f"diagnostic rain rings (original geometry and time): {original_pixels} pixels at or above 1/255, "
               f"largest difference {original_peak * 255:.3f} of 255")
-    # Hundreds of layers with unsmoothed pictures: where a pixel lies exactly between two texels, rounding decides.
-    good = (not rain or original_rain_ok(original_pixels, original_peak)) and worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
+    good = matched_images_ok(worst, mean, pixels) and (not rain or original_rain_ok(original_pixels, original_peak))
     print(f"{'pass' if good else 'FAIL'} {name}: {PICTURES} pictures, largest difference {worst * 255:.3f} and mean {mean * 255:.5f} of 255, at least {pixels} pixels drawn")
     return good
 

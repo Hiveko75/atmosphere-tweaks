@@ -117,6 +117,12 @@ class RainRingComparison(unittest.TestCase):
                 (x, y), (u, v), (s, t) = (corners[i] for i in triangle)
                 self.assertEqual((u - x) * (t - y) - (v - y) * (s - x), 1)
 
+    def test_matched_images_keep_strict_limits(self):
+        self.assertTrue(self.script.matched_images_ok(0, 0, 101))
+        self.assertFalse(self.script.matched_images_ok(1 / 255, 0, 101))
+        self.assertFalse(self.script.matched_images_ok(0, .01 / 255, 101))
+        self.assertFalse(self.script.matched_images_ok(0, 0, 100))
+
     def test_original_rain_limits(self):
         self.assertTrue(self.script.original_rain_ok(17, 129.009 / 255))
         self.assertTrue(self.script.original_rain_ok(20, 130 / 255))
