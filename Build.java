@@ -14,7 +14,7 @@ public class Build {
         if(new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException(cmd.getFirst()+" failed");
     }
     /** Compiles these folders together: the shared source and what platform/ has for 26.4. */
-    static void compile(Path dest,String... dirs)throws Exception{
+    static void compile(Path dest,String... dirs)throws IOException, InterruptedException{
         Files.createDirectories(dest);
         try(var stream=Files.walk(dest)){
             for(Path p:stream.filter(f->f.toString().endsWith(".class")).toList()) Files.delete(p);
@@ -34,7 +34,7 @@ public class Build {
             .replace("${loader_min}",v.getProperty("loader_min")).replace("${java_version}",v.getProperty("java"))
             .replace("${fabric_api_min}",v.getProperty("fabric_api").split("\\+")[0]);
     }
-    public static void main(String[] args)throws Exception{
+    public static void main(String[] args)throws IOException, InterruptedException{
         var home=args.length>0?Path.of(args[0]):Path.of(System.getenv().getOrDefault("APPDATA",
             System.getProperty("user.home")+"/Library/Application Support"),"ModrinthApp");
         var meta=home.resolve("meta");

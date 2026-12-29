@@ -150,6 +150,12 @@ public final class TestStorm {
         Field last = field(HazeRing.class, "lastLevel"), drawn = field(HazeRing.class, "ringDrawnAt");
         sample.set(null, world);
         fade.set(null, world);
+        Field table = field(Sky.class, "sampledTable");
+        Field count = field(Sky.class, "sourceCount");
+        table.set(null, new Sky.Table());
+        count.setInt(null, 1);
+        Sky.Program[][] sources = (Sky.Program[][]) field(Sky.class, "sources").get(null);
+        sources[0] = new Sky.Program[0];
         last.set(null, world);
         drawn.setLong(null, System.nanoTime());
         HazeRing.settingsChanged();
@@ -157,6 +163,7 @@ public final class TestStorm {
         drawn.setLong(null, System.nanoTime());
         Sky.forget();
         assert Sky.eveningFog() == null && Sky.eveningGlow() == null;
+        assert table.get(null) == null && count.getInt(null) == 0 && sources[0] == null;
         HazeRing.worldChanged();
         assert sample.get(null) == null && fade.get(null) == null && last.get(null) == null;
         assert HazeRing.horizonColor() == null;

@@ -257,9 +257,13 @@ public final class EndVeilRenderer {
 
         static boolean active() {
             if (!PRESENT) return false;
-            if (INSTANCE == null || unavailable) return true;
+            return INSTANCE == null || INSTANCE.inUse();
+        }
+
+        private boolean inUse() {
+            if (unavailable) return true;
             try {
-                return (boolean) INSTANCE.check.invoke(INSTANCE.api);
+                return (boolean) check.invoke(api);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 unavailable = true;
                 warn(e);

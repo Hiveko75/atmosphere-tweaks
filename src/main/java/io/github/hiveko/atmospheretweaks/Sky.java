@@ -344,6 +344,10 @@ public final class Sky {
 
     static synchronized void forget() {
         known.clear();
+        java.util.Arrays.fill(sources, null);
+        sourceCount = 0;
+        sampledWhole = false;
+        sampledTable = null;
         sampledLevel = null;
         fadeLevel = null;
         sampledAt = null;
@@ -359,7 +363,6 @@ public final class Sky {
     }
 
     /** Null preserves the original game value, including any precision lost when packing a colour. */
-    @SuppressWarnings("unchecked")
     static synchronized <T> T replacement(Level level, int value, T base, Vec3 place, boolean blended) {
         Table table = active;
         if (table == null || base == null) return null;
@@ -373,8 +376,7 @@ public final class Sky {
         }
         try {
             look(level, table, place, blended);
-            boolean any = false;
-            for (int i = 0; i < sourceCount; i++) any |= sources[i][value] != null;
+            boolean any = hasSource(value);
             if (!any && !blended) return null;
 
             double[] v = new double[4], one = new double[4], sum = new double[4];
@@ -387,33 +389,11 @@ public final class Sky {
             }
             double time = Math.floorMod(Compat.skyTime(level), 24000L);
             double rain = 0.5 * level.getRainLevel(1f) + 0.5 * level.getThunderLevel(1f);
-            if (value == CLOUDS && blended) {
-                mix(LIGHT, time, rain, v, one, sum);
-                if (fading) fade(level, LIGHT, sum);
-                lightNumber = channel(sum[3]);
-            }
-            boolean evening = blended && (value == FOG || value == SUNRISE);
-            double red = 0, green = 0, blue = 0, alpha = 0;
-            if (evening) {
-                mix(value, CloudFog.morning(time), rain, v, one, sum);
-                if (fading) fade(level, value == FOG ? CLOUD_FOG : CLOUD_GLOW, sum);
-                red = sum[0];
-                green = sum[1];
-                blue = sum[2];
-                alpha = sum[3];
-            }
-            mix(value, time, rain, v, one, sum);
-            // Only what the camera sees is blended (it is the one that hands over the game's biome blend).
-            boolean moving = blended && fading && fade(level, value, sum);
-            if (evening) {
-                Evening colours = new Evening(sum[0], sum[1], sum[2], sum[3], red, green, blue, alpha);
-                if (value == FOG) eveningFog = colours;
-                else eveningGlow = colours;
-            }
+            boolean moving = false;
+            if (blended) moving = mixCamera(level, value, time, rain, v, one, sum);
+            else mix(value, time, rain, v, one, sum);
             if (!any && !moving) return null;
-            if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
-            // A colour of the sky or the fog has no alpha of its own.
-            return (T) Compat.colour(base, value == CLOUDS || value == SUNRISE ? pack(sum, sum[3]) : pack(sum, 1));
+            return converted(value, base, sum);
         } catch (RuntimeException e) {
             active = null;
             lightNumber = 0;
@@ -423,13 +403,51 @@ public final class Sky {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T> T converted(int value, T base, double[] sum) {
+        if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
+        // A colour of the sky or the fog has no alpha of its own.
+        return (T) Compat.colour(base, value == CLOUDS || value == SUNRISE ? pack(sum, sum[3]) : pack(sum, 1));
+    }
+
     /** Has any biome around the place a formula for this value, so that the mod's colour is the one to be seen there? */
     static synchronized boolean covers(Level level, int value, Vec3 place) {
         Table table = active;
         if (table == null) return false;
         look(level, table, place, true);
+        return hasSource(value);
+    }
+
+    private static boolean hasSource(int value) {
         for (int i = 0; i < sourceCount; i++) if (sources[i][value] != null) return true;
         return false;
+    }
+
+    /** Only the camera uses the biome blend, the cloud lighting and the timed fades. */
+    private static boolean mixCamera(Level level, int value, double time, double rain, double[] v, double[] one, double[] sum) {
+        if (value == CLOUDS) {
+            mix(LIGHT, time, rain, v, one, sum);
+            if (fading) fade(level, LIGHT, sum);
+            lightNumber = channel(sum[3]);
+        }
+        boolean evening = value == FOG || value == SUNRISE;
+        double red = 0, green = 0, blue = 0, alpha = 0;
+        if (evening) {
+            mix(value, CloudFog.morning(time), rain, v, one, sum);
+            if (fading) fade(level, value == FOG ? CLOUD_FOG : CLOUD_GLOW, sum);
+            red = sum[0];
+            green = sum[1];
+            blue = sum[2];
+            alpha = sum[3];
+        }
+        mix(value, time, rain, v, one, sum);
+        boolean moving = fading && fade(level, value, sum);
+        if (evening) {
+            Evening colours = new Evening(sum[0], sum[1], sum[2], sum[3], red, green, blue, alpha);
+            if (value == FOG) eveningFog = colours;
+            else eveningGlow = colours;
+        }
+        return moving;
     }
 
     /** Works out a value in every biome around the place and puts them together by their weights. */
