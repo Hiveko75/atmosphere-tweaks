@@ -178,7 +178,7 @@ final class GroundEmitter {
         BlockPos above = water.above();
         if (!level.isEmptyBlock(above) || !level.canSeeSky(above)) return null;
         Holder<Biome> biome = level.getBiome(above);
-        return Compat.rainsAt(biome.value(), above, level) ? biome : null;
+        return Precipitation.rainsAt(biome.value(), above, level) ? biome : null;
     }
 
     /** Open sky above the block and free air in the blocks from..to above it. */

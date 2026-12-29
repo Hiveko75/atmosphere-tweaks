@@ -81,6 +81,11 @@ import java.util.function.Supplier;
 public final class Compat {
     private Compat() {}
 
+    public static void captureEndFlash() {
+        var sky = Minecraft.getInstance().gameRenderer.getLevelRenderState().skyRenderState;
+        EndVeilRenderer.sky(sky.endFlashIntensity, sky.endFlashXAngle, sky.endFlashYAngle);
+    }
+
     /** Not in this version: with an Iris shader pack the dust, the haze and the rain rings are drawn as without one. */
     static final boolean AFTER_SHADER_PACK = false;
 
@@ -393,10 +398,6 @@ public final class Compat {
 
     static double noise(SimplexNoise noise, double x, double y) {
         return noise.getValue(x, y);
-    }
-
-    static boolean rainsAt(Biome biome, BlockPos at, net.minecraft.client.multiplayer.ClientLevel level) {
-        return biome.getPrecipitationAt(at, level.getSeaLevel()) == Biome.Precipitation.RAIN;
     }
 
     static int light(BlockAndTintGetter level, BlockPos at) {

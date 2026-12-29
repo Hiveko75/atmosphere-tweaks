@@ -77,6 +77,16 @@ public final class SkyBand {
         return active() && Compat.uses(vanilla, VANILLA_SHADER) ? Compat.working(pipeline()) : vanilla;
     }
 
+    /** The separate sky pass can fall back before the game binds its pipeline. */
+    public static RenderPipeline selectOrVanilla(RenderPipeline vanilla) {
+        try {
+            return select(vanilla);
+        } catch (RuntimeException | LinkageError e) {
+            fail(e);
+            return vanilla;
+        }
+    }
+
     public static <T> T transform(String name, T game, T band, boolean selected) {
         return selected && band != null && "DynamicTransforms".equals(name) ? band : game;
     }

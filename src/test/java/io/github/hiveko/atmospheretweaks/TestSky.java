@@ -447,7 +447,7 @@ public final class TestSky {
         assert ours.get("vertex").equals("atmosphere-tweaks:core/sky_band") && ours.get("fragment").equals("atmosphere-tweaks:core/sky_band") : ours;
         assert GameSide.differences(theirs, ours).equals(java.util.Set.of("name", "vertex", "fragment")) : theirs + "\n" + ours;
         // Switched off, or not switched on yet: the game's.
-        assert SkyBand.select(game) == game && SkyBand.offset() == null;
+        assert SkyBand.select(game) == game && SkyBand.selectOrVanilla(game) == game && SkyBand.offset() == null;
         assert SkyBand.transform("DynamicTransforms", game, own, false) == game;
         assert SkyBand.transform("DynamicTransforms", game, null, true) == game;
         assert SkyBand.transform("Other", game, own, true) == game;
@@ -485,7 +485,7 @@ public final class TestSky {
             }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
         }
         // The hooks' own targets, read from the compiled mixin: method, target, and how often it must be there.
-        int[] checked = {0};
+        var checked = new java.util.HashSet<String>();
         try (var in = TestSky.class.getClassLoader().getResourceAsStream("io/github/hiveko/atmospheretweaks/mixin/SkyRendererMixin.class")) {
             assert in != null;
             new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
@@ -520,7 +520,7 @@ public final class TestSky {
                                     Integer times = found.get(method[0] + " " + target[0]);
                                     int expected = target[0].contains("starIndexCount") ? 2 : 1;
                                     assert times != null && times == expected : handler + ": " + method[0] + " " + target[0] + " is there " + times + " times";
-                                    checked[0]++;
+                                    if (!checked.add(handler)) throw new AssertionError("Repeated hook " + handler);
                                 }
                             };
                         }
@@ -528,8 +528,9 @@ public final class TestSky {
                 }
             }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
         }
-        assert checked[0] == 4 : checked[0] + " hooks checked, 4 expected";
-        System.out.println("The four hooks on the sky disc and the stars find their places in the game's class");
+        assert checked.equals(java.util.Set.of("atmosphereTweaks$skyBandValues", "atmosphereTweaks$skyBand",
+            "atmosphereTweaks$bindBand", "atmosphereTweaks$stars", "atmosphereTweaks$starIndices")) : checked;
+        System.out.println("The five hooks on the sky disc and the stars find their places in the game's class");
     }
 
     /**

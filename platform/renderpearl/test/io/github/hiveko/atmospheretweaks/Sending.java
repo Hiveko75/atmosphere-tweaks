@@ -35,6 +35,10 @@ final class Sending {
      * storm with walking, a flight that changes the reference block, and pictures left out; and how much is sent.
      */
     static void check(TestWorld.Level world) throws Exception {
+        var slots = java.util.Arrays.asList("colour", null, "mask");
+        assert Attachments.match(slots, new ArrayList<>(slots));
+        assert !Attachments.match(slots, List.of("colour", "mask"));
+        assert !Attachments.match(slots, java.util.Arrays.asList("colour", "mask", null));
         List<Card> cards = new ArrayList<>();
         long[] sent = {0, 0};
         var device = (com.mojang.renderpearl.api.device.GpuDevice) java.lang.reflect.Proxy.newProxyInstance(Sending.class.getClassLoader(),

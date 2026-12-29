@@ -236,12 +236,8 @@ final class Compat {
             !Objects.equals(a.getDepthStencilState(), b.getDepthStencilState()) ||
             a.getPolygonMode() != b.getPolygonMode() || a.isCull() != b.isCull() ||
             a.pushConstantSize() != b.pushConstantSize() ||
-            !a.getShaderDefines().equals(b.getShaderDefines()) ||
-            a.getColorTargetStates().size() != b.getColorTargetStates().size()) return false;
-        for (int i = 0; i < a.getColorTargetStates().size(); i++) {
-            if (!Objects.equals(a.getColorTargetStates().get(i), b.getColorTargetStates().get(i))) return false;
-        }
-        return true;
+            !a.getShaderDefines().equals(b.getShaderDefines())) return false;
+        return Attachments.match(a.getColorTargetStates(), b.getColorTargetStates());
     }
 
     /** An empty picture of 8-bit colours that shaders can read. */
@@ -380,10 +376,6 @@ final class Compat {
 
     static double noise(SimplexNoise noise, double x, double y) {
         return noise.get(x, y);
-    }
-
-    static boolean rainsAt(Biome biome, BlockPos at, net.minecraft.client.multiplayer.ClientLevel level) {
-        return biome.getPrecipitationAt(at, level.getSeaLevel()) == Biome.Precipitation.RAIN;
     }
 
     static int light(BlockAndLightGetter level, BlockPos at) {

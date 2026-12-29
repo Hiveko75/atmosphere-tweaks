@@ -21,6 +21,7 @@ public final class TestStorm {
 
     public static void main(String[] args) throws Exception {
         world = TestWorld.create(Biomes.DESERT, TestWorld::desert);
+        benchmark();
         worldChange();
         controls();
         callbacks();
@@ -34,7 +35,65 @@ public final class TestStorm {
         Sending.check(world);
         background();
         mainStage();
+        disconnect();
         System.out.println("Storm checks passed");
+    }
+
+    private static void benchmark() {
+        Benchmark run = new Benchmark();
+        long now = 1;
+        for (int leg = 0; leg < 4; leg++) {
+            for (int tick = 0; tick < 300; tick++) {
+                assert !run.done() && run.leg() == leg;
+                assert run.dust() == (leg == 1 || leg == 2);
+                Benchmark.Sample sample = run.record(1000, 2000, 3);
+                assert (sample == null) == (tick < 60);
+                if (sample != null) {
+                    if (tick == 150) {
+                        run.hold();
+                        now += 1_000_000_000;
+                    }
+                    sample.frame(now);
+                    now += 10_000_000;
+                }
+            }
+        }
+        assert run.done();
+        run.hold();
+        for (String line : run.results()) {
+            assert line.contains("10.00/10.00/10.00 ms") && line.contains("3 spawns in the air | 238 frames") : line;
+        }
+    }
+
+    /** A disconnect is a real world transition, even with no player or particle atlas. */
+    private static void disconnect() throws Exception {
+        var client = TestWorld.blank(net.minecraft.client.Minecraft.class);
+        var mod = new AtmosphereTweaks();
+        Class<AtmosphereTweaks> type = AtmosphereTweaks.class;
+        Field level = field(type, "world"), store = field(type, "store");
+        Object previous = store.get(mod);
+        level.set(mod, world);
+        field(type, "benchmark").set(mod, new Benchmark());
+        field(type, "packDraws").setBoolean(mod, true);
+        field(type, "atmosphericsClouds").setBoolean(mod, true);
+        var tick = type.getDeclaredMethod("tick", net.minecraft.client.Minecraft.class);
+        tick.setAccessible(true);
+        Settings settings = AtmosphereTweaks.settings();
+        boolean sky = settings.skyAndFog;
+        try {
+            settings.skyAndFog = false;  // no OpenGL context
+            tick.invoke(mod, client);
+            assert level.get(mod) == null && field(type, "benchmark").get(mod) == null;
+            assert !field(type, "packDraws").getBoolean(mod);
+            assert !field(type, "atmosphericsClouds").getBoolean(mod);
+            assert !field(type, "packsLoaded").getBoolean(null);
+            Object cleared = store.get(mod);
+            assert cleared != previous;
+            tick.invoke(mod, client);
+            assert store.get(mod) == cleared;
+        } finally {
+            settings.skyAndFog = sky;
+        }
     }
 
     private static void worldChange() throws Exception {
@@ -334,7 +393,7 @@ public final class TestStorm {
         assert GroundEmitter.rainSurface(sea, water.east()) == null;
         sea.set(1, 63, 0, Blocks.AIR.defaultBlockState());
         assert GroundEmitter.rainSurface(sea, water.east()) != null;
-        assert !Compat.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
+        assert !Precipitation.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
         GroundEmitter emitter = new GroundEmitter();
         Air rain = Air.at(5000, 1, 0);
         Vec3 at = new Vec3(0.5, 64, 0.5);

@@ -78,8 +78,13 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /** The calls that differ between the Minecraft versions, all in one place. This one is for 26.1.2. */
-final class Compat {
+public final class Compat {
     private Compat() {}
+
+    public static void captureEndFlash() {
+        var sky = Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState.skyRenderState;
+        EndVeilRenderer.sky(sky.endFlashIntensity, sky.endFlashXAngle, sky.endFlashYAngle);
+    }
 
     /**
      * True where the dust, the haze and the rain rings wait for an Iris shader pack's last pass (AtmosphereTweaks
@@ -149,7 +154,7 @@ final class Compat {
     }
 
     /** The fog colour of the frame being drawn. */
-    static Vector4fc fogColour() {
+    public static Vector4f fogColour() {
         return cameraState().fogData.color;
     }
 
@@ -406,10 +411,6 @@ final class Compat {
 
     static double noise(SimplexNoise noise, double x, double y) {
         return noise.getValue(x, y);
-    }
-
-    static boolean rainsAt(Biome biome, BlockPos at, net.minecraft.client.multiplayer.ClientLevel level) {
-        return biome.getPrecipitationAt(at, level.getSeaLevel()) == Biome.Precipitation.RAIN;
     }
 
     static int light(BlockAndLightGetter level, BlockPos at) {

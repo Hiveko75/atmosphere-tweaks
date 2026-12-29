@@ -33,14 +33,13 @@ import io.github.hiveko.atmospheretweaks.EndVeilRenderer;
 import io.github.hiveko.atmospheretweaks.SkyBand;
 import io.github.hiveko.atmospheretweaks.Stars;
 
-/** The sky of 1.21.11, where every part of it is drawn in a pass of its own. */
+/** The sky of 1.21.11 and 26.1.2, where every part of it is drawn in a pass of its own. */
 @Mixin(SkyRenderer.class)
 abstract class SkyRendererMixin {
     /** The End sky starts by telling End Veil about its flash; the game draws the flash after it. */
     @Inject(method = "renderEndSky", at = @At("HEAD"))
     private void atmosphereTweaks$endFlash(CallbackInfo info) {
-        var state = Minecraft.getInstance().gameRenderer.getLevelRenderState().skyRenderState;
-        EndVeilRenderer.sky(state.endFlashIntensity, state.endFlashXAngle, state.endFlashYAngle);
+        Compat.captureEndFlash();
     }
 
     /**
@@ -112,12 +111,7 @@ abstract class SkyRendererMixin {
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"))
     private void atmosphereTweaks$skyBand(RenderPass pass, RenderPipeline vanilla, Operation<Void> original,
             @Share("bandSelected") LocalBooleanRef selected) {
-        RenderPipeline chosen = vanilla;
-        try {
-            chosen = SkyBand.select(vanilla);
-        } catch (RuntimeException | LinkageError e) {
-            SkyBand.fail(e);
-        }
+        RenderPipeline chosen = SkyBand.selectOrVanilla(vanilla);
         original.call(pass, chosen);
         selected.set(chosen != vanilla);
     }

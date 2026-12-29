@@ -115,12 +115,7 @@ abstract class SkyRendererMixin {
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"))
     private void atmosphereTweaks$skyBand(RenderPass pass, RenderPipeline vanilla, Operation<Void> original,
             @Share("bandSelected") LocalBooleanRef selected) {
-        RenderPipeline chosen = vanilla;
-        try {
-            chosen = SkyBand.select(vanilla);
-        } catch (RuntimeException | LinkageError e) {
-            SkyBand.fail(e);
-        }
+        RenderPipeline chosen = SkyBand.selectOrVanilla(vanilla);
         original.call(pass, chosen);
         selected.set(chosen != vanilla);
     }
