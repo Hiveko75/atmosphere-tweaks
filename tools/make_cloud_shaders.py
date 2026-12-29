@@ -116,13 +116,24 @@ def shaders(pack, changes=CHANGES, form=104):
     return out
 
 
+def check_overrides(folder, files, shared):
+    for path in sorted(shared.keys() - files.keys()):
+        old = os.path.join(folder, "resources/assets/atmosphere-tweaks/shaders", path)
+        if os.path.isfile(old):
+            raise SystemExit(f"Obsolete generated cloud override shadows the shared shader: {old}")
+
+
 def main():
     pack = sys.argv[1]
     shared = shaders(pack)
+    planned = {}
     for form, (_, folder) in VERSIONS.items():
         if folder is None:
             continue
         files = {path: text for path, text in shaders(pack, form=form).items() if form == 104 or shared[path] != text}
+        check_overrides(folder, files, shared)
+        planned[folder] = files
+    for folder, files in planned.items():
         for path, text in files.items():
             to = os.path.join(folder, "resources/assets/atmosphere-tweaks/shaders", path)
             os.makedirs(os.path.dirname(to), exist_ok=True)

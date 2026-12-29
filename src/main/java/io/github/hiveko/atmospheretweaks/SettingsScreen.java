@@ -2,7 +2,6 @@ package io.github.hiveko.atmospheretweaks;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -151,14 +150,20 @@ public final class SettingsScreen extends OptionsSubScreen {
         }).width(WIDTH).tooltip(described ? tooltip(key) : null).build();
     }
 
+    static int percent(double value, int saved, boolean keyboard) {
+        if (!keyboard) return (int) Math.round(value * 20) * 5;
+        int direction = Double.compare(value, saved / 100.0);
+        return Math.max(0, Math.min(100, saved + direction * 5));
+    }
+
     /** An amount from 0 to 100 % in steps of 5. */
-    private static final class Amount extends AbstractSliderButton {
+    private static final class Amount extends AmountSlider {
         private final String key;
         private final Consumer<Float> set;
         private int saved;
 
         Amount(String key, float amount, Consumer<Float> set) {
-            super(0, 0, WIDTH, 20, Component.empty(), Math.round(amount * 20) / 20.0);
+            super(WIDTH, Math.round(amount * 20) / 20.0);
             this.key = key;
             this.set = set;
             this.saved = percent();
@@ -167,7 +172,7 @@ public final class SettingsScreen extends OptionsSubScreen {
         }
 
         private int percent() {
-            return (int) Math.round(value * 20) * 5;
+            return SettingsScreen.percent(value, saved, false);
         }
 
         @Override
@@ -178,7 +183,7 @@ public final class SettingsScreen extends OptionsSubScreen {
 
         @Override
         protected void applyValue() {
-            int percent = percent();
+            int percent = SettingsScreen.percent(value, saved, keyboard);
             value = percent / 100.0;
             if (percent == saved) return;
             saved = percent;

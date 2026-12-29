@@ -34,6 +34,12 @@ final class Tumbleweed extends Quad {
     static final float WIDTH = (float) (0.9 * Math.sqrt(2));
     private static final List<Tumbleweed> ROLLING = new ArrayList<>();
 
+    static void worldChanged() {
+        synchronized (ROLLING) {
+            ROLLING.clear();
+        }
+    }
+
     private final Layer layer;
     private final float seed, scale;
     private float size, fade = 1;

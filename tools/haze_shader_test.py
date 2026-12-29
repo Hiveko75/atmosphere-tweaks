@@ -108,3 +108,5 @@ img=draw([puff((-8,0,-20),60,(0,0,0),1,(1,0,0),5,15,15),puff((8,0,-20),60,(0,0,0
 # these are End puffs: the middle one's green is the sky's part of the test light, of which they take 0.3
 check('three puffs, three colours',(img[...,0]>0.5).any() and (img[...,1]>0.25).any() and (img[...,2]>0.5).any())
 print(('ALL PASS' if ok else 'SOME FAILED'),n,'checks')
+if not ok:
+    raise SystemExit(1)

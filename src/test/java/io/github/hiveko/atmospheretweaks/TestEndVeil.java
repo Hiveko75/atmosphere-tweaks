@@ -204,14 +204,14 @@ public final class TestEndVeil {
                         }
                     }
                     assert wanted == count : "tile " + j + "," + k + " of face " + face + " lists " + count + ", reach holds " + wanted;
-                    // The stars of the tile itself come in the same order in every tile that lists them.
+                    // Compare the complete shared sequence, including pairs from different home tiles.
                     for (int dj = -1; dj <= 1; dj++) {
                         for (int dk = -1; dk <= 1; dk++) {
                             int nj = j + dj, nk = k + dk;
                             if (nj < 0 || nk < 0 || nj >= across || nk >= across) continue;
                             int other = entries[(face * across + nj) * across + nk], from = other & 0xffffff, n = other >>> 24;
                             int last = -1;
-                            for (int star : home.get(j * across + k)) {
+                            for (int star : listed) {
                                 int at = -1;
                                 for (int i = 0; i < n; i++) if (entries[EndVeilStars.TILES + from + i] == star) at = i;
                                 if (at < 0) continue;

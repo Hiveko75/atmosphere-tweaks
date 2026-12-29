@@ -48,6 +48,11 @@ public final class BlackRain {
 
     private BlackRain() {}
 
+    static void worldChanged() {
+        cellsTime = Long.MIN_VALUE;
+        anyPale = false;
+    }
+
     /** Switched on, and not beside an older Presentation Tweaks that still colours the rain itself. */
     private static boolean on() {
         return AtmosphereTweaks.settings().blackRain && !AtmosphereTweaks.olderPresentationTweaks();

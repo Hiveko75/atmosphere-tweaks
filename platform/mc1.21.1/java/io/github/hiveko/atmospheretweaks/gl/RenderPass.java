@@ -19,6 +19,14 @@ import java.util.function.Supplier;
  */
 public final class RenderPass implements AutoCloseable {
     private static int emptyArray, ownArray;
+    private static RenderPipeline lastSquares;
+
+    /** Lets the GL regression check distinguish a real resident draw from a silent fallback. */
+    public static RenderPipeline takeLastSquares() {
+        RenderPipeline drawn = lastSquares;
+        lastSquares = null;
+        return drawn;
+    }
 
     private final boolean sky;
     private RenderPipeline pipeline;
@@ -80,6 +88,7 @@ public final class RenderPass implements AutoCloseable {
         BufferUploader.invalidate();
         GlStateManager._glBindVertexArray(emptyArray);
         GL31C.glDrawArraysInstanced(GL11C.GL_TRIANGLE_STRIP, 0, 4, count);
+        lastSquares = pipeline;
         GlStateManager._glBindVertexArray(0);
     }
 

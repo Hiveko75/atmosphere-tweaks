@@ -160,16 +160,25 @@ final class GroundEmitter {
     private void rings(SpawnWork.Look look, SpawnWork.Result result) {
         ClientLevel level = look.level();
         if (random.nextFloat() >= look.air().storm() || level.getFluidState(pos).getType() != Fluids.WATER) return;
-        Holder<Biome> biome = level.getBiome(pos);
-        if (!biome.value().hasPrecipitation() || biome.value().getBaseTemperature() < 0.15f || !free(level, 1, 1)) return;
-        float[] colour = Water.rain(biome);
+        if (!free(level, 1, 1)) return;
         for (int i = 0; i < 2; i++) {
             double x = pos.getX() + 0.5 + between(-1, 1), y = pos.getY() + 0.905, z = pos.getZ() + 0.5 + between(-1, 1);
             probe.set(Mth.floor(x), pos.getY(), Mth.floor(z));
-            if (level.getFluidState(probe).getType() != Fluids.WATER || !look.allows(random, x, y, z)) continue;
+            Holder<Biome> biome = rainSurface(level, probe);
+            if (biome == null || !look.allows(random, x, y, z)) continue;
+            float[] colour = Water.rain(biome);
             SpawnWork.write(result.rings, look, x, y, z, 0, 0, 0, (float) between(9, 14), colour[0], colour[1], colour[2], 0,
                 Compat.light(level, probe), 1, 0);
         }
+    }
+
+    /** The randomized destination may be across a roof, a biome boundary or the snow line. */
+    static Holder<Biome> rainSurface(ClientLevel level, BlockPos water) {
+        if (!level.getBlockState(water).is(Blocks.WATER) || level.getFluidState(water).getType() != Fluids.WATER) return null;
+        BlockPos above = water.above();
+        if (!level.isEmptyBlock(above) || !level.canSeeSky(above)) return null;
+        Holder<Biome> biome = level.getBiome(above);
+        return Compat.rainsAt(biome.value(), above, level) ? biome : null;
     }
 
     /** Open sky above the block and free air in the blocks from..to above it. */

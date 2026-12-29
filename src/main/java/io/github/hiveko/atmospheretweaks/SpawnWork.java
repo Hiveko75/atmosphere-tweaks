@@ -94,7 +94,7 @@ final class SpawnWork {
             result.hazeNear = look.haze.any() && haze.near(look);
             if (result.near) {
                 heights.update(look.level, (int) Math.floor(look.eye.x), (int) Math.floor(look.eye.y), (int) Math.floor(look.eye.z), look.tick);
-                result.bands = heights.takeChanged();
+                result.bands = heights.pending();
                 if (result.bands != 0) result.heights = heights.packed().clone();
                 result.heightBase = heights.base();
                 result.heightX = heights.minX();
@@ -116,9 +116,18 @@ final class SpawnWork {
     private final Executor executor;
     private Search search = new Search();
     private CompletableFuture<Result> running;
+    private Look pending;
+    private boolean obsolete;
     private int failures;
     private boolean onClientThread;
     private long started, restUntil;
+
+    /** Keep one search in flight. Once invalidated, even an off/on cycle cannot revive it. */
+    void checkSettings(boolean dust, HazeKinds haze, boolean rings, float ground, float storm, float floating) {
+        if (pending == null) return;
+        obsolete |= pending.dust != dust || !pending.haze.equals(haze) || (pending.rings && !rings)
+            || pending.groundGrains != ground || pending.stormGrains != storm || pending.floatingDust != floating;
+    }
 
     SpawnWork() {
         this(null);
@@ -133,6 +142,7 @@ final class SpawnWork {
     void reset() {
         search = new Search();
         running = null;
+        pending = null;
         restUntil = 0;
         Heights.share(null);
     }
@@ -142,9 +152,16 @@ final class SpawnWork {
         if (running == null || !running.isDone()) return null;
         CompletableFuture<Result> done = running;
         running = null;
+        pending = null;
         try {
             Result result = done.join();
             failures = 0;
+            if (obsolete) {
+                restUntil = 0;
+                return null;
+            }
+            // No other search can modify the rows between completion and acceptance.
+            if (result.near) search.heights.takeChanged();
             restUntil = result.near || result.hazeNear ? 0 : started + REST_TICKS;
             // Here and not in the search: one that was still running for another world must not share its map.
             Heights.share(result.near ? search.heights : null);
@@ -165,6 +182,8 @@ final class SpawnWork {
 
     void start(Look look) {
         if (running != null) throw new IllegalStateException("a search is running");
+        pending = look;
+        obsolete = false;
         started = look.tick;
         Search search = this.search;
         // On the client thread a failure is kept like one in the background, so that it cannot stop the game's tick.

@@ -210,7 +210,7 @@ final class GameSide {
 
     static String read(Path resources, String path) {
         try {
-            Path local = resources.resolve(path);
+            Path local = TestResources.resolve(resources, path, "1.21.11");
             if (Files.isRegularFile(local)) return Files.readString(local);
             try (var in = GameSide.class.getClassLoader().getResourceAsStream(path)) {
                 return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);

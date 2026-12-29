@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import io.github.hiveko.atmospheretweaks.gl.FrameValues;
 import io.github.hiveko.atmospheretweaks.gl.RenderPipeline;
+import io.github.hiveko.atmospheretweaks.gl.RenderPass;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
@@ -138,7 +139,7 @@ public final class TestDrawing {
             if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(self, method, values);
             if (!method.getName().equals("getResource")) throw new UnsupportedOperationException(method.getName());
             ResourceLocation id = (ResourceLocation) values[0];
-            Path file = Path.of("src/main/resources/assets", id.getNamespace(), id.getPath());
+            Path file = TestResources.resolve(Path.of("src/main/resources"), "assets/" + id.getNamespace() + "/" + id.getPath(), "1.21.1");
             return Files.isRegularFile(file) ? Optional.of(new Resource(null, () -> Files.newInputStream(file))) : Optional.empty();
         });
 
@@ -149,6 +150,18 @@ public final class TestDrawing {
 
     /** Every pipeline of the mod compiles and links with this driver; the texts are written out as well. */
     private static void shaders() throws Exception {
+        // An unsuccessful fragment compile must not poison the next resource load.
+        var files = RenderPipeline.files;
+        try {
+            RenderPipeline.files = id -> id.getPath().endsWith(".fsh") ? "#version 330\n#error intentional" : files.apply(id);
+            DustRenderer.PIPELINE.ready();
+            throw new AssertionError("invalid fragment shader accepted");
+        } catch (IllegalStateException expected) {
+            noError("failed fragment shader cleanup");
+        } finally {
+            RenderPipeline.files = files;
+            RenderPipeline.forgetAll();
+        }
         var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.DRAW.pipeline, HazeRenderer.DRAW.residentPipeline,
             RainRingRenderer.DRAW.pipeline, RainRingRenderer.DRAW.residentPipeline, SkyBand.pipeline(), HazeRing.pipeline(),
             EndVeilRenderer.pipeline(), EndVeilRenderer.starTexturePipeline());
@@ -288,7 +301,14 @@ public final class TestDrawing {
             String[] names = {"dust", "haze", "rain rings"};
             for (int i = 0; i < 3; i++) {
                 begin(0.2f, 0.3f, 0.5f);
+                RenderPass.takeLastSquares();
                 draws[i].run();
+                RenderPipeline expected = switch (i) {
+                    case 0 -> resident ? DustRenderer.RESIDENT_PIPELINE : DustRenderer.PIPELINE;
+                    case 1 -> resident ? HazeRenderer.DRAW.residentPipeline : HazeRenderer.DRAW.pipeline;
+                    default -> resident ? RainRingRenderer.DRAW.residentPipeline : RainRingRenderer.DRAW.pipeline;
+                };
+                assert RenderPass.takeLastSquares() == expected : names[i] + ": wrong buffer path";
                 asBefore(names[i], false);
                 seen[resident ? 0 : 1][i] = picture(resident ? names[i] : names[i] + " per frame");
             }

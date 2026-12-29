@@ -154,6 +154,8 @@ def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mo
         spawns = [make() for _ in range(400)]
         a = pack_picture(pack_prog, blend, pack_texture, spawns, camera, view, partial, settings)
         b = mod_picture(mod_prog, blend, mod_texture, [record(s) for s in spawns], camera, view, partial, block, per_view)
+        if not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise AssertionError("Non-finite shader output")
         worst, mean = max(worst, float(np.abs(a - b)[..., :3].max())), max(mean, float(np.abs(a - b)[..., :3].mean()))
         pixels = min(pixels, int((np.abs(a[..., :3] - np.array([0.1, 0.2, 0.3], 'f4')).max(axis=2) > 1e-4).sum()))
     # Hundreds of layers with unsmoothed pictures: where a pixel lies exactly between two texels, rounding decides.

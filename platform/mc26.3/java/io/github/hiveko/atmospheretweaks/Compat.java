@@ -247,7 +247,7 @@ final class Compat {
             !a.getShaderDefines().equals(b.getShaderDefines()) ||
             a.getColorTargetStates().size() != b.getColorTargetStates().size()) return false;
         for (int i = 0; i < a.getColorTargetStates().size(); i++) {
-            if (!a.getColorTargetStates().get(i).equals(b.getColorTargetStates().get(i))) return false;
+            if (!Objects.equals(a.getColorTargetStates().get(i), b.getColorTargetStates().get(i))) return false;
         }
         return true;
     }
@@ -388,6 +388,10 @@ final class Compat {
 
     static double noise(SimplexNoise noise, double x, double y) {
         return noise.get(x, y);
+    }
+
+    static boolean rainsAt(Biome biome, BlockPos at, net.minecraft.client.multiplayer.ClientLevel level) {
+        return biome.getPrecipitationAt(at, level.getSeaLevel()) == Biome.Precipitation.RAIN;
     }
 
     static int light(BlockAndLightGetter level, BlockPos at) {

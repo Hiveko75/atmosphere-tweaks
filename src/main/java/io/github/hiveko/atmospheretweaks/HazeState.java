@@ -96,11 +96,12 @@ public final class HazeState {
                 wr += (mix(((look.rainNightColor >> 16) & 255) / 255f, ((stormy >> 16) & 255) / 255f, thunder) - wr) * wetNight;
                 wg += (mix(((look.rainNightColor >> 8) & 255) / 255f, ((stormy >> 8) & 255) / 255f, thunder) - wg) * wetNight;
                 wb += (mix((look.rainNightColor & 255) / 255f, (stormy & 255) / 255f, thunder) - wb) * wetNight;
-            } else if (look.weatherNightDarkening > 0f && wetNight > 0f) {
-                float keep = 1f - look.weatherNightDarkening * wetNight;
-                wr *= keep;
-                wg *= keep;
-                wb *= keep;
+            } else if (wetNight > 0f) {
+                float storm = look.thunderNightColor < 0 ? 0f : thunder;
+                float keep = 1f - look.weatherNightDarkening;
+                wr = mix(wr, mix(wr * keep, ((look.thunderNightColor >> 16) & 255) / 255f, storm), wetNight);
+                wg = mix(wg, mix(wg * keep, ((look.thunderNightColor >> 8) & 255) / 255f, storm), wetNight);
+                wb = mix(wb, mix(wb * keep, (look.thunderNightColor & 255) / 255f, storm), wetNight);
             }
             if (violetColor >= 0 && violet > 0f) {
                 float v = clamp(violet * (1f - rain) * 1.35f, 0f, 1f);

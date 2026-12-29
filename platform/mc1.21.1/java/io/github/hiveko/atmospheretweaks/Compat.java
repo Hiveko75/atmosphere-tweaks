@@ -344,6 +344,10 @@ public final class Compat {
         return noise.getValue(x, y);
     }
 
+    static boolean rainsAt(Biome biome, BlockPos at, net.minecraft.client.multiplayer.ClientLevel level) {
+        return biome.getPrecipitationAt(at) == Biome.Precipitation.RAIN;
+    }
+
     static int light(BlockAndTintGetter level, BlockPos at) {
         return LevelRenderer.getLightColor(level, at);
     }

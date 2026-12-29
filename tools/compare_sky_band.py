@@ -102,6 +102,8 @@ for pitch, yaw in ((0, 0), (15, 30), (60, 200), (89, 10)):
             a, b = draw(old), draw(new)
             assert (a[..., 3] == 1).any(), 'the pack drew nothing'
             assert ((a[..., 3] == 1) == (b[..., 3] == 1)).all(), 'another part of the picture is covered'
+            if not np.isfinite(a).all() or not np.isfinite(b).all():
+                raise AssertionError("Non-finite shader output")
             worst = max(worst, float(np.abs(a - b).max()))
             pictures += 1
 print(f"{ctx.info['GL_RENDERER']}: {pictures} pictures of {W} x {H}, largest difference {worst:.7f} of 1 ({worst * 255:.4f} of 255)")

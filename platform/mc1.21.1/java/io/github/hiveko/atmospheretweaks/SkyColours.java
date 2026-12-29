@@ -123,7 +123,7 @@ public final class SkyColours {
     /** Dimensions with thick fog, as the Nether: with the mod's distances they have the fog of the air and the ordinary edge. */
     public static boolean thick(boolean game) {
         ClientLevel level = level();
-        return game && (level == null || !Sky.covers(level, Sky.FOG_END, place()));
+        return game && (level == null || EndVeilRenderer.shaderPackInUse() || !Sky.covers(level, Sky.FOG_END, place()));
     }
 
     /** The game has set up its fog: the fog of the air goes with it, in open air only and not in the sky itself. */

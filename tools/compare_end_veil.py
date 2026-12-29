@@ -170,7 +170,7 @@ def main():
             fbo.clear()
             picture_vao.render()
             c = fbo.read(components=4, alignment=1)
-            deltas = differences(a, c)
+            deltas = differences(b, c)
             picture_maximum = max(picture_maximum, max(deltas, default=0))
             picture_changed += len(deltas)
         old_vao.release()
@@ -179,7 +179,7 @@ def main():
         buf.release()
     print(f"{ctx.info['GL_RENDERER']}: {len(faces) * len(PHASES)} comparisons")
     print(f"stars as tables:  {changed}/{total} channels differ, max delta {maximum}/255")
-    print(f"stars as picture: {picture_changed}/{total} channels differ, max delta {picture_maximum}/255")
+    print(f"picture vs native tables: {picture_changed}/{total} channels differ, max delta {picture_maximum}/255")
     assert maximum <= 1, "native sky does not match the original within one 8-bit channel level"
     assert picture_maximum == 0 and picture_changed == 0, "the star picture does not give the picture the tables give"
 

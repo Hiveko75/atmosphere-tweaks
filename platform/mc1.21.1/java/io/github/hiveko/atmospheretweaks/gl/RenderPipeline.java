@@ -130,38 +130,49 @@ public final class RenderPipeline {
 
     private void link(Function<ResourceLocation, String> files) {
         int linked = GL20C.glCreateProgram();
-        int[] shaders = {compile(GL20C.GL_VERTEX_SHADER, source(true, files)), compile(GL20C.GL_FRAGMENT_SHADER, source(false, files))};
-        for (int shader : shaders) GL20C.glAttachShader(linked, shader);
-        int place = 0;
-        for (String name : format.getElementAttributeNames()) GL20C.glBindAttribLocation(linked, place++, name);
-        GL20C.glLinkProgram(linked);
-        for (int shader : shaders) {
-            GL20C.glDetachShader(linked, shader);
-            GL20C.glDeleteShader(shader);
+        int vertex = 0, fragment = 0;
+        try {
+            vertex = compile(GL20C.GL_VERTEX_SHADER, source(true, files));
+            fragment = compile(GL20C.GL_FRAGMENT_SHADER, source(false, files));
+            GL20C.glAttachShader(linked, vertex);
+            GL20C.glAttachShader(linked, fragment);
+            int place = 0;
+            for (String name : format.getElementAttributeNames()) GL20C.glBindAttribLocation(linked, place++, name);
+            GL20C.glLinkProgram(linked);
+            GL20C.glDetachShader(linked, vertex);
+            GL20C.glDetachShader(linked, fragment);
+            if (GL20C.glGetProgrami(linked, GL20C.GL_LINK_STATUS) == 0) {
+                throw new IllegalStateException(GL20C.glGetProgramInfoLog(linked));
+            }
+            int count = GL20C.glGetProgrami(linked, GL31C.GL_ACTIVE_UNIFORM_BLOCKS);
+            for (int i = 0; i < count; i++) {
+                GL31C.glUniformBlockBinding(linked, i, FIRST_BLOCK + i);
+                blocks.put(GL31C.glGetActiveUniformBlockName(linked, i), FIRST_BLOCK + i);
+            }
+            program = linked;
+        } finally {
+            if (vertex != 0) GL20C.glDeleteShader(vertex);
+            if (fragment != 0) GL20C.glDeleteShader(fragment);
+            if (program != linked) {
+                blocks.clear();
+                GL20C.glDeleteProgram(linked);
+            }
         }
-        if (GL20C.glGetProgrami(linked, GL20C.GL_LINK_STATUS) == 0) {
-            String said = GL20C.glGetProgramInfoLog(linked);
-            GL20C.glDeleteProgram(linked);
-            throw new IllegalStateException(said);
-        }
-        int count = GL20C.glGetProgrami(linked, GL31C.GL_ACTIVE_UNIFORM_BLOCKS);
-        for (int i = 0; i < count; i++) {
-            GL31C.glUniformBlockBinding(linked, i, FIRST_BLOCK + i);
-            blocks.put(GL31C.glGetActiveUniformBlockName(linked, i), FIRST_BLOCK + i);
-        }
-        program = linked;
     }
 
     private static int compile(int kind, String text) {
         int shader = GL20C.glCreateShader(kind);
-        GlStateManager.glShaderSource(shader, List.of(text));
-        GL20C.glCompileShader(shader);
-        if (GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS) == 0) {
-            String said = GL20C.glGetShaderInfoLog(shader);
+        try {
+            GlStateManager.glShaderSource(shader, List.of(text));
+            GL20C.glCompileShader(shader);
+            if (GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS) == 0) {
+                throw new IllegalStateException(GL20C.glGetShaderInfoLog(shader));
+            }
+            return shader;
+        } catch (RuntimeException | Error failure) {
             GL20C.glDeleteShader(shader);
-            throw new IllegalStateException(said);
+            throw failure;
         }
-        return shader;
     }
 
     /** Where the shader has this sampler, or -1. */

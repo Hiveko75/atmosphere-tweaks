@@ -11,7 +11,37 @@ import java.util.Set;
 
 /** Checks of the haze that need no running game. Run with assertions on; --shaders also uses the game's shader compiler. */
 public final class TestHaze {
+    private static void switches() {
+        SpawnStore store = new SpawnStore();
+        SpawnStore.Batch batch = new SpawnStore.Batch();
+        batch.data[batch.next() + 11] = Haze.Kind.NETHER_WASTES.number;
+        batch.data[batch.next() + 11] = Haze.Kind.THE_END.number;
+        store.deep.first = store.deep.next = store.deep.limit - 1;
+        store.deep.add(batch, 0);
+        store.haze.add(batch, 0);
+        store.mist.add(batch, 0);
+        store.retainHaze(new SpawnWork.HazeKinds(false, true, true));
+        assert store.deep.count() == 1 && store.deep.data[(store.deep.limit - 1) * SpawnStore.RECORD + 11] == Haze.Kind.THE_END.number;
+        assert store.version == 1 && store.haze.count() == 2 && store.mist.count() == 2;
+        store.retainHaze(new SpawnWork.HazeKinds(false, true, false));
+        assert store.deep.count() == 1 && store.haze.count() == 0 && store.mist.count() == 0;
+        store.retainHaze(new SpawnWork.HazeKinds(true, false, false));
+        assert store.deep.count() == 0;
+
+        HazeSettings.Look look = new HazeSettings.Look();
+        look.strength = look.nightStrength = 1;
+        look.nightColor = 0xffffff;
+        look.weatherNightDarkening = 0.5f;
+        look.thunderNightColor = 0xff0000;
+        for (float thunder : new float[]{0, 0.5f, 1}) {
+            HazeState state = new HazeState();
+            state.ring(look, 0, 0, 0, 0, 1, -1, 0, 1, thunder);
+            assert state.r == 0.5f + thunder * 0.5f && state.g == 0.5f - thunder * 0.5f && state.b == state.g;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        switches();
         rates();
         start();
         resident();

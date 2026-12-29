@@ -1,5 +1,8 @@
 package io.github.hiveko.atmospheretweaks.mixin;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -96,14 +99,18 @@ abstract class SkyRendererMixin {
     @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"))
     private GpuBufferSlice atmosphereTweaks$skyBandValues(DynamicUniforms uniforms, Matrix4fc modelView, Vector4fc color, Vector3fc offset,
-                                                           Matrix4fc texture, Operation<GpuBufferSlice> original) {
+                                                           Matrix4fc texture, Operation<GpuBufferSlice> original,
+            @Share("bandValues") LocalRef<GpuBufferSlice> band) {
+        GpuBufferSlice game = original.call(uniforms, modelView, color, offset, texture);
         Vector3f red = SkyBand.offset();
-        return original.call(uniforms, modelView, color, red == null ? offset : red, texture);
+        if (red != null) band.set(uniforms.writeTransform(modelView, color, red, texture));
+        return game;
     }
 
     @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/RenderPass;setPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V"))
-    private void atmosphereTweaks$skyBand(RenderPass pass, RenderPipeline vanilla, Operation<Void> original) {
+    private void atmosphereTweaks$skyBand(RenderPass pass, RenderPipeline vanilla, Operation<Void> original,
+            @Share("bandSelected") LocalBooleanRef selected) {
         RenderPipeline chosen = vanilla;
         try {
             chosen = SkyBand.select(vanilla);
@@ -111,6 +118,15 @@ abstract class SkyRendererMixin {
             SkyBand.fail(e);
         }
         original.call(pass, chosen);
+        selected.set(chosen != vanilla);
+    }
+
+    /** The transform is prepared before the pipeline is known. Keep the original on every fallback. */
+    @WrapOperation(method = "renderSkyDisc", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/systems/RenderPass;setUniform(Ljava/lang/String;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+    private void atmosphereTweaks$bindBand(RenderPass pass, String name, GpuBufferSlice game, Operation<Void> original,
+            @Share("bandValues") LocalRef<GpuBufferSlice> band, @Share("bandSelected") LocalBooleanRef selected) {
+        original.call(pass, name, SkyBand.transform(name, game, band.get(), selected.get()));
     }
 
     /** The mod's star field in place of the game's: the vertices, and the number of indices (read twice). */

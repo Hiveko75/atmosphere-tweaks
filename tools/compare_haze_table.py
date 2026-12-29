@@ -84,10 +84,19 @@ def java_table():
     return rows, limits, text
 
 
+def java_lifts(text):
+    match = re.search(r"double\s+lift\(\)\s*\{\s*return\s+where == Where.END \? %s : where == Where.MIST \? %s : %s;"
+                      % (NUMBER, NUMBER, NUMBER), text)
+    if not match:
+        raise ValueError("Cannot identify the lift calculation in Haze.Kind")
+    end, mist, other = map(float, match.groups())
+    return {"END": end, "MIST": mist, "HAZE": other, "NETHER": other}
+
+
 def main():
     files = plan(sys.argv[1])
     rows, limits, text = java_table()
-    lifts = {"END": 2.5, "MIST": 0.5, "HAZE": 1.5, "NETHER": 1.5}
+    lifts = java_lifts(text)
     seen, problems, compared = set(), [], 0
     for path, emitter in emitters(files):
         e = read(emitter)

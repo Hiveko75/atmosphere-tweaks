@@ -320,9 +320,10 @@ public final class Sky {
         return active != null;
     }
 
-    private static synchronized void forget() {
+    static synchronized void forget() {
         known.clear();
         sampledLevel = null;
+        fadeLevel = null;
         sampledAt = null;
         lightNumber = 0;
         eveningFog = eveningGlow = null;

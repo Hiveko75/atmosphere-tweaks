@@ -448,6 +448,10 @@ public final class TestSky {
         assert GameSide.differences(theirs, ours).equals(java.util.Set.of("name", "vertex", "fragment")) : theirs + "\n" + ours;
         // Switched off, or not switched on yet: the game's.
         assert SkyBand.select(game) == game && SkyBand.offset() == null;
+        assert SkyBand.transform("DynamicTransforms", game, own, false) == game;
+        assert SkyBand.transform("DynamicTransforms", game, null, true) == game;
+        assert SkyBand.transform("Other", game, own, true) == game;
+        assert SkyBand.transform("DynamicTransforms", game, own, true) == own;
         if (java.util.Arrays.asList(args).contains("--shaders")) {
             for (boolean zeroToOne : new boolean[]{false, true}) {
                 GameSide.compile(own, Path.of("src/main/resources"), zeroToOne, java.util.Set.of("DynamicTransforms", "Projection", "Fog"));

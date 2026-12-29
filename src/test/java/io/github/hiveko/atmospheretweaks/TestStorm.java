@@ -1,5 +1,6 @@
 package io.github.hiveko.atmospheretweaks;
 
+import io.github.hiveko.atmospheretweaks.api.Parts;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
@@ -20,6 +21,9 @@ public final class TestStorm {
 
     public static void main(String[] args) throws Exception {
         world = TestWorld.create(Biomes.DESERT, TestWorld::desert);
+        worldChange();
+        controls();
+        callbacks();
         heights();
         collisions();
         flight();
@@ -31,6 +35,63 @@ public final class TestStorm {
         background();
         mainStage();
         System.out.println("Storm checks passed");
+    }
+
+    private static void worldChange() throws Exception {
+        Field sample = field(Sky.class, "sampledLevel"), fade = field(Sky.class, "fadeLevel");
+        Field last = field(HazeRing.class, "lastLevel"), drawn = field(HazeRing.class, "ringDrawnAt");
+        sample.set(null, world);
+        fade.set(null, world);
+        last.set(null, world);
+        drawn.setLong(null, System.nanoTime());
+        HazeRing.settingsChanged();
+        assert HazeRing.horizonColor() == null;
+        drawn.setLong(null, System.nanoTime());
+        Sky.forget();
+        HazeRing.worldChanged();
+        assert sample.get(null) == null && fade.get(null) == null && last.get(null) == null;
+        assert HazeRing.horizonColor() == null;
+        if (BlackRain.AVAILABLE) {
+            Field time = field(BlackRain.class, "cellsTime");
+            time.setLong(null, world.getGameTime());
+            BlackRain.worldChanged();
+            assert time.getLong(null) == Long.MIN_VALUE;
+        }
+        var rolling = (java.util.List<?>) field(Tumbleweed.class, "ROLLING").get(null);
+        rolling.add(null);
+        Tumbleweed.worldChanged();
+        assert rolling.isEmpty();
+    }
+
+    private static Field field(Class<?> owner, String name) throws ReflectiveOperationException {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static void controls() {
+        for (int saved = 0; saved <= 100; saved += 5) {
+            for (int direction : new int[]{-1, 1}) {
+                double next = Math.max(0, Math.min(1, saved / 100.0 + direction / 302.0));
+                assert SettingsScreen.percent(next, saved, true) == Math.max(0, Math.min(100, saved + direction * 5));
+                assert SettingsScreen.percent(next, saved, false) == saved;
+            }
+        }
+        assert SettingsScreen.percent(0.526, 0, false) == 55;
+    }
+
+    private static void callbacks() {
+        Parts.leftOutWhen(part -> {
+            Parts.leftOutWhen(Parts.END_HAZE::equals);
+            throw new IllegalStateException("old rule failed after replacement");
+        });
+        try {
+            assert !Parts.leftOut(Parts.NETHER_HAZE);
+            assert Parts.leftOut(Parts.END_HAZE);
+            assert !Parts.leftOut(Parts.NETHER_HAZE);
+        } finally {
+            Parts.leftOutWhen(null);
+        }
     }
 
     static final SpawnWork.HazeKinds NO_HAZE = new SpawnWork.HazeKinds(false, false, false);
@@ -264,6 +325,16 @@ public final class TestStorm {
     /** Rain on a sea: rings, as many as by the old rule, all just above the water. No dust. */
     private static void water() throws Exception {
         TestWorld.Level sea = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 63 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        BlockPos water = new BlockPos(0, 62, 0);
+        assert GroundEmitter.rainSurface(sea, water) != null;
+        sea.set(1, 66, 0, Blocks.STONE.defaultBlockState());
+        assert GroundEmitter.rainSurface(sea, water.east()) == null;
+        sea.set(1, 66, 0, Blocks.AIR.defaultBlockState());
+        sea.set(1, 63, 0, Blocks.GLASS.defaultBlockState());
+        assert GroundEmitter.rainSurface(sea, water.east()) == null;
+        sea.set(1, 63, 0, Blocks.AIR.defaultBlockState());
+        assert GroundEmitter.rainSurface(sea, water.east()) != null;
+        assert !Compat.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
         GroundEmitter emitter = new GroundEmitter();
         Air rain = Air.at(5000, 1, 0);
         Vec3 at = new Vec3(0.5, 64, 0.5);
@@ -411,6 +482,20 @@ public final class TestStorm {
         Air air = Air.at(5000, 1, 1);
         Vec3 at = new Vec3(3.5, 69, -7.5);
         assert work.take() == null && work.free(0, false);
+        // Fail after computing the height map, then reject a completed search across an off/on cycle.
+        work.start(look(world, null, 0, at, Vec3.ZERO, true, false));
+        waiting.remove().run();
+        assert work.take() == null;
+        work.start(look(world, air, 0, at, Vec3.ZERO, true, false));
+        waiting.remove().run();
+        assert work.take().bands == 255 : "failed search lost terrain";
+        work.reset();
+        work.start(look(world, air, 0, at, Vec3.ZERO, true, false));
+        work.checkSettings(false, NO_HAZE, false, 1, 1, 1);
+        work.checkSettings(true, NO_HAZE, false, 1, 1, 1);
+        waiting.remove().run();
+        assert work.take() == null : "obsolete dust, sounds and tumbleweeds";
+        // Unchanged terrain must still be delivered by the next search.
         work.start(look(world, air, 0, at, Vec3.ZERO, true, false));
         assert !work.free(1, true) && work.take() == null : "still running";
         waiting.remove().run();
@@ -422,6 +507,15 @@ public final class TestStorm {
         waiting.remove().run();
         result = work.take();
         assert result.bands == 0 && result.heights == null && result.open.count > 0;
+        // Reject queued work after a density change or a partial haze switch, even with dust still on.
+        work.start(look(world, air, 2, at, Vec3.ZERO, true, false));
+        work.checkSettings(true, NO_HAZE, false, 1, 0.5f, 1);
+        waiting.remove().run();
+        assert work.take() == null;
+        work.start(look(world, air, 3, at, Vec3.ZERO, true, false));
+        work.checkSettings(true, new SpawnWork.HazeKinds(false, true, false), false, 1, 1, 1);
+        waiting.remove().run();
+        assert work.take() == null;
         // Another world while a search runs: its result never arrives.
         work.start(look(world, air, 2, at, Vec3.ZERO, true, false));
         work.reset();

@@ -77,6 +77,10 @@ public final class SkyBand {
         return active() && Compat.uses(vanilla, VANILLA_SHADER) ? Compat.working(pipeline()) : vanilla;
     }
 
+    public static <T> T transform(String name, T game, T band, boolean selected) {
+        return selected && band != null && "DynamicTransforms".equals(name) ? band : game;
+    }
+
     public static void fail(Throwable e) {
         if (!failed) AtmosphereTweaks.LOG.warn("The band of fog colour at the horizon failed. The game's own sky is drawn until the settings change or resources reload", e);
         failed = true;

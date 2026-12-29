@@ -37,12 +37,15 @@ def emit(name, data):
 
 def main():
     size = int(sys.argv[1])
+    if size <= 0:
+        raise SystemExit("Tile size must be positive")
     text = FILE.read_text(encoding="utf-8")
     tiles, stars = numbers(text, "EV_TILE"), numbers(text, "EV_STARS")
     old_across = round((len(tiles) / 6) ** 0.5)
     assert 6 * old_across * old_across == len(tiles), "the tile table is not six square faces"
     old_size = PLACES // old_across
-    assert old_size % size == 0 and PLACES % size == 0, f"{size} does not divide the present tile size {old_size}"
+    if old_size % size or PLACES % size:
+        raise SystemExit(f"{size} does not divide the present tile size {old_size}")
     across, step = PLACES // size, old_size // size
     ranges, listed = [], []
     for face in range(6):

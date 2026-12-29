@@ -19,8 +19,16 @@ public final class Parts {
     public static final String OVERWORLD_HAZE = "overworld_haze";
     public static final String RAIN_RING = "rain_ring";
 
-    private static volatile Predicate<String> leftOut;
-    private static volatile boolean failed;
+    private static final class Rule {
+        final Predicate<String> predicate;
+        volatile boolean failed;
+
+        Rule(Predicate<String> test) {
+            this.predicate = test;
+        }
+    }
+
+    private static volatile Rule leftOut;
 
     private Parts() {}
 
@@ -30,8 +38,7 @@ public final class Parts {
      * set it; a second call replaces the first. Null takes it away.
      */
     public static void leftOutWhen(Predicate<String> test) {
-        leftOut = test;
-        failed = false;
+        leftOut = test == null ? null : new Rule(test);
     }
 
     /**
@@ -45,13 +52,13 @@ public final class Parts {
 
     /** True while the part is left out. A question that throws is not asked again. */
     public static boolean leftOut(String part) {
-        Predicate<String> test = leftOut;
-        if (test == null || failed) return false;
+        Rule rule = leftOut;
+        if (rule == null || rule.failed) return false;
         try {
-            return test.test(part);
+            return rule.predicate.test(part);
         } catch (RuntimeException | LinkageError e) {
-            failed = true;
-            LoggerFactory.getLogger("Atmosphere Tweaks").warn("Another mod's rule for leaving parts out failed; every part stays on", e);
+            rule.failed = true;
+            LoggerFactory.getLogger("Atmosphere Tweaks").warn("Another mod's rule for leaving parts out failed; ignoring that rule", e);
             return false;
         }
     }

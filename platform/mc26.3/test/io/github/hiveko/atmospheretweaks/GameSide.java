@@ -210,7 +210,7 @@ final class GameSide {
 
     private static String read(Path resources, String path) {
         try {
-            Path local = resources.resolve(path);
+            Path local = TestResources.resolve(resources, path, "26.3");
             if (Files.isRegularFile(local)) return Files.readString(local);
             try (var in = GameSide.class.getClassLoader().getResourceAsStream(path)) {
                 return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -229,6 +229,13 @@ final class GameSide {
             }
         }
         throw new NoSuchMethodException(on.getClass() + "." + name);
+    }
+
+    private static String signature(Object variable) throws Exception {
+        var type = ((com.mojang.renderpearl.backend.api.SpvModule.Reflection.InterfaceVariable) variable).type();
+        String shape = type.baseType() + ":" + type.dimensions() + ":" + type.vectorSize();
+        for (int i = 0; i < type.arrayDimensions(); i++) shape += "[" + type.arrayLength(i) + "]";
+        return shape;
     }
 
     static Set<String> compile(RenderPipeline pipeline, Path resources, boolean zeroToOne) throws Exception {
@@ -270,7 +277,7 @@ final class GameSide {
                 Method list = java.util.Arrays.stream(reflection.getClass().getMethods())
                     .filter(m -> m.getName().toLowerCase().contains(side) && m.getParameterCount() == 0).findFirst().orElseThrow();
                 list.setAccessible(true);
-                for (Object o : (List<?>) list.invoke(reflection)) (type == ShaderType.VERTEX ? given : taken).add(call(o, "location") + ":" + call(o, "name"));
+                for (Object o : (List<?>) list.invoke(reflection)) (type == ShaderType.VERTEX ? given : taken).add(call(o, "location") + ":" + call(o, "name") + ":" + signature(o));
             }
             assert given.equals(taken) : pipeline.getLocation() + ": " + given + " | " + taken;
             assert uniforms.containsAll(expected) : uniforms;

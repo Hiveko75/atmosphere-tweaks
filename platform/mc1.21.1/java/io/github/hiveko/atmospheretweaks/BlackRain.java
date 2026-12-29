@@ -4,5 +4,7 @@ package io.github.hiveko.atmospheretweaks;
 public final class BlackRain {
     public static final boolean AVAILABLE = false;
 
+    static void worldChanged() {}
+
     private BlackRain() {}
 }

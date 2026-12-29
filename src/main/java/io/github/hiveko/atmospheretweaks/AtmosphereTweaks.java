@@ -259,6 +259,10 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             frame = null;
             store = new SpawnStore();
             work.reset();
+            Sky.forget();
+            HazeRing.worldChanged();
+            BlackRain.worldChanged();
+            Tumbleweed.worldChanged();
             // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.
             DustRenderer.BUFFER.close();
             HazeRenderer.DRAW.buffer.close();
@@ -295,7 +299,8 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             frame = null;
             return;
         }
-        if (client.isPaused()) return;
+        boolean paused = client.isPaused();
+        if (paused && !refresh) return;
         if (benchmark != null && benchmark.done()) {
             for (String line : benchmark.results()) LOG.info("{}", line);
             Compat.tell(client.player, Component.translatable("atmosphere-tweaks.test.done"));
@@ -304,7 +309,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         boolean on = !packDraws && (benchmark != null ? benchmark.dust() : settings.sandstorm);
         // While /tick freeze holds the world, the game's rain and particles stand still; so does all this. The count of
         // ticks stands, nothing starts, and a finished search waits. /tick step lets single ticks through.
-        boolean runs = level.tickRateManager().runsNormally();
+        boolean runs = !paused && level.tickRateManager().runsNormally();
         long begin = System.nanoTime();
         if (runs) ticks++;
         Air now = Air.at(level.getGameTime(), level.getRainLevel(1f), level.getThunderLevel(1f));
@@ -335,13 +340,11 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             store.open.clear();
             store.sheltered.clear();
         }
-        if (!haze.any()) {
-            store.deep.clear();
-            store.haze.clear();
-            store.mist.clear();
-        }
-        if (!Water.rainRings()) store.rings.clear();
-        if (runs) advance(client, level, now, dust, haze);
+        store.retainHaze(haze);
+        boolean rings = Water.rainRings();
+        if (!rings) store.rings.clear();
+        work.checkSettings(dust, haze, rings, settings.groundGrains, settings.stormGrains, settings.floatingDust);
+        if (runs) advance(client, level, now, dust, haze, rings);
         SpawnStore.Packet packet = store.packet(ticks);
         return packet.isEmpty() ? null : packet;
     }
@@ -350,11 +353,11 @@ public final class AtmosphereTweaks implements ClientModInitializer {
      * A tick's share of the work: takes what the background search has found, makes the game's particles from it,
      * hands the rest to the store, and starts the next search.
      */
-    private void advance(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze) {
+    private void advance(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze, boolean allowRings) {
         SpawnWork.Result result = work.take();
         background = result == null ? 0 : result.nanos;
         if (result != null) {
-            if (!result.starts.isEmpty() || !result.sounds.isEmpty()) {
+            if (dust && (!result.starts.isEmpty() || !result.sounds.isEmpty())) {
                 SpawnWork.Pictures pictures = pictures(client);
                 if (pictures != null) SpawnWork.apply(client, level, result, pictures);
             }
@@ -369,9 +372,9 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 store.haze.add(result.haze, born);
                 store.mist.add(result.mist, born);
             }
-            if (Water.rainRings()) store.rings.add(result.rings, born);
+            if (allowRings) store.rings.add(result.rings, born);
         }
-        boolean rings = Water.rainRings() && now.storm() > 0;
+        boolean rings = allowRings && now.storm() > 0;
         if ((dust || haze.any() || rings) && work.free(ticks, rings)) {
             LocalPlayer player = client.player;
             Vec3 eye = Compat.place(Compat.camera());

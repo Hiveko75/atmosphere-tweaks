@@ -69,11 +69,14 @@ final class Heights {
                 long[] now = chunk == null ? null : chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING).getRawData();
                 if (here && Arrays.equals(now, seen[slot])) continue;
                 // Copied before the columns are read: a change in between is found at the next look.
-                seen[slot] = now == null ? null : now.clone();
-                chunkX[slot] = cx;
-                chunkZ[slot] = cz;
+                long[] snapshot = now == null ? null : now.clone();
+                // If a concurrent chunk change interrupts the read, retry this slot next time.
+                chunkX[slot] = Integer.MIN_VALUE;
                 read(chunk, cx << 4, cz << 4);
                 changed |= 1 << (cz & CHUNKS - 1);
+                seen[slot] = snapshot;
+                chunkX[slot] = cx;
+                chunkZ[slot] = cz;
             }
         }
     }
@@ -161,6 +164,10 @@ final class Heights {
     }
 
     /** Which rows of chunks (bits 0 to 7, by slot) changed in the packed map since this was last asked. */
+    int pending() {
+        return changed;
+    }
+
     int takeChanged() {
         int bands = changed;
         changed = 0;

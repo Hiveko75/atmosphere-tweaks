@@ -136,6 +136,8 @@ public final class HazeRing {
         if (bands.isEmpty()) return;
         try (RenderPass pass = Compat.pass(RenderSystem.getDevice().createCommandEncoder(), "Atmosphere Tweaks haze ring", target)) {
             paint(pass, bands);
+        } catch (RuntimeException e) {
+            fail(e);
         }
     }
 
@@ -152,18 +154,21 @@ public final class HazeRing {
                 Compat.triangles(pass, band.mesh, BAND_VERTICES);
             }
             pass.popDebugGroup();
+            ringDrawnAt = System.nanoTime();
         } catch (RuntimeException e) {
             fail(e);
         }
     }
 
     private static void fail(RuntimeException e) {
+        ringDrawnAt = 0;
         failed = true;
         AtmosphereTweaks.LOG.error("The haze ring could not be drawn; it is off until the game restarts", e);
     }
 
     /** What there is to draw on this frame; nothing while the ring is off or not to be seen. */
     private static List<Band> plan(float sunAngle, Vector4f fogColor) {
+        ringDrawnAt = 0;
         List<Band> bands = new ArrayList<>(4);
         if (fogColor == null || !wanted() || EndVeilRenderer.shaderPackInUse()) return bands;
         Minecraft client = Minecraft.getInstance();
@@ -184,7 +189,6 @@ public final class HazeRing {
                     violet == null ? Float.NaN : violet.top, violet == null ? Float.NaN : violet.topAway, rain, thunder);
 
             boolean drawRing = STATE.strength > 0.003f;
-            ringDrawnAt = drawRing ? now : 0;
             if (!drawRing) return bands;
             if (bandUp == null) build();
 
@@ -332,8 +336,16 @@ public final class HazeRing {
         }
     }
 
+    static void worldChanged() {
+        lastLevel = null;
+        lastFrame = ringDrawnAt = biomeCheckedAt = 0;
+        biome = null;
+        STATE.reset();
+    }
+
     /** A setting changed: look at the haze files again on the next frame, not only at the next regular check. */
     static void settingsChanged() {
+        ringDrawnAt = 0;
         packsCheckedAt = 0;
     }
 

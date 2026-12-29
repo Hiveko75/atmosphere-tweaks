@@ -118,11 +118,38 @@ final class SpawnStore {
 
     /** Dust in the air under open sky, and dust on a way that leads under cover. */
     final Ring open = new Ring(OPEN_LIMIT, 7), sheltered = new Ring(SHELTERED_LIMIT, 7);
-    /** Haze of the Nether and the End (only one of the two can be there), the Overworld's light haze, its mists. */
+    /** Haze of the Nether and the End in one ring, the Overworld's light haze, its mists. */
     final Ring deep = new Ring(DEEP_LIMIT, 15), haze = new Ring(HAZE_LIMIT, 15), mist = new Ring(MIST_LIMIT, 15);
     /** Rain rings on water. */
     final Ring rings = new Ring(RING_LIMIT, 7);
     private final Ring[] all = {open, sheltered, deep, haze, mist, rings};
+
+    private SpawnWork.HazeKinds previousHaze;
+
+    /** Deep puffs share one GPU ring. Compact it only on a transition, keeping the other biome's puffs. */
+    void retainHaze(SpawnWork.HazeKinds kinds) {
+        if (kinds.equals(previousHaze)) return;
+        previousHaze = kinds;
+        if (!kinds.overworld()) {
+            haze.clear();
+            mist.clear();
+        }
+        if (!kinds.nether() && !kinds.end()) {
+            deep.clear();
+        } else if (kinds.nether() != kinds.end() && deep.count() > 0) {
+            long write = deep.first;
+            for (long read = deep.first; read < deep.next; read++) {
+                int at = (int) (read % deep.limit) * RECORD;
+                if ((deep.data[at + 11] == Haze.Kind.THE_END.number) != kinds.end()) continue;
+                if (write != read) System.arraycopy(deep.data, at, deep.data, (int) (write % deep.limit) * RECORD, RECORD);
+                write++;
+            }
+            if (write != deep.next) {
+                deep.next = write;
+                version++; // Compacted slots need one fresh upload.
+            }
+        }
+    }
 
     /** The block that places are relative to. Times count from epoch. */
     int x, y, z;
