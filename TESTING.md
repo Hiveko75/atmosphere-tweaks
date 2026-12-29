@@ -3,6 +3,17 @@
 Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
 settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
+## Rain on water and waterlogged blocks, 29 December 2026
+
+With rain rings on, still water, seagrass and kelp get rings and no drops. Flowing water and waterlogged bottom slabs get
+neither. Waterlogged top slabs and stairs keep the game's drops and get no rings. **Not tried in the game.** Checked
+without it, on all six versions:
+
+| Check | Result |
+| --- | --- |
+| Where the game puts a rain drop, read from its classes | the same in all six: the higher of the block's collision shape and the water's height at that spot. A drop on a top slab is therefore in the block above |
+| `TestStorm` with assertions | passes: rings start and land only on still water and water plants; at four places on each kind of block, at the height the game gives, the drop is left out or kept as said above, and always kept with rain rings off |
+
 ## The other Minecraft versions, 26 December 2026
 
 The source for 26.3, 26.2, 26.1.2, 1.21.11 and 1.21.1 was written this day. **None of the five has run in the
