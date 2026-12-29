@@ -66,6 +66,7 @@ def configure():
         "sonar.sources": ",".join(sources),
         "sonar.tests": ",".join(tests),
         "sonar.python.version": "3.13,3.14",
+        "sonar.python.coverage.reportPaths": "build/sonar/python.xml",
         "sonar.java.binaries": str((OUTPUT / "tool").resolve()),
         "sonar.java.source": "25",
         "sonar.java.jdkHome": os.environ["JAVA_HOME_25_X64"],
@@ -85,6 +86,8 @@ def configure():
         settings[prefix + "java.jdkHome"] = os.environ[f"JAVA_HOME_{java}_X64"]
         settings[prefix + "java.binaries"] = str(out / "main")
         settings[prefix + "java.libraries"] = libs
+        # A class name can identify different bytecode in each Minecraft version.
+        settings[prefix + "coverage.jacoco.xmlReportPaths"] = str(out / "jacoco.xml")
         if (folder / "test").is_dir():
             settings[prefix + "tests"] = "test"
             # Sonar resolves tests separately. Include the same mod classes as analysisBytecode.

@@ -29,6 +29,14 @@ jobs:
             21
             25
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - name: Run Python regressions with coverage
+        run: |
+          mkdir -p build/sonar
+          python3 -m venv "$RUNNER_TEMP/coverage"
+          source "$RUNNER_TEMP/coverage/bin/activate"
+          python -m pip install coverage==7.18.1
+          python -m coverage run --branch --include='tools/*.py,.github/sonar/*.py' -m unittest discover -s tools
+          python -m coverage xml -o build/sonar/python.xml
       - name: Compile analysis bytecode only
         run: |
           chmod +x gradlew
@@ -43,6 +51,10 @@ jobs:
             echo "::endgroup::"
           done
           javac -proc:none -d build/sonar/tool Build.java
+      - name: Run six isolated Java regression suites with JaCoCo
+        run: bash .github/sonar/tests.sh
+      - name: Map coverage and source roots
+        run: |
           python3 .github/sonar/analysis.py configure
       - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
       - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0

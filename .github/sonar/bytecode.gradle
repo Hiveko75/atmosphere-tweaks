@@ -34,12 +34,15 @@ def tests = tasks.register('prepareAnalysisTests') {
 }
 
 tasks.register('analysisBytecode', JavaCompile) {
-    dependsOn main
+    dependsOn main, 'portResources'
     source tests
     classpath = files(main.get().destinationDirectory, main.get().classpath)
     destinationDirectory.set(new File(output, 'test'))
     options.compilerArgs.add('-proc:none')
     doLast {
         new File(output, 'libraries').text = main.get().classpath.files.findAll { it.exists() }.join(',')
+        def resources = project.layout.buildDirectory.dir("ported/${versionId}/resources").get().asFile
+        new File(output, 'runtime').text = files(destinationDirectory, main.get().destinationDirectory,
+            resources, project.configurations.runtimeClasspath, main.get().classpath).asPath
     }
 }
