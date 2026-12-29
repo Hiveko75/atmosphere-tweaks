@@ -9,6 +9,9 @@ Where the mod differs from the pack on purpose, its shader is drawn with the pac
 the End's puffs at full opacity, the End's puffs with all of the light. The mod scatters the grains of one dust spawn
 with a formula of its own, so the dust is compared with one grain a spawn.
 
+For rain rings the pass criterion uses the same quad diagonal and representable time on both sides. A separate
+diagnostic draws the original geometry and timing with exactly the same spawns and camera.
+
 Run from the repository's folder:
     PYOPENGL_PLATFORM=egl python3 tools/compare_particles.py <Minecraft 26.4.1 client jar> <resource pack repository>
 """
@@ -95,14 +98,24 @@ def drawn():
     return np.frombuffer(target.read(components=4, dtype='f4'), 'f4').reshape(H, W, 4).copy()
 
 
-def pack_picture(prog, blend, texture, spawns, camera, view, partial, settings):
+PACK_QUAD = (0, 1, 2, 2, 3, 0)
+# The pack numbers corners around the perimeter. The mod's strip visits pack corners 0, 1, 3, 2.
+RAIN_STRIP = (0, 1, 3, 3, 1, 2)
+
+
+def rain_partial(partial):
+    """The pack passes absolute time as one float32. Give the mod the same instant."""
+    return struct.unpack('f', struct.pack('f', NOW + partial))[0] - NOW
+
+
+def pack_picture(prog, blend, texture, spawns, camera, view, partial, settings, corners):
     """spawns: dicts with place, born, speed, life, size, roll, custom, seed, colour, alpha, light."""
     begin(prog, blend, texture)
     vertices, indices = b'', []
     for i, s in enumerate(spawns):
         vertices += struct.pack('3f3f2f4f4f2i', *s['place'], *s['speed'], s['born'], s['life'], s['size'], s['roll'], s['custom'],
                                 s['seed'], *s['colour'], s['alpha'], *s['light']) * 4
-        indices += [4 * i + k for k in (0, 1, 2, 2, 3, 0)]
+        indices += [4 * i + k for k in corners]
     values = dict(Time=NOW + partial, Origin=tuple(-c for c in camera), CameraY=0.0, Drag=0.0, AreaCount=1, AreaSize=(0, 0, 0, 0),
                   KillBelowHeightmap=0, HeightmapInfo=(0, 0, 1, 0), AlphaCutoff=0.0, Aspect=1.0, Gravity=0.0, Fade=(0, 0)) | settings
     for name, value in values.items():
@@ -136,18 +149,35 @@ def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mo
                            fragment_shader=prepared(MOD + 'shaders/core/' + mod_shader + '.fsh'))
     pack_texture = picture(PACK + texture_pack) if texture_pack else None
     mod_texture = picture(MOD + texture_mod) if texture_mod else None
+
+    def draw_pair(spawns, camera, view, partial, corners):
+        a = pack_picture(pack_prog, blend, pack_texture, spawns, camera, view, partial, settings, corners)
+        b = mod_picture(mod_prog, blend, mod_texture, [record(s) for s in spawns], camera, view, partial, block, per_view)
+        if not np.isfinite(a).all() or not np.isfinite(b).all():
+            raise AssertionError("Non-finite shader output")
+        return a, np.abs(a - b)[..., :3]
+
+    rain = mod_shader == 'rain_ring'
+    original_peak = 0.0
+    original_pixels = 0
     worst, mean, pixels = 0.0, 0.0, 10 ** 9
     for _ in range(PICTURES):
         camera = [rng.uniform(-1, 1) for _ in range(3)]
         view = rotation(rng.uniform(-math.pi, math.pi), rng.uniform(-1.2, 1.2))
         partial = rng.random()
         spawns = [make() for _ in range(400)]
-        a = pack_picture(pack_prog, blend, pack_texture, spawns, camera, view, partial, settings)
-        b = mod_picture(mod_prog, blend, mod_texture, [record(s) for s in spawns], camera, view, partial, block, per_view)
-        if not np.isfinite(a).all() or not np.isfinite(b).all():
-            raise AssertionError("Non-finite shader output")
-        worst, mean = max(worst, float(np.abs(a - b)[..., :3].max())), max(mean, float(np.abs(a - b)[..., :3].mean()))
+        if rain:
+            _, original = draw_pair(spawns, camera, view, partial, PACK_QUAD)
+            original_peak = max(original_peak, float(original.max()))
+            original_pixels += int(np.count_nonzero(original.max(axis=2) >= 1 / 255))
+            a, delta = draw_pair(spawns, camera, view, rain_partial(partial), RAIN_STRIP)
+        else:
+            a, delta = draw_pair(spawns, camera, view, partial, PACK_QUAD)
+        worst, mean = max(worst, float(delta.max())), max(mean, float(delta.mean()))
         pixels = min(pixels, int((np.abs(a[..., :3] - np.array([0.1, 0.2, 0.3], 'f4')).max(axis=2) > 1e-4).sum()))
+    if rain:
+        print(f"diagnostic rain rings (original geometry and time): {original_pixels} pixels at or above 1/255, "
+              f"largest difference {original_peak * 255:.3f} of 255")
     # Hundreds of layers with unsmoothed pictures: where a pixel lies exactly between two texels, rounding decides.
     good = worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
     print(f"{'pass' if good else 'FAIL'} {name}: {PICTURES} pictures, largest difference {worst * 255:.3f} and mean {mean * 255:.5f} of 255, at least {pixels} pixels drawn")

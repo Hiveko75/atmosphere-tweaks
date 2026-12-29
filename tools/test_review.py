@@ -66,6 +66,37 @@ class ReleaseTags(unittest.TestCase):
                 self.assertTrue(line.strip().startswith("REQUESTED_TAG:"))
 
 
+class RainRingComparison(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        modules = {name: MagicMock() for name in ("moderngl", "numpy", "PIL")}
+        with patch.dict(sys.modules, modules), patch.object(sys, "argv", ["comparison", "client.jar", "pack"]), patch("zipfile.ZipFile"):
+            sys.modules.pop("compare_particles", None)
+            cls.script = importlib.import_module("compare_particles")
+
+    def test_strip_diagonal_preserves_winding_and_area(self):
+        corners = ((0, 0), (1, 0), (1, 1), (0, 1))
+        self.assertEqual(self.script.PACK_QUAD, (0, 1, 2, 2, 3, 0))
+        for indices, diagonal in ((self.script.PACK_QUAD, {0, 2}), (self.script.RAIN_STRIP, {1, 3})):
+            self.assertEqual(set(indices[:3]) & set(indices[3:]), diagonal)
+            for triangle in (indices[:3], indices[3:]):
+                (x, y), (u, v), (s, t) = (corners[i] for i in triangle)
+                self.assertEqual((u - x) * (t - y) - (v - y) * (s - x), 1)
+
+    def test_rain_time_tracks_absolute_float32(self):
+        for partial in (0.0, 0.1, 0.33333, 0.5, 0.99999):
+            expected = struct.pack("f", self.script.NOW + partial)
+            instant = self.script.NOW + self.script.rain_partial(partial)
+            self.assertEqual(instant, struct.unpack("f", expected)[0])
+
+    def test_rain_frame_boundaries(self):
+        # A ten-tick ring born one tick ago enters its second of eight frames at partial 0.25.
+        # At time 5000 one float32 step is 1/2048 of a tick.
+        for offset, frame in ((-1 / 2048, 0), (-1 / 8192, 1), (0, 1), (1 / 2048, 1)):
+            age = 1 + self.script.rain_partial(0.25 + offset)
+            self.assertEqual(int(age * 8 / 10), frame)
+
+
 class ResidentPictures(unittest.TestCase):
     def setUp(self):
         # Load the real comparison loop without a Minecraft jar, EGL context or graphics packages.
