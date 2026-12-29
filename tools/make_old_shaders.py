@@ -34,6 +34,14 @@ def old(text):
     return re.sub(r"\bgl_VertexIndex\b", "gl_VertexID", re.sub(r"\bgl_InstanceIndex\b", "gl_InstanceID", text))
 
 
+def byte_shader(text):
+    buffer = re.search(r"uniform usamplerBuffer (\w+);", text)
+    if not buffer:
+        return None
+    text = text.replace(buffer[0], "#moj_import <atmosphere-tweaks:byte_texels.glsl>\nuniform samplerBuffer " + buffer[1] + ";")
+    return text.replace("texelFetch(" + buffer[1] + ",", "atmosphereTexel(" + buffer[1] + ",")
+
+
 def main():
     spec = importlib.util.spec_from_file_location("clouds", os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_cloud_shaders.py"))
     clouds = importlib.util.module_from_spec(spec)
@@ -51,10 +59,8 @@ def main():
             with open(os.path.join(TARGET, folder, file), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             count += 1
-            buffer = re.search(r"uniform usamplerBuffer (\w+);", text)
-            if buffer:
-                text = text.replace(buffer[0], "#moj_import <atmosphere-tweaks:byte_texels.glsl>\nuniform samplerBuffer " + buffer[1] + ";")
-                text = text.replace("texelFetch(" + buffer[1] + ",", "atmosphereTexel(" + buffer[1] + ",")
+            text = byte_shader(text)
+            if text is not None:
                 os.makedirs(os.path.join(BYTES, folder), exist_ok=True)
                 with open(os.path.join(BYTES, folder, file), "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)

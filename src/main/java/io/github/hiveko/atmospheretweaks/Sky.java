@@ -329,10 +329,10 @@ public final class Sky {
 
     /**
      * Picks the table for the settings. sky: "Sky, fog and colours" is on. clouds: the mod's cloud shaders are in
-     * use and read the rain number from the cloud colour. light: the light on the clouds is on.
+     * use and read the rain number from the cloud colour. needNumbers: lighting or Atmospherics needs independent cloud values.
      */
-    static synchronized void choose(boolean sky, boolean clouds, boolean light) {
-        Table next = sky ? tables.get(clouds ? "sky" : "sky_plain_clouds") : light && clouds ? tables.get("cloud_rain") : null;
+    static synchronized void choose(boolean sky, boolean clouds, boolean needNumbers) {
+        Table next = sky ? tables.get(clouds ? "sky" : "sky_plain_clouds") : needNumbers && clouds ? tables.get("cloud_rain") : null;
         fading = sky;
         if (next != active) {
             active = next;

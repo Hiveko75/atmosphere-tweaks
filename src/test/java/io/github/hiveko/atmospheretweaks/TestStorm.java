@@ -547,7 +547,7 @@ public final class TestStorm {
         System.out.printf("Rain rings a tick on a sea: %.1f of %.1f within 32 blocks%n", rings / (double) ticks, expected);
     }
 
-    /** Rings land on every still surface, plants and waterlogged blocks included, and only where the game's drops are hidden. */
+    /** Only exposed water and plants replace the normal drops with rings. */
     private static void waterPlants() throws Exception {
         var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
         var flowing = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3);
@@ -556,10 +556,11 @@ public final class TestStorm {
         for (var other : java.util.List.of(Blocks.SEAGRASS.defaultBlockState(), Blocks.KELP.defaultBlockState(), slab, flowing, dry)) {
             TestWorld.Level shallow = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState()
                 : (x & 1) == 0 ? Blocks.WATER.defaultBlockState() : other);
-            boolean still = other != flowing && other != dry;
+            boolean still = other != flowing && other != dry && other != slab;
             BlockPos at = new BlockPos(1, 62, 0);
             assert (GroundEmitter.rainSurface(shallow, at) != null) == still : other;
-            assert !still || !shallow.getFluidState(at).isEmpty() : "a ring without the drop hidden: " + other;
+            assert Water.replacesDrop(shallow, at, true) == still : other;
+            assert !Water.replacesDrop(shallow, at, false);
             GroundEmitter emitter = new GroundEmitter();
             int beside = 0, all = 0;
             for (int tick = 0; tick < 200; tick++) {
@@ -570,9 +571,14 @@ public final class TestStorm {
                     if (((int) Math.floor(result.rings.data[i * SpawnStore.RECORD]) & 1) == 1) beside++;
                 }
             }
-            // A ring starts within a block of a water block's middle: half of them come down beside it.
+            // Plants can also start rings. A large planted area must not depend on nearby open water.
             assert all > 0 && (still ? beside > all / 3 : beside == 0) : other + ": " + beside + " of " + all;
         }
+        TestWorld.Level plants = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState()
+            : Blocks.SEAGRASS.defaultBlockState());
+        SpawnWork.Result planted = new SpawnWork.Result();
+        new GroundEmitter().tick(look(plants, Air.at(5000, 1, 0), 0, new Vec3(0.5, 64, 0.5), Vec3.ZERO, true, true), planted);
+        assert planted.rings.count > 0;
         // Nor does a ring start from flowing water.
         TestWorld.Level stream = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState() : flowing);
         GroundEmitter emitter = new GroundEmitter();

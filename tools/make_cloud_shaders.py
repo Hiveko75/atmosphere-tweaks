@@ -57,8 +57,9 @@ CHANGES = [
     ("atmosphere_weather.glsl", "    float code = alpha * 255.0;\n",
      "    // In the desert and the badlands the clouds' own number stays at 19 in rain, so the mod hands over the pack's.\n"
      "    float code = RainNumber > 0.0 ? RainNumber : alpha * 255.0;\n"),
-    # Only with the light: beside Atmospherics the mod has no sky colours, and without the light no number either.
-    ("clouds_lit.vsh", "    float cloudNumber = CloudColor.a * 255.0;\n",
+    ("clouds_soft.vsh", "#include <minecraft:fog.glsl>\n",
+     "#include <minecraft:fog.glsl>\n#include <atmosphere-tweaks:atmosphere_globals.glsl>\n"),
+    ("clouds.vsh", "    float cloudNumber = CloudColor.a * 255.0;\n",
      "    float cloudNumber = CloudColor.a * 255.0;\n"
      "    // Atmospherics sets the alpha to 255 while its own clouds are off. The mod hands the number over as well.\n"
      "    if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;\n"),

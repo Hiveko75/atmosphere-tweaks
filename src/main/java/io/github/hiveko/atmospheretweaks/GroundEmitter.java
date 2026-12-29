@@ -79,7 +79,7 @@ final class GroundEmitter {
         LevelChunk chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
         if (chunk == null || y > chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15)) return;
         Block block = chunk.getBlockState(pos.set(x, y, z)).getBlock();
-        if (block == Blocks.WATER) {
+        if (ringBlock(block)) {
             if (look.rings()) rings(look, result);
             return;
         }
@@ -197,13 +197,19 @@ final class GroundEmitter {
         }
     }
 
+    // A waterlogged solid can cover or intersect the ring plane. Leave its normal splash intact.
+    private static boolean ringBlock(Block block) {
+        return block == Blocks.WATER || block == Blocks.SEAGRASS || block == Blocks.TALL_SEAGRASS
+            || block == Blocks.KELP || block == Blocks.KELP_PLANT;
+    }
+
     /**
-     * The randomized destination may be across a roof, a biome boundary or the snow line. As in the resource pack
-     * a ring starts from a water block and lands on any still water, so also on seagrass or a waterlogged block.
+     * The randomized destination may be across a roof, a biome boundary or the snow line. Both ends
+     * must be exposed water or aquatic plants.
      * Since 26.4 flowing water is the same fluid, so the water has to be a source.
      */
     static Holder<Biome> rainSurface(ClientLevel level, BlockPos water) {
-        if (!level.getFluidState(water).isSourceOfType(Fluids.WATER)) return null;
+        if (!ringBlock(level.getBlockState(water).getBlock()) || !level.getFluidState(water).isSourceOfType(Fluids.WATER)) return null;
         BlockPos above = water.above();
         if (!level.isEmptyBlock(above) || !level.canSeeSky(above)) return null;
         Holder<Biome> biome = level.getBiome(above);

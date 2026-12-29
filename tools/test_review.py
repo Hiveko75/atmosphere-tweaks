@@ -117,6 +117,12 @@ class RainRingComparison(unittest.TestCase):
                 (x, y), (u, v), (s, t) = (corners[i] for i in triangle)
                 self.assertEqual((u - x) * (t - y) - (v - y) * (s - x), 1)
 
+    def test_original_rain_limits(self):
+        self.assertTrue(self.script.original_rain_ok(17, 129.009 / 255))
+        self.assertTrue(self.script.original_rain_ok(20, 130 / 255))
+        self.assertFalse(self.script.original_rain_ok(21, 0.1))
+        self.assertFalse(self.script.original_rain_ok(1, 131 / 255))
+
     def test_rain_time_tracks_absolute_float32(self):
         for partial in (0.0, 0.1, 0.33333, 0.5, 0.99999):
             expected = struct.pack("f", self.script.NOW + partial)
@@ -186,18 +192,18 @@ class ShaderTools(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_haze_table.java_lifts("")
 
-    def test_lit_clouds_take_their_number_when_the_alpha_was_replaced(self):
+    def test_clouds_take_their_number_when_the_alpha_was_replaced(self):
         for root in ("src/main", "platform/blaze3d"):
             shaders = Path(root, "resources/assets/atmosphere-tweaks/shaders")
             block = (shaders / "include/atmosphere_globals.glsl").read_text(encoding="utf-8")
             names = [line.split()[1] for line in block.splitlines() if line.startswith(("    float ", "    vec3 "))]
             self.assertEqual(names, ["PolySunAngle;", "PolyDayTime;", "RainNumber;", "CloudNumber;", "CloudFogShift;"])
-            lit = (shaders / "core/clouds_lit.vsh").read_text(encoding="utf-8")
-            steps = ["float cloudNumber = CloudColor.a * 255.0;", "if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;", "CloudsLeft = "]
-            places = [lit.index(step) for step in steps]
-            self.assertEqual(places, sorted(places))
-            # The clouds without light do not have the block in their vertex shader.
-            self.assertNotIn("CloudNumber", (shaders / "core/clouds_soft.vsh").read_text(encoding="utf-8"))
+            for variant in ("lit", "soft"):
+                vertex = (shaders / f"core/clouds_{variant}.vsh").read_text(encoding="utf-8")
+                self.assertIn("atmosphere_globals.glsl", vertex)
+                steps = ["float cloudNumber = CloudColor.a * 255.0;", "if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;", "CloudsLeft = "]
+                places = [vertex.index(step) for step in steps]
+                self.assertEqual(places, sorted(places))
 
     def test_invalid_sizes_do_not_rewrite_tables(self):
         with patch.object(Path, "write_text") as write:

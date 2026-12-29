@@ -101,12 +101,16 @@ public final class Water {
         return biome.is(Biomes.MANGROVE_SWAMP) ? MANGROVE : ELSEWHERE;
     }
 
+    static boolean replacesDrop(ClientLevel level, BlockPos pos, boolean rings) {
+        return rings && GroundEmitter.rainSurface(level, pos) != null;
+    }
+
     /** A rain drop the game has just made: hidden on water where rings are drawn, else grey and coloured by its biome. */
     public static void rainDrop(SingleQuadParticle drop, ClientLevel level, double x, double y, double z) {
         if (drop.getClass() != WaterDropParticle.class) return;   // not the splashes of boats and fishing
         BlockPos pos = BlockPos.containing(x, y, z);
         Sprites grey;
-        if (rainRings() && !level.getFluidState(pos).isEmpty()) {
+        if (replacesDrop(level, pos, rainRings())) {
             drop.scale(0f);
             drop.remove();
         } else if (rainLook && (grey = sprites) != null) {

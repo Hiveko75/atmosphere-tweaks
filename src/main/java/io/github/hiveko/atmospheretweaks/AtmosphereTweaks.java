@@ -308,8 +308,10 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             boolean clouds = !packDraws && !otherClouds;
             boolean light = settings.cloudLight && clouds;
             Clouds.set(settings.softClouds && clouds, light);
-            boolean sky = settings.skyAndFog && !packDraws && !atmosphericsInstalled();
-            Sky.choose(sky, Clouds.inUse(), light);
+            boolean atmospherics = atmosphericsInstalled();
+            boolean sky = settings.skyAndFog && !packDraws && !atmospherics;
+            // Even unlit soft clouds need the biome opacity when Atmospherics replaces their alpha.
+            Sky.choose(sky, Clouds.inUse(), light || atmospherics);
             if (refresh) {
                 SkyBand.set(sky);
                 Stars.set(sky);

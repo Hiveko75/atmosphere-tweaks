@@ -44,7 +44,8 @@ def program(side, name):
     full = side[f"core/{name}.vsh"]
     lit = "AtmosphereWeather = " in full
     number = re.search(r"    float cloudNumber = .*?\n    CloudsLeft = .*?;\n", full, re.S).group(0)
-    vertex = "#version 430\n" + ("#include <atmosphere-tweaks:atmosphere_globals.glsl>\n#include <atmosphere-tweaks:atmosphere_weather.glsl>\n" if lit else "") + """
+    globals_include = "#include <atmosphere-tweaks:atmosphere_globals.glsl>\n" if "CloudNumber" in number else ""
+    vertex = "#version 430\n" + ("#include <atmosphere-tweaks:atmosphere_globals.glsl>\n#include <atmosphere-tweaks:atmosphere_weather.glsl>\n" if lit else globals_include) + """
 uniform vec4 CloudColor; uniform vec3 Middle, Right, Up;
 layout(location = 0) out float vertexDistance; layout(location = 1) out vec4 vertexColor; layout(location = 2) out vec3 Pos;
 layout(location = 3) out vec3 PlayerPos; layout(location = 4) flat out vec3 FaceNormal; layout(location = 5) out float FaceY;
@@ -139,9 +140,8 @@ def main():
             worst, checks = max(worst, off), checks + 1
             # Beside Atmospherics the alpha arrives as 255. The number in the mod's block brings the same picture back.
             require(np.abs(draw("mod", name, mod_number, pack_number, sun, day, clouds=mod_number) - mod).max() == 0, (name, biome, rain))
-            if name == "clouds_lit":
-                replaced = draw("mod", name, 255, pack_number, sun, day, clouds=mod_number)
-                require(np.abs(replaced - mod).max() * 255 < .02, (name, biome, rain, "alpha set to 255"))
+            replaced = draw("mod", name, 255, pack_number, sun, day, clouds=mod_number)
+            require(np.abs(replaced - mod).max() * 255 < .02, (name, biome, rain, "alpha set to 255"))
             if biome.startswith("desert"):
                 clear = draw("mod", name, 19, 19, sun, day)
                 if name == "clouds_soft":

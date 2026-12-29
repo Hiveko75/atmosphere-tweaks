@@ -143,6 +143,12 @@ def mod_picture(prog, blend, texture, records, camera, view, partial, block, per
 PICTURES = 12
 
 
+def original_rain_ok(pixels, peak):
+    # 12 seeded scenes on the reference GPU had 17 differing pixels, peak 129.009/255.
+    # Allow a little rasterization variance without relaxing the matched comparison.
+    return pixels <= 20 and peak <= 130 / 255
+
+
 def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mod, settings, block, per_view, record, patches=()):
     pack_prog = ctx.program(vertex_shader=prepared(PACK + pack_shader + '.vsh'), fragment_shader=prepared(PACK + pack_shader + '.fsh'))
     mod_prog = ctx.program(vertex_shader=prepared(MOD + 'shaders/core/' + mod_shader + '.vsh', patches),
@@ -179,7 +185,7 @@ def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mo
         print(f"diagnostic rain rings (original geometry and time): {original_pixels} pixels at or above 1/255, "
               f"largest difference {original_peak * 255:.3f} of 255")
     # Hundreds of layers with unsmoothed pictures: where a pixel lies exactly between two texels, rounding decides.
-    good = worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
+    good = (not rain or original_rain_ok(original_pixels, original_peak)) and worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
     print(f"{'pass' if good else 'FAIL'} {name}: {PICTURES} pictures, largest difference {worst * 255:.3f} and mean {mean * 255:.5f} of 255, at least {pixels} pixels drawn")
     return good
 

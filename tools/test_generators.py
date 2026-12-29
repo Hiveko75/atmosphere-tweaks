@@ -149,6 +149,17 @@ class GeneratorInputs(unittest.TestCase):
                 with self.subTest(file=file):
                     self.assertEqual(legacy.old(original), (Path(legacy.TARGET) / file).read_text(encoding="utf-8"))
 
+    def test_byte_texel_overrides(self):
+        target = Path(legacy.BYTES)
+        expected = {"include/byte_texels.glsl": legacy.BYTE_TEXELS}
+        for path in (Path(legacy.TARGET) / "core").glob("*.vsh"):
+            converted = legacy.byte_shader(path.read_text(encoding="utf-8"))
+            if converted is not None:
+                expected["core/" + path.name] = converted
+        self.assertEqual(len(expected), 4)
+        actual = {f.relative_to(target).as_posix(): f.read_text(encoding="utf-8") for f in target.rglob("*") if f.is_file()}
+        self.assertEqual(expected, actual)
+
     def test_retile_preserves_all_faces(self):
         # A star away from the border of each parent tile belongs to exactly one child.
         stars = [(y * 512 + 100) << 10 | (x * 512 + 100) for y in range(2) for x in range(2)] * 6
