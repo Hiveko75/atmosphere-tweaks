@@ -11,6 +11,23 @@ from urllib.request import urlopen
 
 PROJECT = "Hiveko75_atmosphere-tweaks"
 OUTPUT = Path("build/sonar")
+LANGUAGES = {"java": "Java", "py": "Python"}
+
+
+def tracked_files():
+    return subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", "-z", os.environ["GITHUB_SHA"]],
+        text=True,
+    ).split("\0")[:-1]
+
+
+def is_test(path):
+    if path.endswith(".java"):
+        return "/test/" in path
+    name = Path(path).name
+    return path.startswith("tools/") and path.endswith(".py") and (
+        name.startswith(("compare_", "test_")) or name.endswith("_test.py") or name == "link_old_shaders.py"
+    )
 
 
 def api(endpoint, **params):
@@ -37,10 +54,18 @@ def modules():
 
 
 def configure():
+    # tools mixes generators and regression checks. Give each path exactly one scope.
+    sources = ["Build.java", ".github"]
+    tests = []
+    for path in tracked_files():
+        if path.startswith("tools/"):
+            (tests if is_test(path) else sources).append(path)
     settings = {
         "sonar.projectKey": PROJECT,
         "sonar.organization": "hiveko75",
-        "sonar.sources": "Build.java,tools,.github",
+        "sonar.sources": ",".join(sources),
+        "sonar.tests": ",".join(tests),
+        "sonar.python.version": "3.13,3.14",
         "sonar.java.binaries": str((OUTPUT / "tool").resolve()),
         "sonar.java.source": "25",
         "sonar.java.jdkHome": os.environ["JAVA_HOME_25_X64"],
@@ -76,8 +101,8 @@ def inventory():
     result = []
     while True:
         data = api("components/tree", component=PROJECT, qualifiers="FIL,UTS", ps=500, p=page)
-        result.extend((c["path"], c["qualifier"]) for c in data["components"]
-                      if c.get("language") == "java")
+        result.extend((c["language"], c["path"], c["qualifier"]) for c in data["components"]
+                      if c.get("language") in LANGUAGES)
         if page * 500 >= data["paging"]["total"]:
             return sorted(result)
         page += 1
@@ -86,9 +111,8 @@ def inventory():
 def verify():
     revision = os.environ["GITHUB_SHA"]
     previous = (OUTPUT / "previous").read_text()
-    files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", revision],
-                                    text=True).split("\0")
-    expected = sorted((p, "UTS" if "/test/" in p else "FIL") for p in files if p.endswith(".java"))
+    expected = sorted((lang, path, "UTS" if is_test(path) else "FIL")
+                      for path in tracked_files() for lang in LANGUAGES if path.endswith("." + lang))
     for _ in range(60):
         analysis = latest()
         if analysis["key"] != previous and analysis.get("revision") == revision:
@@ -98,10 +122,12 @@ def verify():
             if actual != expected or not expected:
                 print("Missing:", sorted(set(expected) - set(actual)))
                 print("Unexpected:", sorted(set(actual) - set(expected)))
-                raise SystemExit(f"Java inventory mismatch: {len(actual)} reported, {len(expected)} tracked")
-            tests = sum(kind == "UTS" for _, kind in actual)
-            message = (f"SonarQube analysis {analysis['key']} verified {len(actual)}/{len(expected)} "
-                       f"Java files ({len(actual) - tests} source, {tests} test) at {revision}.")
+                raise SystemExit(f"Inventory mismatch: {len(actual)} reported, {len(expected)} tracked")
+            counts = []
+            for lang, name in LANGUAGES.items():
+                kinds = [kind for language, _, kind in actual if language == lang]
+                counts.append(f"{len(kinds)} {name} files ({kinds.count('FIL')} source, {kinds.count('UTS')} test)")
+            message = f"SonarQube analysis {analysis['key']} verified {' and '.join(counts)} at {revision}."
             print(message)
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                 print(message, file=summary)

@@ -46,5 +46,5 @@ jobs:
           python3 .github/sonar/analysis.py configure
       - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
       - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
-      - name: Verify published Java paths and revision
+      - name: Verify Java and Python paths, classifications and revision
         run: python3 .github/sonar/analysis.py verify
