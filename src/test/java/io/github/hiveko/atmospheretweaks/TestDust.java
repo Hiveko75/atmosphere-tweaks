@@ -7,15 +7,16 @@ import java.lang.reflect.Field;
 /** Checks of the parts that need no running game. Run with assertions on: java -ea io.github.hiveko.atmospheretweaks.TestDust. */
 public final class TestDust {
     public static void main(String[] args) throws Exception {
-        wind();
-        stormGrain();
-        groundGrain();
-        tumbleweed();
+        if (!TestDust.class.desiredAssertionStatus()) throw new AssertionError("Run TestDust with -ea");
+        testWind();
+        testStormGrain();
+        testGroundGrain();
+        testTumbleweed();
         System.out.println("Dust checks passed");
     }
 
     /** The tumbleweed's planes against the game's model block/cross, which the resource pack's tumbleweed uses. */
-    private static void tumbleweed() throws Exception {
+    private static void testTumbleweed() throws Exception {
         com.google.gson.JsonObject model;
         try (var in = TestDust.class.getClassLoader().getResourceAsStream("assets/minecraft/models/block/cross.json")) {
             assert in != null;
@@ -52,7 +53,7 @@ public final class TestDust {
         System.out.println("Tumbleweed: planes " + Tumbleweed.WIDTH + " times as wide as high, as the game's cross model");
     }
 
-    private static void wind() {
+    private static void testWind() {
         double low = 1, high = -1;
         for (int i = 0; i < 200_000; i++) {
             double n = Air.noise(i * 0.137, i * 0.071 - 900);
@@ -117,7 +118,7 @@ public final class TestDust {
      * A ground grain: the height of its hop, and what it does after landing. The five heights are the ones worked
      * out from the resource pack's rules on 14 December (rules every second tick, after the game's own step).
      */
-    private static void groundGrain() throws Exception {
+    private static void testGroundGrain() throws Exception {
         Field removed = Particle.class.getDeclaredField("removed");
         removed.setAccessible(true);
         Field x = Particle.class.getDeclaredField("x");
@@ -183,7 +184,7 @@ public final class TestDust {
     }
 
     /** A storm grain in free air, then stopped by a wall. Collisions are switched off; the wall is imitated. */
-    private static void stormGrain() throws Exception {
+    private static void testStormGrain() throws Exception {
         Field physics = Particle.class.getDeclaredField("hasPhysics");
         physics.setAccessible(true);
         Field removed = Particle.class.getDeclaredField("removed");

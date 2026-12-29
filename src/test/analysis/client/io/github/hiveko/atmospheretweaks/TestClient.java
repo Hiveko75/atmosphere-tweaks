@@ -93,12 +93,30 @@ public final class TestClient {
             assert Water.pops(null) == null;
             Water.tick(client);
             assert Water.pops(null) == null;
+            compat.when(() -> Compat.collide(any(), any(), eq(client.level), anyDouble()))
+                .thenAnswer(call -> call.getArgument(0));
+            calmBush(client.level, sprite);
             acceptResults(mod, client);
             AtmosphericsClient.failReads(true);
             assert !AtmosphericsCompat.cloudsEnabled();
             AtmosphericsClient.failReads(false);
             AtmosphericsClient.clouds(true);
             assert !AtmosphericsCompat.cloudsEnabled() : "broken accessor should stay disabled";
+        }
+    }
+
+    /** A calm spell fades a rolling bush and frees its place for the next storm. */
+    private static void calmBush(ClientLevel level, TextureAtlasSprite sprite) {
+        when(level.getBrightness(eq(net.minecraft.world.level.LightLayer.SKY), any())).thenReturn(15);
+        when(level.getFluidState(any(net.minecraft.core.BlockPos.class)).isEmpty()).thenReturn(true);
+        var bush = new Tumbleweed(level, 0, 70, 0, sprite);
+        try {
+            for (int tick = 0; tick < 19; tick++) bush.tick();
+            assert Tumbleweed.near(0, 70, 0, level.getGameTime());
+            bush.tick();
+            assert !Tumbleweed.near(0, 70, 0, level.getGameTime());
+        } finally {
+            Tumbleweed.worldChanged();
         }
     }
 
