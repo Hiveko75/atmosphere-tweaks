@@ -11,6 +11,7 @@ Changes since the 0.1.0 files of 27 December 2026. Not released yet, and not tri
 - Sky colours and the haze ring no longer depend on the cloud settings.
 - Rain rings appear only where rain really reaches the water: not under a roof and not on the snowy side of a border.
 - On 26.4.1 rain rings no longer appear on flowing water.
+- With rain rings on, waterlogged stairs keep the game's rain drops, and rings no longer land on waterlogged blocks.
 - A haze kind that is switched off disappears at once, and nothing from an earlier world or an older setting shows up
   late.
 - Grains notice sooner when the ground below them has changed.

@@ -197,7 +197,7 @@ final class GroundEmitter {
         }
     }
 
-    // A waterlogged solid can cover or intersect the ring plane. Leave its normal splash intact.
+    // No rings on waterlogged blocks, which can cover or cut the ring. Water.replacesDrop decides about the game's drops there.
     private static boolean ringBlock(Block block) {
         return block == Blocks.WATER || block == Blocks.SEAGRASS || block == Blocks.TALL_SEAGRASS
             || block == Blocks.KELP || block == Blocks.KELP_PLANT;

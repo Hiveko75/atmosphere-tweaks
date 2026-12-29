@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.StairBlock;
 
 import io.github.hiveko.atmospheretweaks.mixin.QuadColorAccessor;
 import java.util.concurrent.ThreadLocalRandom;
@@ -101,11 +102,16 @@ public final class Water {
         return biome.is(Biomes.MANGROVE_SWAMP) ? MANGROVE : ELSEWHERE;
     }
 
+    /**
+     * Whether a rain drop is left out while rain rings are on. The game puts a drop on whichever is higher, the water or
+     * the block in it, so pos holds water only where the water is on top: still or flowing, or over a waterlogged bottom
+     * slab. On a top slab the drop lies in the block above and stays. Stairs keep their drops on both halves.
+     */
     static boolean replacesDrop(ClientLevel level, BlockPos pos, boolean rings) {
-        return rings && GroundEmitter.rainSurface(level, pos) != null;
+        return rings && !level.getFluidState(pos).isEmpty() && !(level.getBlockState(pos).getBlock() instanceof StairBlock);
     }
 
-    /** A rain drop the game has just made: hidden on water where rings are drawn, else grey and coloured by its biome. */
+    /** A rain drop the game has just made: hidden on water while rings are on, else grey and coloured by its biome. */
     public static void rainDrop(SingleQuadParticle drop, ClientLevel level, double x, double y, double z) {
         if (drop.getClass() != WaterDropParticle.class) return;   // not the splashes of boats and fishing
         BlockPos pos = BlockPos.containing(x, y, z);

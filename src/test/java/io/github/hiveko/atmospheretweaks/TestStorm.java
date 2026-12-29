@@ -520,6 +520,7 @@ public final class TestStorm {
         assert GroundEmitter.rainSurface(sea, water.east()) != null;
         assert !Precipitation.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
         waterPlants();
+        drops();
         GroundEmitter emitter = new GroundEmitter();
         Air rain = Air.at(5000, 1, 0);
         Vec3 at = new Vec3(0.5, 64, 0.5);
@@ -547,7 +548,7 @@ public final class TestStorm {
         System.out.printf("Rain rings a tick on a sea: %.1f of %.1f within 32 blocks%n", rings / (double) ticks, expected);
     }
 
-    /** Only exposed water and plants replace the normal drops with rings. */
+    /** Rings start and land only on open still water and water plants. */
     private static void waterPlants() throws Exception {
         var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
         var flowing = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3);
@@ -559,8 +560,6 @@ public final class TestStorm {
             boolean still = other != flowing && other != dry && other != slab;
             BlockPos at = new BlockPos(1, 62, 0);
             assert (GroundEmitter.rainSurface(shallow, at) != null) == still : other;
-            assert Water.replacesDrop(shallow, at, true) == still : other;
-            assert !Water.replacesDrop(shallow, at, false);
             GroundEmitter emitter = new GroundEmitter();
             int beside = 0, all = 0;
             for (int tick = 0; tick < 200; tick++) {
@@ -586,6 +585,35 @@ public final class TestStorm {
             SpawnWork.Result result = new SpawnWork.Result();
             emitter.tick(look(stream, Air.at(5000, 1, 0), tick, new Vec3(0.5, 64, 0.5), Vec3.ZERO, true, true), result);
             assert result.rings.count == 0;
+        }
+    }
+
+    /** With rings on, the game's drops are left out where the water is on top, and stay on stairs and on what sticks out. */
+    private static void drops() throws Exception {
+        var logged = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(logged, true);
+        var type = net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE;
+        var stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(logged, true);
+        var half = net.minecraft.world.level.block.state.properties.BlockStateProperties.HALF;
+        var flowing = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3);
+        for (var water : java.util.List.of(Blocks.WATER.defaultBlockState(), flowing, Blocks.SEAGRASS.defaultBlockState(),
+                slab.setValue(type, net.minecraft.world.level.block.state.properties.SlabType.BOTTOM))) dropsOn(water, true);
+        for (var block : java.util.List.of(slab.setValue(type, net.minecraft.world.level.block.state.properties.SlabType.TOP),
+                stairs.setValue(half, net.minecraft.world.level.block.state.properties.Half.BOTTOM),
+                stairs.setValue(half, net.minecraft.world.level.block.state.properties.Half.TOP), Blocks.STONE.defaultBlockState())) dropsOn(block, false);
+    }
+
+    private static void dropsOn(net.minecraft.world.level.block.state.BlockState block, boolean hidden) throws Exception {
+        var dry = Blocks.STONE.defaultBlockState();
+        TestWorld.Level level = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState() : block);
+        BlockPos at = new BlockPos(0, 62, 0);
+        // Four places on the block, at the height the game gives a drop there.
+        for (int i = 0; i < 4; i++) {
+            double x = 0.25 + 0.5 * (i & 1), z = 0.25 + 0.5 * (i >> 1);
+            double top = Math.max(block.getCollisionShape(level, at).max(net.minecraft.core.Direction.Axis.Y, x, z), block.getFluidState().getHeight(level, at));
+            BlockPos drop = BlockPos.containing(x, 62 + top, z);
+            assert Water.replacesDrop(level, drop, true) == hidden : block + " at " + x + ", " + top + ", " + z;
+            assert !Water.replacesDrop(level, drop, false) : block;
         }
     }
 
