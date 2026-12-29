@@ -43,6 +43,7 @@ def configure():
         "sonar.sources": "Build.java,tools,.github",
         "sonar.java.binaries": str((OUTPUT / "tool").resolve()),
         "sonar.java.source": "25",
+        "sonar.java.jdkHome": os.environ["JAVA_HOME_25_X64"],
         "sonar.sourceEncoding": "UTF-8",
     }
     names = []
@@ -56,11 +57,13 @@ def configure():
         settings[prefix + "projectBaseDir"] = folder.as_posix()
         settings[prefix + "sources"] = ",".join(s for s in sources if (folder / s).is_dir())
         settings[prefix + "java.source"] = java
+        settings[prefix + "java.jdkHome"] = os.environ[f"JAVA_HOME_{java}_X64"]
         settings[prefix + "java.binaries"] = str(out / "main")
         settings[prefix + "java.libraries"] = libs
         if (folder / "test").is_dir():
             settings[prefix + "tests"] = "test"
-            settings[prefix + "java.test.binaries"] = str(out / "test")
+            # Sonar resolves tests separately. Include the same mod classes as analysisBytecode.
+            settings[prefix + "java.test.binaries"] = f"{out / 'test'},{out / 'main'}"
             settings[prefix + "java.test.libraries"] = libs
         print(f"{folder} uses Minecraft {version}, Java {java}")
     settings["sonar.modules"] = ",".join(names)
