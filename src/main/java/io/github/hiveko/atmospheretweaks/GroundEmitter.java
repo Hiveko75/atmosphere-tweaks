@@ -197,9 +197,12 @@ final class GroundEmitter {
         }
     }
 
-    /** The randomized destination may be across a roof, a biome boundary or the snow line. */
+    /**
+     * The randomized destination may be across a roof, a biome boundary or the snow line. As in the resource pack
+     * a ring starts from a water block and lands on any still water, so also on seagrass or a waterlogged block.
+     */
     static Holder<Biome> rainSurface(ClientLevel level, BlockPos water) {
-        if (!level.getBlockState(water).is(Blocks.WATER) || level.getFluidState(water).getType() != Fluids.WATER) return null;
+        if (level.getFluidState(water).getType() != Fluids.WATER) return null;
         BlockPos above = water.above();
         if (!level.isEmptyBlock(above) || !level.canSeeSky(above)) return null;
         Holder<Biome> biome = level.getBiome(above);

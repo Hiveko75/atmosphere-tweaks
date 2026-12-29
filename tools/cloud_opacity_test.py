@@ -68,9 +68,9 @@ def padded(prog, name, data):
     return data.ljust(max(prog[name].size, 256), b"\0") if name in prog else data
 
 
-def draw(side, name, number, light, sun, day, fog=(.75, .85, 1, 1), shift=(0, 0, 0)):
+def draw(side, name, number, light, sun, day, fog=(.75, .85, 1, 1), shift=(0, 0, 0), clouds=0):
     """number: what the biome files put into the cloud colour; light: the pack's number that the mod hands over; shift:
-    what the mod adds to the fog colour for the clouds of the evening."""
+    what the mod adds to the fog colour for the clouds of the evening; clouds: the clouds' own number, handed over too."""
     prog = programs[side, name]
     towards = np.array([-math.cos(sun), -math.sin(sun), 0.0])
     if towards[1] < 0.05:
@@ -83,7 +83,7 @@ def draw(side, name, number, light, sun, day, fog=(.75, .85, 1, 1), shift=(0, 0,
             prog[key] = value
     data = {
         "Fog": padded(prog, "Fog", struct.pack("4f", *fog) + struct.pack("6f", 100, 600, 400, 800, 900, 700)),
-        "AtmosphereSky": padded(prog, "AtmosphereSky", struct.pack("8f", sun, day, light, 0, *shift, 0)),
+        "AtmosphereSky": padded(prog, "AtmosphereSky", struct.pack("8f", sun, day, light, clouds, *shift, 0)),
     }
     with uniform_blocks(ctx, prog, data, optional=True, first=1):
         target.use()
@@ -137,6 +137,11 @@ def main():
             require(off < .02, (name, biome, rain, day, off))
             require(pack[:, 3].max() > .01 and (biome.startswith("desert") or np.abs(without - mod).max() < 1e-6), (name, biome, rain))
             worst, checks = max(worst, off), checks + 1
+            # Beside Atmospherics the alpha arrives as 255. The number in the mod's block brings the same picture back.
+            require(np.abs(draw("mod", name, mod_number, pack_number, sun, day, clouds=mod_number) - mod).max() == 0, (name, biome, rain))
+            if name == "clouds_lit":
+                replaced = draw("mod", name, 255, pack_number, sun, day, clouds=mod_number)
+                require(np.abs(replaced - mod).max() * 255 < .02, (name, biome, rain, "alpha set to 255"))
             if biome.startswith("desert"):
                 clear = draw("mod", name, 19, 19, sun, day)
                 if name == "clouds_soft":

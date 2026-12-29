@@ -519,6 +519,7 @@ public final class TestStorm {
         sea.set(1, 63, 0, Blocks.AIR.defaultBlockState());
         assert GroundEmitter.rainSurface(sea, water.east()) != null;
         assert !Precipitation.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
+        waterPlants();
         GroundEmitter emitter = new GroundEmitter();
         Air rain = Air.at(5000, 1, 0);
         Vec3 at = new Vec3(0.5, 64, 0.5);
@@ -544,6 +545,33 @@ public final class TestStorm {
         double part = rings / (double) ticks / expected;
         assert part > 0.8 && part <= 1.01 : part;
         System.out.printf("Rain rings a tick on a sea: %.1f of %.1f within 32 blocks%n", rings / (double) ticks, expected);
+    }
+
+    /** Rings land on every still surface, plants and waterlogged blocks included, and only where the game's drops are hidden. */
+    private static void waterPlants() throws Exception {
+        var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+        var dry = Blocks.STONE.defaultBlockState();
+        // Rows of water one block deep between rows of something else.
+        for (var other : java.util.List.of(Blocks.SEAGRASS.defaultBlockState(), Blocks.KELP.defaultBlockState(), slab, dry)) {
+            TestWorld.Level shallow = TestWorld.create(Biomes.OCEAN, (x, y, z) -> y < 62 ? dry : y > 62 ? Blocks.AIR.defaultBlockState()
+                : (x & 1) == 0 ? Blocks.WATER.defaultBlockState() : other);
+            boolean still = other != dry;
+            BlockPos at = new BlockPos(1, 62, 0);
+            assert (GroundEmitter.rainSurface(shallow, at) != null) == still : other;
+            assert !still || !shallow.getFluidState(at).isEmpty() : "a ring without the drop hidden: " + other;
+            GroundEmitter emitter = new GroundEmitter();
+            int beside = 0, all = 0;
+            for (int tick = 0; tick < 200; tick++) {
+                SpawnWork.Result result = new SpawnWork.Result();
+                emitter.tick(look(shallow, Air.at(5000, 1, 0), tick, new Vec3(0.5, 64, 0.5), Vec3.ZERO, true, true), result);
+                for (int i = 0; i < result.rings.count; i++) {
+                    all++;
+                    if (((int) Math.floor(result.rings.data[i * SpawnStore.RECORD]) & 1) == 1) beside++;
+                }
+            }
+            // A ring starts within a block of a water block's middle: half of them come down beside it.
+            assert all > 0 && (still ? beside > all / 3 : beside == 0) : other + ": " + beside + " of " + all;
+        }
     }
 
     /** The dust in the air: as many spawns as the numbers say, all above the ground, sheltered ones only near cover. */

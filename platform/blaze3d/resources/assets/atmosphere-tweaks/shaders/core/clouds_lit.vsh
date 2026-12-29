@@ -121,6 +121,8 @@ void main() {
     // 0.8 is 204, also without Polytone): all clouds. It is never 0, because then the game draws no clouds at all and
     // the ones of a shader pack would go out from one moment to the next.
     float cloudNumber = CloudColor.a * 255.0;
+    // Atmospherics sets the alpha to 255 while its own clouds are off. The mod hands the number over as well.
+    if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;
     CloudsLeft = cloudNumber <= 202.5 ? clamp((cloudNumber - 4.0) / 56.0, 0.0, 1.0) : 1.0;
     if (CloudsLeft <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // nothing to draw: every corner outside the picture

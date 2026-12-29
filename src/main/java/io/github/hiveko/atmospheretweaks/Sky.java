@@ -184,6 +184,8 @@ public final class Sky {
     private static final Program[] NONE = new Program[VALUES + 1];
     /** The rain number for the light on the clouds, 1 to 255 as in clouds_lit.vsh, or 0 while there is none. */
     private static volatile int lightNumber;
+    /** The clouds' own number, the alpha of the colour the mod gives them, 0 to 255, or 0 while there is none. */
+    private static volatile int cloudNumber;
     /** What the camera sees of the fog colour and of the glow, each followed by what the clouds should have of it. */
     private static volatile Evening eveningFog, eveningGlow;
 
@@ -351,7 +353,7 @@ public final class Sky {
         sampledLevel = null;
         fadeLevel = null;
         sampledAt = null;
-        lightNumber = 0;
+        lightNumber = cloudNumber = 0;
         eveningFog = eveningGlow = null;
         // A setting or a resource pack changed: the new values show at once.
         for (Fade fade : fades) fade.forget();
@@ -370,7 +372,7 @@ public final class Sky {
             if (blended) {
                 fades[CLOUDS].forget();
                 fades[LIGHT].forget();
-                lightNumber = 0;
+                lightNumber = cloudNumber = 0;
             }
             return null;
         }
@@ -396,7 +398,7 @@ public final class Sky {
             return converted(value, base, sum);
         } catch (RuntimeException e) {
             active = null;
-            lightNumber = 0;
+            lightNumber = cloudNumber = 0;
             eveningFog = eveningGlow = null;
             AtmosphereTweaks.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
             return null;
@@ -442,6 +444,7 @@ public final class Sky {
         }
         mix(value, time, rain, v, one, sum);
         boolean moving = fading && fade(level, value, sum);
+        if (value == CLOUDS) cloudNumber = channel(sum[3]);
         if (evening) {
             Evening colours = new Evening(sum[0], sum[1], sum[2], sum[3], red, green, blue, alpha);
             if (value == FOG) eveningFog = colours;
@@ -467,6 +470,11 @@ public final class Sky {
     /** See {@link #lightNumber}. */
     static int lightNumber() {
         return lightNumber;
+    }
+
+    /** See {@link #cloudNumber}. */
+    static int cloudNumber() {
+        return cloudNumber;
     }
 
     /** The fog colour of this tick (three numbers) and the one for the clouds; null while there is none. */

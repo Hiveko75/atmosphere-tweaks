@@ -40,8 +40,8 @@ public final class Clouds {
     }
 
     /**
-     * Called before the clouds are drawn, outside any pass: writes the sun angle, the day time, the rain number and
-     * the evening's fog colour where the shaders find them. Without them the game's own clouds are drawn.
+     * Called before the clouds are drawn, outside any pass: writes the sun angle, the day time, the rain number, the
+     * clouds' own number and the evening's fog colour where the shaders find them. Without them the game's own clouds are drawn.
      */
     public static void prepare() {
         values = null;
@@ -57,7 +57,7 @@ public final class Clouds {
             values = new FrameMemory(RenderSystem.getDevice().createCommandEncoder()).write(32L, bytes -> bytes
                 .putFloat((float) (sunAngle - Math.PI / 2))
                 .putFloat((float) (Compat.time(level) % 192000L) + partial)
-                .putFloat(Sky.lightNumber()).putFloat(0f)
+                .putFloat(Sky.lightNumber()).putFloat(Sky.cloudNumber())
                 .putFloat(fog.x).putFloat(fog.y).putFloat(fog.z).putFloat(0f));
         } catch (RuntimeException | LinkageError e) {
             values = null;

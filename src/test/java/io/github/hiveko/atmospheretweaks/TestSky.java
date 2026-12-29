@@ -132,6 +132,8 @@ public final class TestSky {
         Sky.choose(false, false, true);
         assert Sky.chosen() == null;
 
+        cloudNumbers();
+
         // The mod's own haze ring file is read by the ring's reader, and gives a ring by day and at night.
         HazeSettings ring = new HazeSettings();
         try (var reader = Files.newBufferedReader(Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere/haze.json"))) {
@@ -210,6 +212,32 @@ public final class TestSky {
         hooks();
         stars();
         System.out.println("Sky checks passed");
+    }
+
+    /** Both numbers for the clouds with light, beside Atmospherics: the clouds' own stays faint in rain, the light's does not. */
+    private static void cloudNumbers() throws Exception {
+        var place = new net.minecraft.world.phys.Vec3(0.5, 64, 0.5);
+        for (boolean desert : new boolean[]{true, false}) {
+            TestWorld.Level level = TestWorld.create(desert ? net.minecraft.world.level.biome.Biomes.DESERT : net.minecraft.world.level.biome.Biomes.PLAINS,
+                (x, y, z) -> net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            level.type = GameSide.vanilla().lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE)
+                .getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD).value();
+            for (float rain : new float[]{0f, 1f}) {
+                Sky.choose(false, true, true);
+                Sky.forget();
+                assert Sky.cloudNumber() == 0 && Sky.lightNumber() == 0;
+                level.setRainLevel(rain);
+                Object given = Sky.apply(level, Sky.CLOUDS, GameSide.colour(1f, 1f, 1f, 0.8f), place, true);
+                int alpha = Compat.argb(given) >>> 24;
+                assert Sky.cloudNumber() == alpha : Sky.cloudNumber() + " " + alpha;
+                assert alpha == (desert ? 19 : rain > 0 ? 132 : 64) : desert + " " + rain + " " + alpha;
+                assert Sky.lightNumber() == (rain > 0 ? 132 : alpha) : desert + " " + rain + " " + Sky.lightNumber();
+                // No clouds in this place: nothing is handed over from before.
+                Sky.apply(level, Sky.CLOUDS, GameSide.colour(1f, 1f, 1f, 0f), place, true);
+                assert Sky.cloudNumber() == 0 && Sky.lightNumber() == 0;
+            }
+        }
+        Sky.choose(false, false, false);
     }
 
     private static int fill(JsonElement value, double[] out) {

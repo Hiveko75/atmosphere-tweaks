@@ -50,6 +50,20 @@ class ReleaseTags(unittest.TestCase):
                 self.assertRaises(subprocess.CalledProcessError):
             check_release_tag.check("v1.0.0", self.commit)
 
+    def test_replacement_moves_only_the_current_version(self):
+        def replace(output, version):
+            with patch("subprocess.check_output", return_value=output), patch("builtins.print") as shown:
+                check_release_tag.check("v1.0.0", self.commit, version)
+                return shown
+        for output in (f"{self.other}\t{self.ref}\n", f"{self.commit}\t{self.ref}\n{self.other}\t{self.ref}^{{}}\n"):
+            text = replace(output, "v1.0.0").call_args.args[0]
+            self.assertIn(self.other, text)
+            self.assertIn(self.commit, text)
+            with self.assertRaises(ValueError):
+                replace(output, "v1.1.0")
+        for output in ("", f"{self.commit}\t{self.ref}\n"):
+            replace(output, "v1.1.0").assert_not_called()
+
     def test_invalid_input_never_reaches_remote(self):
         with patch("subprocess.check_output") as query:
             for tag in ("", "-option", "v1\nv2", 'v1"', "v1;v2", "a..b", "v1.lock", "v1/", "$(bad)"):
@@ -59,11 +73,31 @@ class ReleaseTags(unittest.TestCase):
 
     def test_workflow(self):
         workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
-        self.assertNotIn("--cleanup-tag", workflow)
-        self.assertEqual(workflow.count("tools/check_release_tag.py"), 2)
+        first, last = workflow.split("- name: Create release")
+        strict = 'python3 tools/check_release_tag.py "$TAG" "$GITHUB_SHA"\n'
+        moving = strict[:-1] + ' "$VERSION"\n'
+        for part in (first, last):
+            self.assertEqual((part.count(strict), part.count(moving)), (1, 1))
+        self.assertIn('if [ "$REPLACE" = "true" ]; then\n            ' + moving, first)
+        # The old release and its tag go only after the build, the notes and a second look at the tag.
+        steps = ['[ -s notes.md ]', 'if [ "$REPLACE" != "true" ]; then echo "release $TAG exists"; exit 1; fi', moving,
+                 'gh release delete "$TAG" --yes --cleanup-tag', "else", strict, "gh release create"]
+        places = [last.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+        self.assertEqual(workflow.count("--cleanup-tag"), 1)
         for line in workflow.splitlines():
             if "inputs.tag" in line:
                 self.assertTrue(line.strip().startswith("REQUESTED_TAG:"))
+
+
+class OfflineBuilder(unittest.TestCase):
+    def test_source_folders_come_from_the_version_file(self):
+        builder = Path("Build.java").read_text(encoding="utf-8")
+        self.assertIn('getProperty("folders")', builder)
+        self.assertIn('compile(classes,sources("src/main/java","java"))', builder)
+        self.assertIn('compile(tests,sources("src/test/java","test"))', builder)
+        for folder in Path("platform").iterdir():
+            self.assertNotIn(folder.name + "/", builder)
 
 
 class RainRingComparison(unittest.TestCase):
@@ -151,6 +185,19 @@ class ShaderTools(unittest.TestCase):
         self.assertEqual(compare_haze_table.java_lifts(text.replace("END ? 2.5", "END ? 3.5"))["END"], 3.5)
         with self.assertRaises(ValueError):
             compare_haze_table.java_lifts("")
+
+    def test_lit_clouds_take_their_number_when_the_alpha_was_replaced(self):
+        for root in ("src/main", "platform/blaze3d"):
+            shaders = Path(root, "resources/assets/atmosphere-tweaks/shaders")
+            block = (shaders / "include/atmosphere_globals.glsl").read_text(encoding="utf-8")
+            names = [line.split()[1] for line in block.splitlines() if line.startswith(("    float ", "    vec3 "))]
+            self.assertEqual(names, ["PolySunAngle;", "PolyDayTime;", "RainNumber;", "CloudNumber;", "CloudFogShift;"])
+            lit = (shaders / "core/clouds_lit.vsh").read_text(encoding="utf-8")
+            steps = ["float cloudNumber = CloudColor.a * 255.0;", "if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;", "CloudsLeft = "]
+            places = [lit.index(step) for step in steps]
+            self.assertEqual(places, sorted(places))
+            # The clouds without light do not have the block in their vertex shader.
+            self.assertNotIn("CloudNumber", (shaders / "core/clouds_soft.vsh").read_text(encoding="utf-8"))
 
     def test_invalid_sizes_do_not_rewrite_tables(self):
         with patch.object(Path, "write_text") as write:

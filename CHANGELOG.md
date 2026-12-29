@@ -6,6 +6,8 @@ Changes since the 0.1.0 files of 27 December 2026. Not released yet, and not tri
 
 - On 1.21.11, 26.1.2 and 26.2 the mod leaves the clouds to Atmospherics while Atmospherics' own clouds are on. When they
   are switched off, the clouds chosen here come back, also in a running world.
+- With Atmospherics installed and its clouds switched off, the lit clouds over deserts and badlands are as faint as
+  without it.
 - Sky colours and the haze ring no longer depend on the cloud settings.
 - Rain rings appear only where rain really reaches the water: not under a roof and not on the snowy side of a border.
 - A haze kind that is switched off disappears at once, and nothing from an earlier world or an older setting shows up

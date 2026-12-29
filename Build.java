@@ -13,8 +13,22 @@ public class Build {
     static void run(List<String> cmd)throws IOException, InterruptedException {
         if(new ProcessBuilder(cmd).inheritIO().start().waitFor()!=0) throw new IOException(cmd.getFirst()+" failed");
     }
-    /** Compiles these folders together: the shared source and what platform/ has for 26.4. */
-    static void compile(Path dest,String... dirs)throws IOException, InterruptedException{
+    static Properties target()throws IOException{
+        var v=new Properties();
+        try(var in=Files.newBufferedReader(Path.of("versions/26.4.properties"))){v.load(in);}
+        return v;
+    }
+    /** The shared source and the folders of platform/ that versions/26.4.properties names, as gradle/port.gradle takes them. */
+    static List<String> sources(String shared,String kind)throws IOException{
+        var dirs=new ArrayList<>(List.of(shared));
+        for(String folder:target().getProperty("folders").split(" ")){
+            Path dir=Path.of("platform",folder,kind);
+            if(Files.isDirectory(dir)) dirs.add(dir.toString());
+        }
+        return dirs;
+    }
+    /** Compiles these folders together. */
+    static void compile(Path dest,List<String> dirs)throws IOException, InterruptedException{
         Files.createDirectories(dest);
         try(var stream=Files.walk(dest)){
             for(Path p:stream.filter(f->f.toString().endsWith(".class")).toList()) Files.delete(p);
@@ -28,8 +42,7 @@ public class Build {
     }
     /** fabric.mod.json with the numbers of versions/26.4.properties, as gradle/port.gradle fills them in. */
     static String described(String text)throws IOException{
-        var v=new Properties();
-        try(var in=Files.newBufferedReader(Path.of("versions/26.4.properties"))){v.load(in);}
+        var v=target();
         return text.replace("${version}","1.0.0+"+v.getProperty("minecraft_version")).replace("${minecraft_version}",v.getProperty("minecraft_version"))
             .replace("${loader_min}",v.getProperty("loader_min")).replace("${java_version}",v.getProperty("java"))
             .replace("${fabric_api_min}",v.getProperty("fabric_api").split("\\+")[0]);
@@ -94,9 +107,9 @@ public class Build {
             }
         }
         Files.writeString(out.resolve("classpath.txt"),cp.toString());
-        compile(classes,"src/main/java","platform/mc26.4/java");
+        compile(classes,sources("src/main/java","java"));
         cp.add(fixtures.toString());
-        compile(tests,"src/test/java","platform/renderpearl/test","platform/mc26.4/test");
+        compile(tests,sources("src/test/java","test"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestDust"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestEndVeil"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestHaze"));

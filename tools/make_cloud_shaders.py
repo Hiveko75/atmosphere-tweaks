@@ -10,6 +10,8 @@ Three more are asked for by Hiveko (26 December 2026) and differ from the pack, 
 opaque; in the desert, the badlands and the eroded badlands they stay as faint in rain and thunder as in clear
 weather (make_sky_table.py sets that; the light needs the rain from somewhere else then); and in the evening the clouds
 have the fog colour of the morning with the sun at the same height (CloudFog.java works out the difference).
+One more keeps the pack's look beside Atmospherics, which sets the cloud colour's alpha to 255 while its own clouds
+are off: the clouds with light then take their number from the mod's block.
 26.4's files are in src/main. 26.3 draws clouds in three more passes with Improved Transparency; its two fragment shaders
 are in platform/mc26.3 and take the place of 26.4's in that version's jar. For 26.2 and older make_old_shaders.py calls this
 one and writes the files.
@@ -26,13 +28,15 @@ layout(std140) uniform AtmosphereSky {
     float PolySunAngle;   // the game's sun angle in radians, minus a quarter turn
     float PolyDayTime;    // the Overworld clock in ticks (not wrapped at the end of a day)
     float RainNumber;     // the resource pack's number for clouds and rain (see clouds_lit.vsh); 0: take the clouds' own
+    float CloudNumber;    // the clouds' own number, for when another mod has changed the cloud colour's alpha; 0: none
     vec3 CloudFogShift;   // what the clouds' fog colour has more than FogColor in the evening; 0 in the morning
 };
 """
 # The same numbers as 26.4's file, written differently in the file for 26.2 and older.
 OLD_SPELLING = [("clamp(mix(color, FogColor, 0.5), 0, 0.9)", "clamp(mix(color, FogColor, 0.5), 0.0, 0.9)"),
                 ("vec3(0.85,0.9,1.3)", "vec3(0.85, 0.9, 1.3)")]
-# What is different from the pack on purpose: file, text of the pack, text of the mod.
+# What is different from the pack on purpose: file (a core file of one set by its name in the mod), text of the pack, text
+# of the mod.
 CHANGES = [
     ("clouds.fsh", "#include <minecraft:fog.glsl>\n", "#include <minecraft:fog.glsl>\n#include <atmosphere-tweaks:atmosphere_globals.glsl>\n"),
     ("clouds.fsh", "    color = clamp(mix(color, FogColor, 0.5), 0.0, 0.9);\n",
@@ -53,6 +57,11 @@ CHANGES = [
     ("atmosphere_weather.glsl", "    float code = alpha * 255.0;\n",
      "    // In the desert and the badlands the clouds' own number stays at 19 in rain, so the mod hands over the pack's.\n"
      "    float code = RainNumber > 0.0 ? RainNumber : alpha * 255.0;\n"),
+    # Only with the light: beside Atmospherics the mod has no sky colours, and without the light no number either.
+    ("clouds_lit.vsh", "    float cloudNumber = CloudColor.a * 255.0;\n",
+     "    float cloudNumber = CloudColor.a * 255.0;\n"
+     "    // Atmospherics sets the alpha to 255 while its own clouds are off. The mod hands the number over as well.\n"
+     "    if (cloudNumber > 202.5 && CloudNumber > 0.0) cloudNumber = CloudNumber;\n"),
 ]
 
 
@@ -72,7 +81,7 @@ def pick(files, overlays, form, names):
     return out
 
 
-def rewrite(file, text, changes, done):
+def rewrite(file, text, changes, done, own=None):
     def include(m):
         name = m.group(1)
         return f"#include <atmosphere-tweaks:{name}>" if name in OWN else m.group(0)
@@ -80,7 +89,7 @@ def rewrite(file, text, changes, done):
     if "PolyGlobals" in text.replace("fills PolyGlobals", ""):
         raise SystemExit("make_cloud_shaders.py: a shader still names Polytone's block of values")
     for i, (name, old, new) in enumerate(changes):
-        if name == file:
+        if name in (file, own):
             if text.count(old) != 1:
                 raise SystemExit(f"make_cloud_shaders.py: {file} does not have the text of change {i + 1} once")
             text = text.replace(old, new)
@@ -105,7 +114,8 @@ def shaders(pack, changes=None, form=104):
             if folder == "core":
                 if file not in ("clouds.vsh", "clouds.fsh"):
                     raise ValueError(f"Unexpected cloud shader {path}")
-                out["core/" + name + file[-4:]] = rewrite(file, text, changes, done)
+                own_name = name + file[-4:]
+                out["core/" + own_name] = rewrite(file, text, changes, done, own_name)
             else:
                 if folder != "include" or file not in OWN:
                     raise ValueError(f"Unexpected cloud include {path}")
