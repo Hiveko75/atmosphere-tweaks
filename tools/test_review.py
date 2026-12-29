@@ -1,9 +1,11 @@
 """Offline regression checks. Run from the repository root with python -m unittest discover -s tools."""
+import importlib
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import check_release_tag
 import compare_haze_table
@@ -64,7 +66,54 @@ class ReleaseTags(unittest.TestCase):
                 self.assertTrue(line.strip().startswith("REQUESTED_TAG:"))
 
 
+class ResidentPictures(unittest.TestCase):
+    def setUp(self):
+        # Load the real comparison loop without a Minecraft jar, EGL context or graphics packages.
+        modules = {name: MagicMock() for name in ("moderngl", "numpy", "OpenGL")}
+        modules["numpy"].eye.return_value.tobytes.return_value = bytes(64)
+        with patch.dict(sys.modules, modules), patch.object(sys, "argv", ["comparison", "client.jar"]), patch("zipfile.ZipFile"):
+            sys.modules.pop("resident_buffer_test", None)
+            self.script = importlib.import_module("resident_buffer_test")
+        self.script.program = MagicMock()
+        self.script.bind_texels = MagicMock()
+        self.script.uniform_blocks = MagicMock()
+        self.script.instances = MagicMock()
+
+    def views(self, block):
+        return [struct.unpack("4i", call.args[2][block][-16:])
+                for call in self.script.uniform_blocks.call_args_list]
+
+    def test_haze_preserves_empty_ring_space(self):
+        a, b = b"a" * 64, b"b" * 64
+        self.script.pictures("haze", "Haze", self.script.LIGHTNING, [[a], [], [b]], [3, 5, 4], 0.5, True)
+        self.assertEqual(self.views("HazeView"), [(0, 3, 0, 0), (0, 4, 32, 0)])
+        data = self.script.bind_texels.call_args.args[2]
+        self.assertEqual(data, a + b"\xff" * (7 * 64) + b + b"\xff" * (3 * 64))
+        self.assertEqual([call.args[1] for call in self.script.instances.call_args_list], [1, 1])
+
+    def test_wrapped_haze_uses_each_ring_capacity(self):
+        pair = [b"a" * 64, b"b" * 64]
+        self.script.pictures("haze", "Haze", self.script.LIGHTNING, [pair, pair, []], [3, 5, 4], 0.5, True, first=1)
+        self.assertEqual(self.views("HazeView"), [(2, 3, 0, 0), (4, 5, 12, 0)])
+
+    def test_missing_ring_limit_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.script.pictures("haze", "Haze", self.script.LIGHTNING, [[], []], [3], 0.5, True)
+        self.script.bind_texels.assert_not_called()
+
+    def test_rain_wraps_from_last_slot(self):
+        a, b = b"a" * 64, b"b" * 64
+        self.script.pictures("rain_ring", "Ring", self.script.TRANSLUCENT, [[a, b]], [4], 0.5, True, first=1)
+        self.assertEqual(self.views("RingView"), [(3, 4, 0, 0)])
+        self.assertEqual(self.script.bind_texels.call_args.args[2], b + b"\xff" * 128 + a)
+        self.script.instances.assert_called_once_with(self.script.program.return_value, 2)
+
+
 class ShaderTools(unittest.TestCase):
+    def test_readme_roof_map_dimensions(self):
+        readme = Path("README.md").read_text(encoding="utf-8")
+        self.assertIn("8 \u00d7 8 chunks", readme)
+
     def test_offsets_follow_java(self):
         text = Path("src/main/java/io/github/hiveko/atmospheretweaks/Haze.java").read_text(encoding="utf-8")
         self.assertEqual(compare_haze_table.java_lifts(text)["END"], 2.5)

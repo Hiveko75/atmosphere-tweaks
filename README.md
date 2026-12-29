@@ -212,7 +212,7 @@ through the other thread does not show; the game's particles start one tick late
 a search is not done by the next tick, that tick starts nothing; nothing waits for it. Where no biome with dust or
 haze is within 32 blocks and no rain rings are wanted, the search runs once a second.
 
-For the roofs, the mod keeps the height of every column in the 8 Ă— 8 chunks around the camera and hands it to the
+For the roofs, the mod keeps the height of every column in the 8 × 8 chunks around the camera and hands it to the
 dust's shader, which hides open dust under a roof wherever that map reaches. A tick sends only the rows of chunks in
 which a height changed.
 

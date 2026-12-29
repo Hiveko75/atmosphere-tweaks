@@ -208,11 +208,12 @@ def pictures(name, block, blend, kinds, limits, partial, resident, first=0):
     prog = program(name, resident)
     start(prog, blend, {'Sampler0': picture, 'Sampler2': lightmap})
     if resident:
-        slots = [(limit - first) % limit for limit in limits]
-        data = b''.join(bytes(ringed(records, limit, slot)) for records, limit, slot in zip(kinds, limits, slots))
+        rings = [(records, limit, (limit - first) % limit)
+                 for records, limit in zip(kinds, limits, strict=True)]
+        data = b''.join(ringed(records, limit, slot) for records, limit, slot in rings)
         base = 0
         with bind_texels(prog, block + 'Data', data):
-            for records, limit, slot in zip(kinds, limits):
+            for records, limit, slot in rings:
                 if records:
                     blocks = {block + 'View': picture_view(partial, base, slot, limit),
                               'Projection': P.T.tobytes(), 'Fog': fog}
