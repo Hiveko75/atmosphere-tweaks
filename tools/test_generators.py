@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 
 import compare_haze_table
 import make_cloud_shaders as clouds
+import make_old_shaders as legacy
 import make_sky_table as sky
 import retile_end_veil as veil
 import test_support
@@ -137,6 +138,41 @@ class GeneratorInputs(unittest.TestCase):
                              "#include <atmosphere-tweaks:fluffy_soft_edges.glsl>\n")
             with self.assertRaises(SystemExit):
                 clouds.shaders("fixture")
+
+    def test_legacy_shader_equivalence(self):
+        for name in ("dust", "haze", "rain_ring", "haze_ring", "sky_band", "end_veil"):
+            for stage in ("vsh", "fsh"):
+                if name == "haze_ring" and stage == "fsh":
+                    continue  # uses the game's fragment shader
+                file = Path("core", f"{name}.{stage}")
+                original = (Path(legacy.SOURCE) / file).read_text(encoding="utf-8")
+                with self.subTest(file=file):
+                    self.assertEqual(legacy.old(original), (Path(legacy.TARGET) / file).read_text(encoding="utf-8"))
+
+    def test_retile_preserves_all_faces(self):
+        # A star away from the border of each parent tile belongs to exactly one child.
+        stars = [(y * 512 + 100) << 10 | (x * 512 + 100) for y in range(2) for x in range(2)] * 6
+        tiles = [1 << 24 | i for i in range(len(stars))]
+        table = Mock()
+        table.read_text.return_value = veil.emit("EV_TILE", tiles) + veil.emit("EV_STARS", stars)
+        with patch.object(veil, "FILE", table), patch.object(sys, "argv", ["retile", "256"]), patch("builtins.print"):
+            veil.main()
+        result = table.write_text.call_args.args[0]
+        children = veil.numbers(result, "EV_TILE")
+        self.assertEqual(len(children), 6 * 4 * 4)
+        self.assertEqual([entry for entry in children if entry >> 24], tiles)
+        self.assertEqual(veil.numbers(result, "EV_STARS"), stars)
+
+    def test_tile_edges_and_order(self):
+        def star(x, y):
+            return y << 10 | x
+
+        stars = [star(12, 12), star(35, 29), star(31, 31), star(60, 60), star(12, 12)]
+        entry = (3 << 24) | 1
+        self.assertEqual(veil.tile_stars(entry, stars, 32, 0, 0), stars[1:3])
+        self.assertEqual(veil.tile_stars(entry, stars, 32, 1, 1), stars[1:4])
+        self.assertEqual(veil.tile_stars(entry, stars, 32, 0, 2), [])
+        self.assertEqual(veil.numbers(veil.emit("EV_TILE", stars), "EV_TILE"), stars + [0, 0, 0])
 
     def test_invalid_tiles_never_write(self):
         for tiles in ([], [0] * 5, [1 << 24] * 24):

@@ -196,17 +196,17 @@ void main() { color = vec4(evFlash(Ray, Veil, Cloud, Cover, Flash), 1.0); }""")
     require(shown[2] > 147 and shown[1] < 91 - 20, f"the flash in open sky is {shown}; the game's picture gives 123, 91, 147")
     # Behind a nebula, in a gap of it: no nebula to light and no flash to see.
     for cover in (0.30, 0.5, 1.0):
-        if not (not light(0.0, cover).any()):
-            raise AssertionError(f"a flash shows through a gap, outline {cover}: {light(0.0, cover)}")
+        through_gap = light(0.0, cover)
+        require(not through_gap.any(), f"a flash shows through a gap, outline {cover}: {through_gap}")
     # The nebula itself, from thin to thick: ever brighter (its own light and the flash's together), and a thin
     # part gets far more light than it gives itself.
     amounts = (0.02, 0.05, 0.12, 0.25, 0.5, 1.0)
     lit = [(empty + cloud * nebula + light(cloud, 1.0)).sum() for cloud in amounts]
     require(all(b > a for a, b in zip(lit, lit[1:])), f"a lit nebula by its amount: {lit}")
-    if not (light(0.12, 1.0).sum() > 5 * 0.12 * nebula.sum()):
-        raise AssertionError(f"a thin nebula gets {light(0.12, 1.0).sum():.0f} levels")
+    thin = light(0.12, 1.0)
+    require(thin.sum() > 5 * 0.12 * nebula.sum(), f"a thin nebula gets {thin.sum():.0f} levels")
     check_falloff(light)
-    print(f"the flash function: open sky adds {np.round(shown)}; a thin nebula {light(0.12, 1.0).round()}, "
+    print(f"the flash function: open sky adds {np.round(shown)}; a thin nebula {thin.round()}, "
           f"a thick one {light(1.0, 1.0).round()}; nothing through a gap")
     return 9
 

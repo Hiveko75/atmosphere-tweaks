@@ -69,17 +69,18 @@ def alpha(img):
     b=box(img); return 0 if b is None else float(img[(b[2]+b[3])//2,(b[0]+b[1])//2,3])
 
 
-def main():
-    checks = Checks()
-    check = checks.check
+def check_strength(check):
     # every biome number at three places and three ages: the strength
     for k in range(11):
         for place in ((0.0,0.0,-20.0),(3.0,1.0,-8.0),(-2.0,-1.0,-5.0)):
             for age in (5.0,60.0,100.0):
                 a=alpha(draw([puff(place,age,(0,0,0),3.0,(1,1,1),k,15,15)])); e=strength(place,age,k)
                 check(f'strength biome {k} at {place} age {age}',abs(a-e)<2e-4,(round(a,4),round(e,4)))
+
+
+def check_geometry(check, place):
     # place and size: the drawn part is the picture's filled area, turned by the roll
-    place=(0.0,0.0,-20.0); img=draw([puff(place,60.0,(0,0,0),5.1,(1,1,1),5,15,15)]); b=box(img)
+    img=draw([puff(place,60.0,(0,0,0),5.1,(1,1,1),5,15,15)]); b=box(img)
     roll=0.001+0.001*60; c,s=math.cos(roll),math.sin(roll)
     corners=[]
     for u,v in ((49/512,63/512),(452/512,63/512),(49/512,451/512),(452/512,451/512)):
@@ -100,6 +101,9 @@ def main():
     check('speed, origin and partial tick',abs(a-e)<2e-4,(round(a,4),round(e,4)))
     a=alpha(draw([puff(place,4.5,(0,0,0),3,(1,1,1),0,15,15)],view((0,0,0),0.5))); e=strength(place,5.0,0)
     check('partial tick in the fade-in',abs(a-e)<2e-4,(round(a,4),round(e,4)))
+
+
+def check_lighting(check, place):
     # colour and light
     img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),0,9,3)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
     check('colour times light',abs(cpx[0]-0.8*9/15)<0.02 and abs(cpx[1]-0.6*3/15)<0.02 and abs(cpx[2]-0.4)<0.01,[round(float(v),3) for v in cpx])
@@ -111,6 +115,9 @@ def main():
     for other in (0,4,6,10):
         img=draw([puff(place,60.0,(0,0,0),3,(0.8,0.6,0.4),other,9,15)]); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
         check(f'haze {other}: all of the sky light',abs(cpx[1]-0.6)<0.02,[round(float(v),3) for v in cpx])
+
+
+def check_fog_and_layers(check, place):
     # fog: half way between start and end, the colour is half fog colour; the strength is kept
     img=draw([puff(place,60.0,(0,0,0),3,(1,1,1),0,15,15)],fogb=fog((0.2,0.4,0.6,1),10,30,1e6,2e6)); b=box(img); cpx=img[(b[2]+b[3])//2,(b[0]+b[1])//2]
     check('fog',abs(cpx[0]-0.6)<0.02 and abs(cpx[1]-0.7)<0.02 and abs(cpx[2]-0.8)<0.02 and abs(cpx[3]-strength(place,60,0))<2e-4,[round(float(v),3) for v in cpx])
@@ -118,6 +125,15 @@ def main():
     img=draw([puff((-8,0,-20),60,(0,0,0),1,(1,0,0),5,15,15),puff((8,0,-20),60,(0,0,0),1,(0,1,0),5,15,15),puff((0,6,-20),60,(0,0,0),1,(0,0,1),5,15,15)])
     # these are End puffs: the middle one's green is the sky's part of the test light, of which they take 0.3
     check('three puffs, three colours',(img[...,0]>0.5).any() and (img[...,1]>0.25).any() and (img[...,2]>0.5).any())
+
+
+def main():
+    checks = Checks()
+    place = (0.0, 0.0, -20.0)
+    check_strength(checks.check)
+    check_geometry(checks.check, place)
+    check_lighting(checks.check, place)
+    check_fog_and_layers(checks.check, place)
     checks.finish()
 
 

@@ -35,6 +35,18 @@ def emit(name, data):
     return "\n".join(lines) + "\n"
 
 
+def tile_stars(old, stars, size, row, column):
+    first, count = old & 0xffffff, old >> 24
+    if first + count > len(stars):
+        raise ValueError("Tile references stars outside the table")
+
+    def within(coordinate, tile):
+        return (coordinate - BORDER) // size <= tile <= (coordinate + BORDER) // size
+
+    return [star for star in stars[first:first + count]
+            if within(star >> 10 & 1023, row) and within(star & 1023, column)]
+
+
 def main():
     size = int(sys.argv[1])
     if size <= 0:
@@ -53,12 +65,7 @@ def main():
         for j in range(across):
             for k in range(across):
                 old = tiles[(face * old_across + j // step) * old_across + k // step]
-                first, count = old & 0xffffff, old >> 24
-                if first + count > len(stars):
-                    raise ValueError("Tile references stars outside the table")
-                mine = [s for s in stars[first:first + count]
-                        if ((s >> 10 & 1023) - BORDER) // size <= j <= ((s >> 10 & 1023) + BORDER) // size
-                        and ((s & 1023) - BORDER) // size <= k <= ((s & 1023) + BORDER) // size]
+                mine = tile_stars(old, stars, size, j, k)
                 if len(mine) > 255 or len(listed) > 0xffffff:
                     raise OverflowError("Tile count or offset exceeds the packed star format")
                 ranges.append(len(listed) | len(mine) << 24)
