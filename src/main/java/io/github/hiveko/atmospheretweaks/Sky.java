@@ -331,30 +331,36 @@ public final class Sky {
         for (Fade fade : fades) fade.forget();
     }
 
+    static <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
+        T result = replacement(level, value, base, place, blended);
+        return result == null ? base : result;
+    }
+
+    /** Null preserves the original game value, including any precision lost when packing a colour. */
     @SuppressWarnings("unchecked")
-    static synchronized <T> T apply(Level level, int value, T base, Vec3 place, boolean blended) {
+    static synchronized <T> T replacement(Level level, int value, T base, Vec3 place, boolean blended) {
         Table table = active;
-        if (table == null || base == null) return base;
+        if (table == null || base == null) return null;
         if (value == CLOUDS && noClouds(base)) {
             if (blended) {
                 fades[CLOUDS].forget();
                 fades[LIGHT].forget();
                 lightNumber = 0;
             }
-            return base;
+            return null;
         }
         try {
             look(level, table, place, blended);
             boolean any = false;
             for (int i = 0; i < sourceCount; i++) any |= sources[i][value] != null;
-            if (!any && !blended) return base;
+            if (!any && !blended) return null;
 
             double[] v = new double[4], one = new double[4], sum = new double[4];
             if (base instanceof Float number) {
                 v[0] = number;
             } else {
                 Integer colour = Compat.argb(base);
-                if (colour == null) return base;
+                if (colour == null) return null;
                 unpack(colour, v);
             }
             double time = Math.floorMod(Compat.skyTime(level), 24000L);
@@ -380,7 +386,7 @@ public final class Sky {
                 if (value == FOG) eveningFog = evening;
                 else eveningGlow = evening;
             }
-            if (!any && !moving) return base;
+            if (!any && !moving) return null;
             if (base instanceof Float) return (T) Float.valueOf((float) sum[0]);
             // A colour of the sky or the fog has no alpha of its own.
             return (T) Compat.colour(base, value == CLOUDS || value == SUNRISE ? pack(sum, sum[3]) : pack(sum, 1));
@@ -389,7 +395,7 @@ public final class Sky {
             lightNumber = 0;
             eveningFog = eveningGlow = null;
             AtmosphereTweaks.LOG.error("Working out the sky and fog colours failed. The game's own values are used until the settings change", e);
-            return base;
+            return null;
         }
     }
 

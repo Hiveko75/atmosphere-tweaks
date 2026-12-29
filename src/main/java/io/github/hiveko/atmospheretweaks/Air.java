@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
  */
 record Air(float storm, float thunder, double windX, double windZ, double time) {
     private static final SimplexNoise NOISE = new SimplexNoise(RandomSource.create(0x5ad516eeL));
-    static final Air CALM = new Air(0, 0, -0.12, 0, 0);
+    static final Air CALM_AIR = new Air(0, 0, -0.12, 0, 0);
 
     /**
      * Smooth noise between -1 and 1: one octave of simplex noise at twice the given coordinates, which is how the

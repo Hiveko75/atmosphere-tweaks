@@ -20,7 +20,7 @@ import java.util.List;
 final class DustRenderer {
     /** Bytes of the DustView block in the shader. */
     static final long VIEW_BYTES = 144;
-    private static final int HEIGHT_BYTES = Heights.COLUMNS / 4 * Integer.BYTES;
+    private static final int HEIGHT_BYTES = Heights.COLUMN_COUNT / 4 * Integer.BYTES;
     /** The spawns of both kinds and behind them the height map, in the buffer that stays on the card. */
     static final SpawnBuffer BUFFER = new SpawnBuffer("Atmosphere Tweaks dust", HEIGHT_BYTES / SpawnBuffer.TEXEL_BYTES,
         SpawnStore.OPEN_LIMIT, SpawnStore.SHELTERED_LIMIT);

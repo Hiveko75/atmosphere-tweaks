@@ -152,7 +152,7 @@ public final class TestStorm {
     }
 
     private static byte[] bytes(Heights heights) {
-        byte[] bytes = new byte[Heights.COLUMNS];
+        byte[] bytes = new byte[Heights.COLUMN_COUNT];
         for (int slot = 0; slot < bytes.length; slot++) bytes[slot] = (byte) (heights.packed()[slot >> 2] >> (slot & 3) * 8);
         return bytes;
     }
@@ -271,7 +271,7 @@ public final class TestStorm {
         assert covered > 0 : "sand under a fence or glass counts too";
         GroundEmitter emitter = new GroundEmitter();
         int ticks = 40_000, sounds = 0, bushes = 0;
-        double storm = 0;
+        int stormCount = 0;
         for (int tick = 0; tick < ticks; tick++) {
             SpawnWork.Result result = new SpawnWork.Result();
             SpawnWork.Look look = look(world, air, tick, at, Vec3.ZERO, true, false);
@@ -282,7 +282,7 @@ public final class TestStorm {
                 assert LightCoordsUtil.sky(start.light()) == 15 || start.kind() == SpawnWork.Kind.TUMBLEWEED;
                 switch (start.kind()) {
                     case GROUND -> found[quarter(Math.floor(start.x()) + 0.5, Math.floor(start.z()) + 0.5, at)]++;
-                    case STORM -> storm++;
+                    case STORM -> stormCount++;
                     case TUMBLEWEED -> bushes++;
                 }
             }
@@ -294,7 +294,7 @@ public final class TestStorm {
             all += found[i];
             assert Math.abs(found[i] / expected[i] - 1) < 0.03 : "quarter " + i + ": " + found[i] + " a tick, " + expected[i] + " expected";
         }
-        storm /= ticks;
+        double storm = (double) stormCount / ticks;
         // A storm grain starts up to 13 blocks higher and half a block aside: a few land beyond 32 blocks or under a roof.
         assert storm / expectedStorm > 0.9 && storm / expectedStorm < 1.01 : storm + " " + expectedStorm;
         assert sounds > 0 && bushes > 0;
@@ -453,9 +453,9 @@ public final class TestStorm {
         assert Arrays.equals(SpawnBuffer.runs(ring, 7, 14), new SpawnBuffer.Run[]{new SpawnBuffer.Run(7, 3), new SpawnBuffer.Run(0, 4)});
         assert SpawnBuffer.runs(ring, 14, 14).length == 0;
 
-        int[] packed = new int[Heights.COLUMNS / 4];
+        int[] packed = new int[Heights.COLUMN_COUNT / 4];
         Arrays.fill(packed, 7);
-        store.heights(packed, 1 << 2 | 1 << 7, -32, -48, 80);
+        store.updateHeights(packed, 1 << 2 | 1 << 7, -32, -48, 80);
         for (int i = 0; i < packed.length; i++) assert store.heights[i] == (i / Heights.BAND == 2 || i / Heights.BAND == 7 ? 7 : 0) : i;
         assert store.newBands == (1 << 2 | 1 << 7) && store.heightBase == -32 && store.heightX == -48 && store.heightZ == 80;
         // A batch grows as needed.

@@ -43,7 +43,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
 
     record Frame(SpawnStore.Packet spawns, Benchmark.Sample sample) {}
 
-    private static volatile Air air = Air.CALM;
+    private static volatile Air air = Air.CALM_AIR;
     private static volatile Vec3 viewer = Vec3.ZERO;
     private static volatile boolean packsLoaded = true;
     /** Drawing failed once: dust, haze and rain rings stay off. */
@@ -124,8 +124,8 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             Compat.pack(mod, Identifier.parse(ATMOSPHERICS_PRESET), Component.translatable("config.atmosphere-tweaks.atmospherics_preset")));
         Compat.reloads(Identifier.parse("atmosphere-tweaks:settings"), manager -> {
             EndVeilRenderer.reload(manager);
-            HazeRenderer.DRAW.reload(manager);
-            RainRingRenderer.DRAW.reload(manager);
+            HazeRenderer.RENDERER.reload(manager);
+            RainRingRenderer.RENDERER.reload(manager);
             Sky.reload(manager);
             packsLoaded = true;
         });
@@ -265,8 +265,8 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             Tumbleweed.worldChanged();
             // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.
             DustRenderer.BUFFER.close();
-            HazeRenderer.DRAW.buffer.close();
-            RainRingRenderer.DRAW.buffer.close();
+            HazeRenderer.RENDERER.buffer.close();
+            RainRingRenderer.RENDERER.buffer.close();
             // Never two storms at once: where the resource pack draws the dust with Polytone, this mod leaves it alone.
             packDraws = level != null && FabricLoader.getInstance().isModLoaded("polytone")
                 && client.getResourceManager().getResource(PACK_DUST).isPresent();
@@ -317,7 +317,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         viewer = client.player.position();
         // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own. Another
         // mod may leave a kind out for now (api.Parts), for example while a shader pack has its own haze.
-        SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.DRAW.ready() ? NO_HAZE
+        SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.RENDERER.ready() ? NO_HAZE
             : new SpawnWork.HazeKinds(settings.netherHaze && !Parts.leftOut(Parts.NETHER_HAZE),
                 settings.endHaze && !Parts.leftOut(Parts.END_HAZE),
                 settings.overworldHaze && !Parts.leftOut(Parts.OVERWORLD_HAZE));
@@ -365,7 +365,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             if (dust) {
                 store.open.add(result.open, born);
                 store.sheltered.add(result.sheltered, born);
-                if (result.near) store.heights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
+                if (result.near) store.updateHeights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
             }
             if (haze.any()) {
                 store.deep.add(result.deep, born);

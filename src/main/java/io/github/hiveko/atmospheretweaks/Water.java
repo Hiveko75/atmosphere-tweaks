@@ -34,7 +34,17 @@ public final class Water {
     static final int DROPS = 4, POPS = 5;
 
     /** The mod's grey particle pictures as they are in the atlas now. Replaced as a whole, never changed. */
-    record Sprites(TextureAtlasSprite[] drops, TextureAtlasSprite bubble, Frames pops) {}
+    private static final class Sprites {
+        final TextureAtlasSprite[] drops;
+        final TextureAtlasSprite bubble;
+        final Frames pops;
+
+        Sprites(TextureAtlasSprite[] drops, TextureAtlasSprite bubble, Frames pops) {
+            this.drops = drops;
+            this.bubble = bubble;
+            this.pops = pops;
+        }
+    }
 
     private static volatile boolean rainLook, bubbles, rainRings;
     private static volatile Sprites sprites;
@@ -47,7 +57,7 @@ public final class Water {
         rainLook = !packDraws && settings.rainLook;
         bubbles = !packDraws && settings.bubbles;
         // Only while the rings can be drawn, because the rain drops on water are hidden for them.
-        rainRings = !packDraws && settings.rainRings && !AtmosphereTweaks.failed() && RainRingRenderer.DRAW.ready();
+        rainRings = !packDraws && settings.rainRings && !AtmosphereTweaks.failed() && RainRingRenderer.RENDERER.ready();
     }
 
     /**

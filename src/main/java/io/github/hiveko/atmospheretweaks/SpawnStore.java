@@ -157,7 +157,7 @@ final class SpawnStore {
     /** Counts up when places became relative to another block: then every spawn has to be sent again. */
     int version;
 
-    final int[] heights = new int[Heights.COLUMNS / 4];
+    final int[] heights = new int[Heights.COLUMN_COUNT / 4];
     /** The height that value 0 of the height map stands for, and the map's first column. */
     int heightBase, heightX, heightZ;
     /** Rows of chunks of the height map that the graphics card does not have yet; the drawing takes them away. */
@@ -180,7 +180,7 @@ final class SpawnStore {
     }
 
     /** Takes over the rows of chunks that changed in the height map, and where the map lies now. */
-    void heights(int[] packed, int bands, int base, int minX, int minZ) {
+    void updateHeights(int[] packed, int bands, int base, int minX, int minZ) {
         for (int band = 0; band < Heights.CHUNKS; band++) {
             if ((bands >> band & 1) != 0) System.arraycopy(packed, band * Heights.BAND, heights, band * Heights.BAND, Heights.BAND);
         }

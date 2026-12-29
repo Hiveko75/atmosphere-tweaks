@@ -50,8 +50,8 @@ public final class SkyColours {
     private static Vec3 colour(int value, Vec3 game, int alpha) {
         ClientLevel level = level();
         if (level == null || !Sky.active()) return game;
-        Integer base = pack(game, alpha), own = Sky.apply(level, value, base, place(), true);
-        return own == base ? game : new Vec3((own >> 16 & 255) / 255.0, (own >> 8 & 255) / 255.0, (own & 255) / 255.0);
+        Integer own = Sky.replacement(level, value, pack(game, alpha), place(), true);
+        return own == null ? game : new Vec3((own >> 16 & 255) / 255.0, (own >> 8 & 255) / 255.0, (own & 255) / 255.0);
     }
 
     public static Vec3 sky(Vec3 game) {
@@ -91,8 +91,8 @@ public final class SkyColours {
         ClientLevel level = level();
         if (level == null || !Sky.active()) return game;
         double[] parts = game == null ? new double[4] : new double[]{game[0], game[1], game[2], game[3]};
-        Integer base = Sky.pack(parts, parts[3]), own = Sky.apply(level, Sky.SUNRISE, base, place(), true);
-        if (own == base) return game;
+        Integer own = Sky.replacement(level, Sky.SUNRISE, Sky.pack(parts, parts[3]), place(), true);
+        if (own == null) return game;
         Sky.unpack(own, parts);
         return parts[3] <= 0 ? null : new float[]{(float) parts[0], (float) parts[1], (float) parts[2], (float) parts[3]};
     }
@@ -201,11 +201,7 @@ public final class SkyColours {
                 float[][] corners = {{-100, -100}, {-100, 100}, {100, 100}, {100, -100}};
                 for (float[] corner : corners) builder.addVertex(turn, corner[0], -100, corner[1]).setUv(0, 0).setColor(-1);
             }
-            VertexBuffer made = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            made.bind();
-            made.upload(builder.buildOrThrow());
-            VertexBuffer.unbind();
-            return made;
+            return Stars.upload(made -> made.upload(builder.buildOrThrow()));
         }
     }
 }

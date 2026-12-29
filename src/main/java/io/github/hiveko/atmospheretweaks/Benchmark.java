@@ -11,29 +11,29 @@ import java.util.Locale;
  * the frame times.
  */
 final class Benchmark {
-    static final int LEG = 300, WARM = 60;
-    static final boolean[] DUST = {false, true, true, false};
+    static final int LEG_TICKS = 300, WARM = 60;
+    static final boolean[] DUST_BY_LEG = {false, true, true, false};
     private final Sample[] samples = {new Sample(), new Sample(), new Sample(), new Sample()};
     private int tick;
 
     int leg() {
-        return tick / LEG;
+        return tick / LEG_TICKS;
     }
 
     boolean dust() {
-        return DUST[leg()];
+        return DUST_BY_LEG[leg()];
     }
 
     boolean done() {
-        return tick >= LEG * DUST.length;
+        return tick >= LEG_TICKS * DUST_BY_LEG.length;
     }
 
     /** Counts one client tick; returns the sample that the frames of this tick belong to, or null while warming up. */
     Sample record(long nanos, long background, int spawns) {
-        Sample s = tick % LEG < WARM ? null : samples[leg()];
+        Sample s = tick % LEG_TICKS < WARM ? null : samples[leg()];
         if (s != null) {
-            s.ticks[tick % LEG - WARM] = nanos;
-            s.background[tick % LEG - WARM] = background;
+            s.ticks[tick % LEG_TICKS - WARM] = nanos;
+            s.background[tick % LEG_TICKS - WARM] = background;
             s.spawns += spawns;
         }
         tick++;
@@ -46,13 +46,13 @@ final class Benchmark {
     }
 
     String[] results() {
-        String[] result = new String[DUST.length];
+        String[] result = new String[DUST_BY_LEG.length];
         for (int i = 0; i < result.length; i++) result[i] = samples[i].summary(i);
         return result;
     }
 
     static final class Sample {
-        final long[] ticks = new long[LEG - WARM], background = new long[LEG - WARM];
+        final long[] ticks = new long[LEG_TICKS - WARM], background = new long[LEG_TICKS - WARM];
         private long[] frames = new long[16384];
         private long previous, spawns;
         private int n;
@@ -74,7 +74,7 @@ final class Benchmark {
         }
 
         synchronized String summary(int i) {
-            String name = "Atmosphere Tweaks test " + (i + 1) + ", dust " + (DUST[i] ? "on" : "off");
+            String name = "Atmosphere Tweaks test " + (i + 1) + ", dust " + (DUST_BY_LEG[i] ? "on" : "off");
             if (n < 2) return name + ": no frames";
             long[] f = Arrays.copyOf(frames, n);
             long[] t = ticks.clone(), b = background.clone();

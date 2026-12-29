@@ -55,6 +55,7 @@ public final class TestDrawing {
         TestWorld.Level level = TestWorld.create(Biomes.DESERT, TestWorld::desert);
         window();
         game(level);
+        failedUpload();
         shaders();
         gameShaders();
         particles();
@@ -62,6 +63,23 @@ public final class TestDrawing {
         colours(level);
         blend();
         System.out.println("Everything the mod draws in 1.21.1 was drawn without an OpenGL error");
+    }
+
+    /** A failed first upload must not leave a bound or orphaned vertex array. */
+    private static void failedUpload() {
+        int[] array = {0};
+        IllegalStateException failure = new IllegalStateException("simulated upload failure");
+        try {
+            Stars.upload(buffer -> {
+                array[0] = GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING);
+                throw failure;
+            });
+            throw new AssertionError("upload failure was swallowed");
+        } catch (IllegalStateException expected) {
+            assert expected == failure;
+        }
+        assert array[0] != 0 && !GL30C.glIsVertexArray(array[0]);
+        assert GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING) == 0;
     }
 
     /** The window hints of the game (Window.<init>, read in 1.21.1): OpenGL 3.2, core, forward compatible. */
@@ -162,8 +180,8 @@ public final class TestDrawing {
             RenderPipeline.files = files;
             RenderPipeline.forgetAll();
         }
-        var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.DRAW.pipeline, HazeRenderer.DRAW.residentPipeline,
-            RainRingRenderer.DRAW.pipeline, RainRingRenderer.DRAW.residentPipeline, SkyBand.pipeline(), HazeRing.pipeline(),
+        var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.RENDERER.pipeline, HazeRenderer.RENDERER.residentPipeline,
+            RainRingRenderer.RENDERER.pipeline, RainRingRenderer.RENDERER.residentPipeline, SkyBand.pipeline(), HazeRing.pipeline(),
             EndVeilRenderer.pipeline(), EndVeilRenderer.starTexturePipeline());
         for (RenderPipeline pipeline : all) {
             GameSide.compile(pipeline, Path.of("src/main/resources"), false, java.util.Set.of("Projection"));
@@ -272,9 +290,9 @@ public final class TestDrawing {
 
     private static void particles() throws Exception {
         Random random = new Random(5);
-        HazeRenderer.DRAW.reload(FILES);
-        RainRingRenderer.DRAW.reload(FILES);
-        assert HazeRenderer.DRAW.ready() && RainRingRenderer.DRAW.ready();
+        HazeRenderer.RENDERER.reload(FILES);
+        RainRingRenderer.RENDERER.reload(FILES);
+        assert HazeRenderer.RENDERER.ready() && RainRingRenderer.RENDERER.ready();
         noError("the pictures");
         RenderSystem.setShaderFogColor(0.7f, 0.6f, 0.4f, 1);
         RenderSystem.setShaderFogStart(100);
@@ -305,8 +323,8 @@ public final class TestDrawing {
                 draws[i].run();
                 RenderPipeline expected = switch (i) {
                     case 0 -> resident ? DustRenderer.RESIDENT_PIPELINE : DustRenderer.PIPELINE;
-                    case 1 -> resident ? HazeRenderer.DRAW.residentPipeline : HazeRenderer.DRAW.pipeline;
-                    default -> resident ? RainRingRenderer.DRAW.residentPipeline : RainRingRenderer.DRAW.pipeline;
+                    case 1 -> resident ? HazeRenderer.RENDERER.residentPipeline : HazeRenderer.RENDERER.pipeline;
+                    default -> resident ? RainRingRenderer.RENDERER.residentPipeline : RainRingRenderer.RENDERER.pipeline;
                 };
                 assert RenderPass.takeLastSquares() == expected : names[i] + ": wrong buffer path";
                 asBefore(names[i], false);
@@ -411,7 +429,11 @@ public final class TestDrawing {
                 Sky.choose(true, false, false);
                 double wet = 0.5 * level.getRainLevel(1) + 0.5 * level.getThunderLevel(1);
                 desert[Sky.SKY].run(time, wet, v, own);
-                same(SkyColours.sky(new Vec3(0.1, 0.2, 0.3)), own);
+                Vec3 packed = SkyColours.sky(new Vec3(0.1, 0.2, 0.3));
+                same(packed, own);
+                // The input rounds to the same RGB, but a real replacement must still take effect.
+                Vec3 precise = packed.add(packed.x < 0.5 ? 0.0001 : -0.0001, 0, 0);
+                assert SkyColours.sky(precise).equals(packed);
                 desert[Sky.CLOUDS].run(time, wet, v, own);
                 same(SkyColours.clouds(new Vec3(0.1, 0.2, 0.3)), own);
                 desert[Sky.FOG].run(time, wet, v, own);
@@ -484,10 +506,6 @@ public final class TestDrawing {
             com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION);
         builder.addVertex(0, 16, 0);
         for (int i = -180; i <= 180; i += 45) builder.addVertex(512 * (float) Math.cos(i * 0.017453292f), 16, 512 * (float) Math.sin(i * 0.017453292f));
-        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-        buffer.bind();
-        buffer.upload(builder.buildOrThrow());
-        VertexBuffer.unbind();
-        return buffer;
+        return Stars.upload(buffer -> buffer.upload(builder.buildOrThrow()));
     }
 }

@@ -11,6 +11,20 @@ import make_cloud_shaders
 import retile_end_veil
 
 
+class Workflows(unittest.TestCase):
+    def test_pinned_actions_and_manual_packaging(self):
+        for name in ("build", "release", "sonar"):
+            workflow = Path(f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            actions = [line.split("uses:", 1)[1].split()[0] for line in workflow.splitlines() if "uses:" in line]
+            self.assertTrue(actions)
+            for action in actions:
+                self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$")
+            if name != "sonar":
+                triggers = workflow.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+                self.assertEqual([line for line in triggers.splitlines() if line.startswith("  ") and not line.startswith("   ")],
+                                 ["  workflow_dispatch:"])
+
+
 class ReleaseTags(unittest.TestCase):
     commit = "a" * 40
     other = "b" * 40

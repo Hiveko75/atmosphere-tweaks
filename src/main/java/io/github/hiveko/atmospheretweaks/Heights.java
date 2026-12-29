@@ -17,7 +17,7 @@ import java.util.Arrays;
  */
 final class Heights {
     /** Blocks along a side, a power of two: a column's slot is its place modulo this. */
-    static final int SIZE = 128, COLUMNS = SIZE * SIZE;
+    static final int SIZE = 128, COLUMN_COUNT = SIZE * SIZE;
     /** Chunks along a side, and the ints of the packed map that one row of chunks fills. */
     static final int CHUNKS = SIZE / 16, BAND = SIZE * 16 / 4;
     /** Answers of {@link #top}: the chunk is not there; the column is not in the map. */
@@ -30,12 +30,12 @@ final class Heights {
     /** The map in use, for the grains. Null while there is no dust. */
     private static volatile int[] shared;
 
-    private final int[] columns = new int[COLUMNS];
+    private final int[] columns = new int[COLUMN_COUNT];
     /** For each slot of a chunk: which chunk was read and its height map as it was then. */
     private final int[] chunkX = new int[CHUNKS * CHUNKS], chunkZ = new int[CHUNKS * CHUNKS];
     private final long[][] seen = new long[CHUNKS * CHUNKS][];
     /** One byte a column for the shader: how far the first free height lies above base, 0 to 255. */
-    private final int[] packed = new int[COLUMNS / 4];
+    private final int[] packed = new int[COLUMN_COUNT / 4];
     private int base = Integer.MIN_VALUE;
     private int changed, minX, minZ;
 
@@ -54,7 +54,7 @@ final class Heights {
         int wanted = Math.floorDiv(cameraY, 32) * 32 - 96;
         if (wanted != base) {
             base = wanted;
-            for (int slot = 0; slot < COLUMNS; slot++) pack(slot, height(columns[slot]));
+            for (int slot = 0; slot < COLUMN_COUNT; slot++) pack(slot, height(columns[slot]));
             changed = 255;
         }
         int firstX = cameraX + 8 - SIZE / 2 >> 4, firstZ = cameraZ + 8 - SIZE / 2 >> 4;

@@ -54,7 +54,7 @@ public final class TestHaze {
                 Set<String> dust = GameSide.compile(DustRenderer.RESIDENT_PIPELINE, resources, zeroToOne,
                     Set.of("Fog", "Sampler2", "DustView", "DustData"));
                 assert !dust.contains("DustGrains") && !dust.contains("DustHeights") : dust;
-                for (var kind : java.util.Map.of("Haze", HazeRenderer.DRAW, "Ring", RainRingRenderer.DRAW).entrySet()) {
+                for (var kind : java.util.Map.of("Haze", HazeRenderer.RENDERER, "Ring", RainRingRenderer.RENDERER).entrySet()) {
                     String block = kind.getKey();
                     GameSide.compile(kind.getValue().pipeline, resources, zeroToOne,
                         Set.of("Fog", "Sampler0", "Sampler2", block + "View", block + "Spawns"));
@@ -72,7 +72,7 @@ public final class TestHaze {
         assert SpawnBuffer.TEXEL_BYTES == 16 && SpawnBuffer.SPAWN_TEXELS == 4;
         assert DustRenderer.BUFFER.base(0) == 0 && DustRenderer.BUFFER.base(1) == 21600 && DustRenderer.HEIGHTS_BASE == 33600
             && DustRenderer.BUFFER.texels == 34624;
-        SpawnBuffer haze = HazeRenderer.DRAW.buffer, rings = RainRingRenderer.DRAW.buffer;
+        SpawnBuffer haze = HazeRenderer.RENDERER.buffer, rings = RainRingRenderer.RENDERER.buffer;
         assert haze.base(0) == 0 && haze.base(1) == 16000 && haze.base(2) == 24000 && haze.texels == 36000;
         assert rings.base(0) == 0 && rings.texels == 12000;
         // Every graphics card the game runs on can read at least 65,536 texels from such a buffer.
@@ -151,7 +151,7 @@ public final class TestHaze {
             long puffs = 0;
             for (int tick = 0; tick < ticks; tick++) {
                 SpawnWork.Result result = new SpawnWork.Result();
-                SpawnWork.Look look = TestStorm.look(swamp, Air.CALM, tick, at, Vec3.ZERO, false, overworld, false, amount);
+                SpawnWork.Look look = TestStorm.look(swamp, Air.CALM_AIR, tick, at, Vec3.ZERO, false, overworld, false, amount);
                 assert haze.near(look);
                 haze.tick(look, result);
                 assert result.deep.count == 0 && result.haze.count == 0 : "a mist and nothing else";
@@ -170,7 +170,7 @@ public final class TestHaze {
             System.out.printf("Mist puffs a tick, particles %s: %.3f (%.3f by the rule)%n", amount, puffs / (double) ticks, expected * part);
         }
         // Other haze off: this biome is not even looked for.
-        assert !new Haze().near(TestStorm.look(swamp, Air.CALM, 0, at, Vec3.ZERO, false, new SpawnWork.HazeKinds(true, true, false), false, ParticleStatus.ALL));
+        assert !new Haze().near(TestStorm.look(swamp, Air.CALM_AIR, 0, at, Vec3.ZERO, false, new SpawnWork.HazeKinds(true, true, false), false, ParticleStatus.ALL));
 
         // The End's puffs rise by the pack's two speeds together, and a moving player finds them ahead.
         TestWorld.Level end = TestWorld.create(Biomes.THE_END, (x, y, z) -> y < 64 ? Blocks.END_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
@@ -179,7 +179,7 @@ public final class TestHaze {
         SpawnWork.Result result = new SpawnWork.Result();
         double mean = 0;
         for (int tick = 0; tick < 3000; tick++) {
-            SpawnWork.Look look = TestStorm.look(end, Air.CALM, tick, at, new Vec3(0.5, 0, 0), false, ends, false, ParticleStatus.ALL);
+            SpawnWork.Look look = TestStorm.look(end, Air.CALM_AIR, tick, at, new Vec3(0.5, 0, 0), false, ends, false, ParticleStatus.ALL);
             assert haze.near(look);
             haze.tick(look, result);
         }

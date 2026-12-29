@@ -5,12 +5,12 @@ package io.github.hiveko.atmospheretweaks;
  * ring that grows through eight pre-drawn steps. See rain_ring.vsh.
  */
 final class RainRingRenderer {
-    static final SpawnDraw DRAW = new SpawnDraw("rain rings", "rain_ring", "Ring", "atmosphere-tweaks:textures/atmosphere/rain_ring_frames.png",
+    static final SpawnDraw RENDERER = new SpawnDraw("rain rings", "rain_ring", "Ring", "atmosphere-tweaks:textures/atmosphere/rain_ring_frames.png",
         false, SpawnStore.RING_LIMIT);
 
     private RainRingRenderer() {}
 
     static void draw(Scene scene, SpawnStore.Packet packet) {
-        DRAW.draw(scene, packet, packet.rings());
+        RENDERER.draw(scene, packet, packet.rings());
     }
 }

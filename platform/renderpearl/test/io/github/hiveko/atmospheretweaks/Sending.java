@@ -74,7 +74,7 @@ final class Sending {
                     float born = store.time(result.tick);
                     store.open.add(result.open, born);
                     store.sheltered.add(result.sheltered, born);
-                    store.heights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
+                    store.updateHeights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
                 }
                 // Puffs and rings, as many as fill their rings within the test.
                 for (SpawnStore.Ring ring : new SpawnStore.Ring[]{store.deep, store.haze, store.mist, store.rings}) {
@@ -96,21 +96,21 @@ final class Sending {
                     steady += sent[0];
                     writes += sent[1];
                 }
-                HazeRenderer.DRAW.buffer.send(encoder, store, store.deep, store.haze, store.mist);
-                RainRingRenderer.DRAW.buffer.send(encoder, store, store.rings);
+                HazeRenderer.RENDERER.buffer.send(encoder, store, store.deep, store.haze, store.mist);
+                RainRingRenderer.RENDERER.buffer.send(encoder, store, store.rings);
                 same(DustRenderer.BUFFER, 0, store.open);
                 same(DustRenderer.BUFFER, 1, store.sheltered);
-                same(HazeRenderer.DRAW.buffer, 0, store.deep);
-                same(HazeRenderer.DRAW.buffer, 1, store.haze);
-                same(HazeRenderer.DRAW.buffer, 2, store.mist);
-                same(RainRingRenderer.DRAW.buffer, 0, store.rings);
+                same(HazeRenderer.RENDERER.buffer, 0, store.deep);
+                same(HazeRenderer.RENDERER.buffer, 1, store.haze);
+                same(HazeRenderer.RENDERER.buffer, 2, store.mist);
+                same(RainRingRenderer.RENDERER.buffer, 0, store.rings);
                 for (int i = 0; i < store.heights.length; i++) {
                     assert ((Card) DustRenderer.BUFFER.data()).bytes.getInt(DustRenderer.HEIGHTS_BASE * 16 + i * 4) == store.heights[i] : tick + ": height " + i;
                 }
                 long again = sent[0];
                 DustRenderer.send(encoder, store);
-                HazeRenderer.DRAW.buffer.send(encoder, store, store.deep, store.haze, store.mist);
-                RainRingRenderer.DRAW.buffer.send(encoder, store, store.rings);
+                HazeRenderer.RENDERER.buffer.send(encoder, store, store.deep, store.haze, store.mist);
+                RainRingRenderer.RENDERER.buffer.send(encoder, store, store.rings);
                 assert sent[0] == again : "a second picture of the same tick sends nothing";
             }
             assert store.version > 0 : "the flight changed the reference block";
@@ -118,8 +118,8 @@ final class Sending {
             System.out.printf("Sent to the graphics card a tick: %.1f KB in %.1f pieces (everything: %.0f KB)%n",
                 steady / 149.0 / 1024, writes / 149.0, DustRenderer.BUFFER.data().size() / 1024.0);
             DustRenderer.BUFFER.close();
-            HazeRenderer.DRAW.buffer.close();
-            RainRingRenderer.DRAW.buffer.close();
+            HazeRenderer.RENDERER.buffer.close();
+            RainRingRenderer.RENDERER.buffer.close();
             for (Card card : cards) assert card.closed;
         } finally {
             field.set(null, before);
