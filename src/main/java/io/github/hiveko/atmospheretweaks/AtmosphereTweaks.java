@@ -116,7 +116,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         settings.load();
-        LOG.info("Atmosphere Tweaks 0.1.0, dust and sandstorms {}, AsyncParticles {}", settings.sandstorm ? "on" : "off",
+        LOG.info("Atmosphere Tweaks 1.0.0, dust and sandstorms {}, AsyncParticles {}", settings.sandstorm ? "on" : "off",
             FabricLoader.getInstance().getModContainer("asyncparticles")
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("absent"));
         // The one resource pack inside the mod: Atmospherics takes its settings from resource packs only.

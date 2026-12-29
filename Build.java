@@ -30,7 +30,7 @@ public class Build {
     static String described(String text)throws IOException{
         var v=new Properties();
         try(var in=Files.newBufferedReader(Path.of("versions/26.4.properties"))){v.load(in);}
-        return text.replace("${version}","0.1.0+"+v.getProperty("minecraft_version")).replace("${minecraft_version}",v.getProperty("minecraft_version"))
+        return text.replace("${version}","1.0.0+"+v.getProperty("minecraft_version")).replace("${minecraft_version}",v.getProperty("minecraft_version"))
             .replace("${loader_min}",v.getProperty("loader_min")).replace("${java_version}",v.getProperty("java"))
             .replace("${fabric_api_min}",v.getProperty("fabric_api").split("\\+")[0]);
     }
@@ -104,7 +104,7 @@ public class Build {
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestClouds"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestWater"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestStorm"));
-        Path jar=out.resolve("atmosphere-tweaks-0.1.0+26.4.1.jar");
+        Path jar=out.resolve("atmosphere-tweaks-1.0.0+26.4.1.jar");
         try(var z=new JarOutputStream(Files.newOutputStream(jar))){
             for(Path root:List.of(classes,Path.of("src/main/resources")))try(var files=Files.walk(root)){
                 for(var path:files.filter(Files::isRegularFile).sorted().toList()){

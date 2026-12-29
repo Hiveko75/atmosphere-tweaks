@@ -299,7 +299,7 @@ The game and distributed mod do not need this library.
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS
 locations. For a custom location use `java Build.java "/path/to/ModrinthApp" "/path/to/fabric-api-0.170.0+26.4.1.jar"`.
-It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-tweaks-0.1.0+26.4.1.jar`.
+It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-tweaks-1.0.0+26.4.1.jar`.
 Only the mod's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
 
 ## Tables and shaders taken from the resource pack
