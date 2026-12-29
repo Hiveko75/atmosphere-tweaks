@@ -46,7 +46,8 @@ def main():
             with open(os.path.join(SOURCE, folder, file), encoding="utf-8") as f:
                 text = f.read()
             text = old(own.get(folder + "/" + file, text))
-            assert "gl_VertexIndex" not in text and "#include" not in text and "layout(location" not in text, file
+            if any(token in text for token in ("gl_VertexIndex", "#include", "layout(location")):
+                raise ValueError(f"Unconverted shader syntax in {file}")
             with open(os.path.join(TARGET, folder, file), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             count += 1

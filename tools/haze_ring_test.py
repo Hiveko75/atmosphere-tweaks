@@ -31,7 +31,7 @@ def read(path):
 
 
 def expand(text):
-    return INCLUDE.sub(lambda m: expand(read('assets/%s/shaders/include/%s' % m.groups())), text)
+    return INCLUDE.sub(lambda m: expand(read(f'assets/{m[1]}/shaders/include/{m[2]}')), text)
 
 
 def program(vertex, fragment):
@@ -69,11 +69,11 @@ ctx = moderngl.create_standalone_context(require=330, backend='egl')
 core = 'assets/atmosphere-tweaks/shaders/core/'
 ring, sky = program(core + 'haze_ring', 'assets/minecraft/shaders/core/position_color'), program(core + 'sky_band', core + 'sky_band')
 buffers = {name: ctx.buffer(reserve=size) for name, size in (('DynamicTransforms', 160), ('Projection', 64), ('Fog', 48))}
-for slot, (name, buffer) in enumerate(buffers.items()):
+for slot, (block_name, buffer) in enumerate(buffers.items()):
     buffer.bind_to_uniform_block(slot)
-    for p in (ring, sky):
-        if name in p:
-            p[name].binding = slot
+    for pipeline in (ring, sky):
+        if block_name in pipeline:
+            pipeline[block_name].binding = slot
 meshes = {(up, side): band(up, side) for up in (True, False) for side in (True, False)}
 disc = ctx.buffer(np.array([(0, 16, 0)] + [(512 * np.cos(np.radians(a)), 16, 512 * np.sin(np.radians(a))) for a in range(-180, 181, 45)], 'f4').tobytes())
 size = 1100
@@ -141,7 +141,9 @@ def wanted(sun, away=AWAY, orange=0.85):
     full, top = (0.0 if sun else 0.208), 0.18 + (0.469 - 0.18) * rise
     shade = 1 - ease((np.sin(up) - full) / (top - full))
     out = np.where((up > 0)[..., None], SKY + (FOG - SKY) * (shade * np.ones((H, W)))[..., None], FOG)
-    tan = lambda d: np.tan(np.radians(d))
+    def tan(degrees):
+        return np.tan(np.radians(degrees))
+
     edge = away + (TOP - away) * high if sun else TOP
     middle, bottom = tan(desert['middle']), tan(desert['bottom'])
     a = np.where(np.tan(up) < middle, rows((np.tan(up) - bottom) / (middle - bottom)), rows((edge - np.degrees(up)) / (edge - desert['middle'])))
@@ -149,43 +151,48 @@ def wanted(sun, away=AWAY, orange=0.85):
     return out + (ORANGE - out) * (a * desert['strength'] * orange * share(along if sun else 0 * along, 1.25))[..., None]
 
 
-failed = False
+def main():
+    failed = False
 
 
-def check(good, text):
-    global failed
-    failed |= not good
-    print('ok  ' if good else 'FAIL', text)
+    def check(good, text):
+        nonlocal failed
+        failed |= not good
+        print('ok  ' if good else 'FAIL', text)
 
 
-dusk, dawn = drawn(-1), drawn(1)
-for name, picture, sun in (('sunset', dusk, -1), ('sunrise', dawn, 1)):
-    off = np.abs(picture - wanted(sun))
-    # The steepest edge changes by 36 of 255 a degree, and a pixel of the pictures is a tenth of a degree or two.
-    check(np.nanmax(off) < 0.02 and np.nanmean(off) < 0.002,
-          f'{name}: against the calculation at most {np.nanmax(off) * 255:.1f} of 255 off, {np.nanmean(off) * 255:.2f} on average')
-check(np.nanmax(np.abs(np.roll(dusk, 180, 1) - dawn)) < 0.03, 'sunrise is the sunset turned round')
-steps = np.abs(np.diff(np.concatenate([dusk, dusk[:, :1]], 1), axis=1))
-check(np.nanmax(steps) < 0.05, f'no seam: from one degree to the next at most {np.nanmax(steps) * 255:.1f} of 255')
-tops = {}
-for name, x in (('west', 270), ('northwest', 315), ('north', 0), ('northeast', 45), ('east', 90), ('south', 180)):
-    column = dusk[:, x]
-    row = int(np.argmax(np.abs(column - SKY).max(-1) > 0.02))
-    tops[name] = HIGH - row / H * (HIGH - LOW)
-print('    height where the colour begins (just below the top edge):', {k: round(float(v)) for k, v in tops.items()})
-check(tops['west'] > tops['northwest'] > tops['north'] > tops['northeast'] > tops['east'] and abs(tops['north'] - tops['south']) < 1.5,
-      'the height sinks evenly from the sun to the other side')
-red = dusk[int((HIGH + 1) / (HIGH - LOW) * H)]      # just below the horizon, where the ring is solid on all sides
-check((np.diff(red[90:271, 1]) > -0.004).all(), 'the colour goes from red to orange without a turn back')
-check(np.nanmax(np.abs(drawn(0, TOP, 0) - wanted(0, TOP, 0))) < 0.02, 'without a direction the same height on all sides')
-up = np.radians(HIGH - (np.arange(H) + 0.5) / H * (HIGH - LOW))
-light = dusk @ np.array([0.299, 0.587, 0.114]) * 255
-dips = {}
-for name, x in (('west', 270), ('northwest', 315), ('north', 0), ('northeast', 45), ('east', 90)):
-    column = light[(up > 0) & ~np.isnan(light[:, x]), x][::-1]      # from the horizon up
-    dips[name] = round(float((np.maximum.accumulate(column) - column).max()), 1)
-check(max(dips.values()) < 5, f'from the horizon up it only gets lighter, but for at most {max(dips.values())} of 255: no dark strip {dips}')
-if len(sys.argv) > 2:
-    from PIL import Image
-    Image.fromarray((np.clip(np.nan_to_num(np.roll(dusk, 180, 1)), 0, 1) * 255 + 0.5).astype('u1')).resize((W * 4, H * 2)).save(sys.argv[2])
-sys.exit(failed)
+    dusk, dawn = drawn(-1), drawn(1)
+    for name, picture, sun in (('sunset', dusk, -1), ('sunrise', dawn, 1)):
+        off = np.abs(picture - wanted(sun))
+        # The steepest edge changes by 36 of 255 a degree, and a pixel of the pictures is a tenth of a degree or two.
+        check(np.nanmax(off) < 0.02 and np.nanmean(off) < 0.002,
+              f'{name}: against the calculation at most {np.nanmax(off) * 255:.1f} of 255 off, {np.nanmean(off) * 255:.2f} on average')
+    check(np.nanmax(np.abs(np.roll(dusk, 180, 1) - dawn)) < 0.03, 'sunrise is the sunset turned round')
+    steps = np.abs(np.diff(np.concatenate([dusk, dusk[:, :1]], 1), axis=1))
+    check(np.nanmax(steps) < 0.05, f'no seam: from one degree to the next at most {np.nanmax(steps) * 255:.1f} of 255')
+    tops = {}
+    for name, x in (('west', 270), ('northwest', 315), ('north', 0), ('northeast', 45), ('east', 90), ('south', 180)):
+        column = dusk[:, x]
+        row = int(np.argmax(np.abs(column - SKY).max(-1) > 0.02))
+        tops[name] = HIGH - row / H * (HIGH - LOW)
+    print('    height where the colour begins (just below the top edge):', {k: round(float(v)) for k, v in tops.items()})
+    check(tops['west'] > tops['northwest'] > tops['north'] > tops['northeast'] > tops['east'] and abs(tops['north'] - tops['south']) < 1.5,
+          'the height sinks evenly from the sun to the other side')
+    red = dusk[int((HIGH + 1) / (HIGH - LOW) * H)]      # just below the horizon, where the ring is solid on all sides
+    check((np.diff(red[90:271, 1]) > -0.004).all(), 'the colour goes from red to orange without a turn back')
+    check(np.nanmax(np.abs(drawn(0, TOP, 0) - wanted(0, TOP, 0))) < 0.02, 'without a direction the same height on all sides')
+    up = np.radians(HIGH - (np.arange(H) + 0.5) / H * (HIGH - LOW))
+    light = dusk @ np.array([0.299, 0.587, 0.114]) * 255
+    dips = {}
+    for name, x in (('west', 270), ('northwest', 315), ('north', 0), ('northeast', 45), ('east', 90)):
+        column = light[(up > 0) & ~np.isnan(light[:, x]), x][::-1]      # from the horizon up
+        dips[name] = round(float((np.maximum.accumulate(column) - column).max()), 1)
+    check(max(dips.values()) < 5, f'from the horizon up it only gets lighter, but for at most {max(dips.values())} of 255: no dark strip {dips}')
+    if len(sys.argv) > 2:
+        from PIL import Image
+        Image.fromarray((np.clip(np.nan_to_num(np.roll(dusk, 180, 1)), 0, 1) * 255 + 0.5).astype('u1')).resize((W * 4, H * 2)).save(sys.argv[2])
+    sys.exit(failed)
+
+
+if __name__ == "__main__":
+    main()

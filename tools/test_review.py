@@ -33,7 +33,7 @@ class ReleaseTags(unittest.TestCase):
     def check_remote(self, output):
         with patch("subprocess.check_output", return_value=output) as query:
             check_release_tag.check("v1.0.0", self.commit)
-            query.assert_called_once_with(["git", "ls-remote", "origin", self.ref, self.ref + "^{}"], text=True)
+            query.assert_called_once_with([check_release_tag.git_executable(), "ls-remote", "origin", self.ref, self.ref + "^{}"], text=True)
 
     def test_new_and_existing(self):
         self.check_remote("")
@@ -44,9 +44,9 @@ class ReleaseTags(unittest.TestCase):
         for output in (f"{self.other}\t{self.ref}\n", f"{self.commit}\t{self.ref}\n{self.other}\t{self.ref}^{{}}\n"):
             with self.assertRaises(ValueError):
                 self.check_remote(output)
-        with patch("subprocess.check_output", side_effect=subprocess.CalledProcessError(1, "git")):
-            with self.assertRaises(subprocess.CalledProcessError):
-                check_release_tag.check("v1.0.0", self.commit)
+        with patch("subprocess.check_output", side_effect=subprocess.CalledProcessError(1, "git")), \
+                self.assertRaises(subprocess.CalledProcessError):
+            check_release_tag.check("v1.0.0", self.commit)
 
     def test_invalid_input_never_reaches_remote(self):
         with patch("subprocess.check_output") as query:

@@ -10,21 +10,18 @@ per block of distance squared, cap), the share it keeps, its size, colour, numbe
 starts above its block, and compares each with the table in the Java source. It also compares the limits and
 lifetime of the four haze particles. It only reads; nothing is written.
 """
-import importlib.util, json, os, re, sys
+from test_support import require
+import json, os, re, sys
+from pathlib import Path
+from tool_inputs import pack_plan
 
 FORMAT = 104
 NUMBER = r"([0-9.eE+-]+)"
 
 
 def plan(pack):
-    spec = importlib.util.spec_from_file_location("make_packs", os.path.join(pack, "tools", "make_packs.py"))
-    make_packs = importlib.util.module_from_spec(spec)
-    argv, sys.argv = sys.argv, [sys.argv[0]]
-    sys.dont_write_bytecode = True
-    spec.loader.exec_module(make_packs)
-    files, overlays = make_packs.resource_plan()
-    sys.argv = argv
-    live = {directory for directory, first, last, setting in overlays if first <= FORMAT <= last}
+    _, files, overlays = pack_plan(pack)
+    live = {directory for directory, first, last, _ in overlays if first <= FORMAT <= last}
     return {path: data for path, data in files.items() if path.split("/")[0] in live}
 
 
@@ -41,18 +38,18 @@ def emitters(files):
 def read(emitter):
     count = emitter["count"]
     chance = float(emitter["chance"])
-    head = re.match(r"r\.rand\(\) \* %s < \(" % NUMBER, count)
-    assert head and float(head.group(1)) == chance, count[:60]
-    rate = re.search(r"\? (?:%s \* )?min\(%s, %s \+ %s \* \(\(o\.x\(\) - p\.x\(\)\)" % (NUMBER, NUMBER, NUMBER, NUMBER), count)
-    assert rate, count
-    assert "* min(2.5, 1 + 2 * max(0, p.speed() - 0.08))" in count, count
+    head = re.match(fr"r\.rand\(\) \* {NUMBER} < \(", count)
+    require(head and float(head.group(1)) == chance, count[:60])
+    rate = re.search(fr"\? (?:{NUMBER} \* )?min\({NUMBER}, {NUMBER} \+ {NUMBER} \* \(\(o\.x\(\) - p\.x\(\)\)", count)
+    require(rate, count)
+    require("* min(2.5, 1 + 2 * max(0, p.speed() - 0.08))" in count, count)
     # The share kept is written in front of the rate (the End) or behind the whole condition (the Nether).
-    behind = re.search(r": 0\) \* %s \? 1 : 0$" % NUMBER, count)
-    assert not (rate.group(1) and behind), count
+    behind = re.search(fr": 0\) \* {NUMBER} \? 1 : 0$", count)
+    require(not (rate.group(1) and behind), count)
     keep = float(rate.group(1)) if rate.group(1) else float(behind.group(1)) if behind else 1.0
     # The Nether: none from height 160, half from 126.
     roof = "o.y() < 160 ?" in count and "* (o.y() < 126 ? 1 : 0.5)" in count
-    assert roof or "o.y()" not in count, count
+    require(roof or "o.y()" not in count, count)
     lift = re.match(NUMBER, emitter["y"])
     return {
         "chance": chance, "cap": float(rate.group(2)), "start": float(rate.group(3)), "perBlock": float(rate.group(4)),
@@ -66,31 +63,84 @@ def read(emitter):
 
 
 def java_table():
-    text = open("src/main/java/io/github/hiveko/atmospheretweaks/Haze.java", encoding="utf-8").read()
+    text = Path("src/main/java/io/github/hiveko/atmospheretweaks/Haze.java").read_text(encoding="utf-8")
     rows = {}
     for match in re.finditer(r"^\s+([A-Z_]+)\((\d+), Where\.(\w+), ([^)]*)\)[,;]", text, re.M):
         name, number, where, rest = match.groups()
         values = [float(v.strip().rstrip("f")) for v in rest.split(",")]
         rows[name] = {"number": int(number), "where": where, "chance": values[0], "start": values[1], "perBlock": values[2],
                       "cap": values[3], "keep": values[4], "size": values[5], "colour": tuple(values[6:9])}
-    store = open("src/main/java/io/github/hiveko/atmospheretweaks/SpawnStore.java", encoding="utf-8").read()
+    store = Path("src/main/java/io/github/hiveko/atmospheretweaks/SpawnStore.java").read_text(encoding="utf-8")
     limits = {name: int(value) for name, value in re.findall(r"\b(\w+_LIMIT) = (\d+)[,;]", store)}
     # A puff's speed: the emitter's and the particle's, added. The mod writes the sums down.
     limits["RISE"] = {"MIST": 0.0, "OTHER": float(re.search(r"kind\.where == Where\.MIST \? 0 : ([0-9.]+), drift\(\)", text).group(1))}
     limits["DRIFT"] = re.search(r"return (\(random\.nextDouble\(\).*?);", text).group(1)
     limits["LIFE"] = int(re.search(r"static final float LIFE = (\d+);", text).group(1))
     # The roof rule as the mod has it, for the hazes of the Nether only.
-    assert "if (where == Where.NETHER) rate *= y >= 160 ? 0 : y >= 126 ? 0.5 : 1;" in text
+    require("if (where == Where.NETHER) rate *= y >= 160 ? 0 : y >= 126 ? 0.5 : 1;" in text, '"if (where == Where.NETHER) rate *= y >= 160 ? 0 : y >= 126 ? 0.5 : 1;" in text')
     return rows, limits, text
 
 
 def java_lifts(text):
-    match = re.search(r"double\s+lift\(\)\s*\{\s*return\s+where == Where.END \? %s : where == Where.MIST \? %s : %s;"
-                      % (NUMBER, NUMBER, NUMBER), text)
+    match = re.search(fr"double\s+lift\(\)\s*\{{\s*return\s+where == Where.END \? {NUMBER} : where == Where.MIST \? {NUMBER} : {NUMBER};", text)
     if not match:
         raise ValueError("Cannot identify the lift calculation in Haze.Kind")
     end, mist, other = map(float, match.groups())
     return {"END": end, "MIST": mist, "HAZE": other, "NETHER": other}
+
+
+def initializer(files, kind):
+    suffix = f"/custom_particles/{kind}.json"
+    for path, data in files.items():
+        if path.endswith(suffix):
+            return json.loads(data)["initializer"]
+    raise ValueError(f"Missing particle definition {suffix}")
+
+
+def compare_row(name, row, e, lifts, problems):
+    compared = 0
+    for key in ("chance", "start", "perBlock", "cap", "keep"):
+        compared += 1
+        if abs(row[key] - e[key]) > 1e-12:
+            problems.append(f"{name} {key}: pack {e[key]}, mod {row[key]}")
+    compared += 1
+    if e["roof"] != (row["where"] == "NETHER"):
+        problems.append(f"{name}: the Nether's roof rule is {'in' if e['roof'] else 'not in'} the pack's emitter")
+    compared += 1
+    if lifts[row["where"]] != e["lift"]:
+        problems.append(f"{name} starts {e['lift']} above its block in the pack, {lifts[row['where']]} in the mod")
+    if e["size"] is not None:
+        compared += 1
+        if abs(row["size"] - e["size"]) > 1e-4:
+            problems.append(f"{name} size: pack {e['size']}, mod {row['size']}")
+    if e["colour"] is not None:
+        compared += 1
+        if any(abs(a - b) > 1e-6 for a, b in zip(row["colour"], e["colour"])):
+            problems.append(f"{name} colour: pack {e['colour']}, mod {row['colour']}")
+    if e["number"] is not None:
+        compared += 1
+        if row["number"] != e["number"]:
+            problems.append(f"{name} number: pack {e['number']}, mod {row['number']}")
+    return compared
+
+
+def compare_particle(name, row, e, files, limits, problems):
+    compared = 0
+    kind = e["particle"].split(":")[1]
+    particle = initializer(files, kind)
+    rise = e["rise"] + float(particle["dy"])
+    mod_rise = limits["RISE"]["MIST" if row["where"] == "MIST" else "OTHER"]
+    compared += 2
+    if abs(rise - mod_rise) > 1e-9:
+        problems.append(f"{name} rise: pack {rise}, mod {mod_rise}")
+    if (e["drift"], particle["dx"], particle["dz"], limits["DRIFT"]) != (("r.rand(0, 0.000133)",) * 2, "(r.rand() / 75 + 0.00033) * 0.1",
+            "(r.rand() / 75 + 0.00033) * 0.1", "(random.nextDouble() / 75 + 0.00033) * 0.1 + between(0, 0.000133)"):
+        problems.append(f"{name} drift: pack {e['drift']} and {particle['dx']}, mod {limits['DRIFT']}")
+    want = {"nether_haze": "NETHER", "end_haze": "END", "overworld_haze": "HAZE", "overworld_mist": "MIST"}[kind]
+    compared += 1
+    if row["where"] != want:
+        problems.append(f"{name}: the pack's particle is {kind}, the mod's kind is {row['where']}")
+    return compared
 
 
 def main():
@@ -109,42 +159,8 @@ def main():
                 problems.append(f"{path}: no row {name} in Haze.Kind")
                 continue
             seen.add(name)
-            for key in ("chance", "start", "perBlock", "cap", "keep"):
-                compared += 1
-                if abs(row[key] - e[key]) > 1e-12:
-                    problems.append(f"{name} {key}: pack {e[key]}, mod {row[key]}")
-            compared += 1
-            if e["roof"] != (row["where"] == "NETHER"):
-                problems.append(f"{name}: the Nether's roof rule is {'in' if e['roof'] else 'not in'} the pack's emitter")
-            compared += 1
-            if lifts[row["where"]] != e["lift"]:
-                problems.append(f"{name} starts {e['lift']} above its block in the pack, {lifts[row['where']]} in the mod")
-            if e["size"] is not None:
-                compared += 1
-                if abs(row["size"] - e["size"]) > 1e-4:
-                    problems.append(f"{name} size: pack {e['size']}, mod {row['size']}")
-            if e["colour"] is not None:
-                compared += 1
-                if any(abs(a - b) > 1e-6 for a, b in zip(row["colour"], e["colour"])):
-                    problems.append(f"{name} colour: pack {e['colour']}, mod {row['colour']}")
-            if e["number"] is not None:
-                compared += 1
-                if row["number"] != e["number"]:
-                    problems.append(f"{name} number: pack {e['number']}, mod {row['number']}")
-            kind = e["particle"].split(":")[1]
-            particle = next(json.loads(data) for p, data in files.items() if p.endswith(f"/custom_particles/{kind}.json"))["initializer"]
-            rise = e["rise"] + float(particle["dy"])
-            mod_rise = limits["RISE"]["MIST" if row["where"] == "MIST" else "OTHER"]
-            compared += 2
-            if abs(rise - mod_rise) > 1e-9:
-                problems.append(f"{name} rise: pack {rise}, mod {mod_rise}")
-            if (e["drift"], particle["dx"], particle["dz"], limits["DRIFT"]) != (("r.rand(0, 0.000133)",) * 2, "(r.rand() / 75 + 0.00033) * 0.1",
-                    "(r.rand() / 75 + 0.00033) * 0.1", "(random.nextDouble() / 75 + 0.00033) * 0.1 + between(0, 0.000133)"):
-                problems.append(f"{name} drift: pack {e['drift']} and {particle['dx']}, mod {limits['DRIFT']}")
-            want = {"nether_haze": "NETHER", "end_haze": "END", "overworld_haze": "HAZE", "overworld_mist": "MIST"}[kind]
-            compared += 1
-            if row["where"] != want:
-                problems.append(f"{name}: the pack's particle is {kind}, the mod's kind is {row['where']}")
+            compared += compare_row(name, row, e, lifts, problems)
+            compared += compare_particle(name, row, e, files, limits, problems)
     for name in rows:
         if name not in seen:
             problems.append(f"{name} is in Haze.Kind but no emitter of the pack names it")

@@ -13,49 +13,82 @@ Three tables: "sky" (Sky, fog and colours on), "sky_plain_clouds" (the same whil
 on the clouds is on: the cloud colour then carries no rain number) and "cloud_rain" (only the light on the clouds
 is on: just the rain number in the cloud colour).
 """
-import ast, importlib.util, json, os, random, re, sys
+import ast
+import json
+import math
+import operator
+import random
+import re
+import sys
+from functools import lru_cache
+from tool_inputs import pack_plan
 
 FORMAT = 104
 ATTRIBUTES = ["sky_color", "fog_color", "fog_start_distance", "fog_end_distance", "star_brightness",
               "sunrise_sunset_color", "cloud_color"]
 COLOURS = {"sky_color", "fog_color", "sunrise_sunset_color", "cloud_color"}
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Mod: "%"}
-CALLS = {"lerpColor": 3, "lerp": 3, "smoothstep": 3, "min": 2, "max": 2, "clamp": 3, "withAlpha": 2, "alpha": 1}
+CALLS = {"lerpColor": 3, "lerp": 3, "smoothstep": 3, "min": 2, "max": 2, "clamp": 3, "withAlpha": 2, "alpha": 1, "timesColor": 2}
 
 
 def python_form(text):
     return re.sub(r"0x([0-9A-Fa-f]{6})\b", r"C(0x\1)", text)
 
 
+def game_field(node, field):
+    return (isinstance(node, ast.Attribute) and node.attr == field
+            and isinstance(node.value, ast.Name) and node.value.id == "g")
+
+
+def call_parts(node):
+    if node.keywords:
+        raise ValueError("Formula calls take positional arguments only")
+    if game_field(node.func, "dayTime") and not node.args:
+        return "time", ()
+    if isinstance(node.func, ast.Name):
+        name = node.func.id
+        if name == "C" and len(node.args) == 1:
+            colour = node.args[0]
+            if isinstance(colour, ast.Constant) and type(colour.value) is int and 0 <= colour.value <= 0xffffff:
+                return f"#{colour.value:06X}", ()
+        if CALLS.get(name) == len(node.args):
+            return name, node.args
+    raise ValueError("Unknown sky function or incorrect argument count")
+
+
+def parts(node):
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        if not math.isfinite(node.value):
+            raise ValueError("Non-finite sky constant")
+        return float(node.value), ()
+    if isinstance(node, ast.Name) and node.id == "v":
+        return "v", ()
+    if game_field(node, "rain"):
+        return "rain", ()
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return "neg", (node.operand,)
+    if isinstance(node, ast.BinOp) and type(node.op) in OPS:
+        return OPS[type(node.op)], (node.left, node.right)
+    if isinstance(node, ast.Call):
+        return call_parts(node)
+    raise ValueError(f"Unknown sky expression: {ast.dump(node)[:160]}")
+
+
+@lru_cache(maxsize=256)
+def formula(text):
+    return ast.parse(python_form(text), mode="eval").body
+
+
 def steps(text):
     out = []
 
-    def walk(n):
-        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-            out.append(float(n.value))
-        elif isinstance(n, ast.Name) and n.id == "v":
-            out.append("v")
-        elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "g" and n.attr == "rain":
-            out.append("rain")
-        elif isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
-            walk(n.operand)
-            out.append("neg")
-        elif isinstance(n, ast.BinOp) and type(n.op) in OPS:
-            walk(n.left)
-            walk(n.right)
-            out.append(OPS[type(n.op)])
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "dayTime" and not n.args:
-            out.append("time")
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "C":
-            out.append("#%06X" % n.args[0].value)
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in CALLS and len(n.args) == CALLS[n.func.id]:
-            for a in n.args:
-                walk(a)
-            out.append(n.func.id)
-        else:
-            raise SystemExit("make_sky_table.py: a formula has a part this tool does not know: " + ast.dump(n)[:200] + " in " + text[:120])
+    def walk(node):
+        token, children = parts(node)
+        for child in children:
+            walk(child)
+        out.append(token)
 
-    walk(ast.parse(python_form(text), mode="eval").body)
+    walk(formula(text))
     return out
 
 
@@ -102,33 +135,41 @@ def timesColor(a, b):
     return [x * y for x, y in zip(a, b)]
 
 
-class G:
-    def __init__(self, time, rain):
-        self.time, self.rain = time, rain
-
-    def dayTime(self):
-        return self.time
+FUNCTIONS = {"lerpColor": lerpColor, "lerp": lerp, "smoothstep": smoothstep, "min": min,
+             "max": max, "clamp": clamp, "withAlpha": withAlpha, "alpha": alpha, "timesColor": timesColor}
+ARITHMETIC = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv,
+              "%": operator.mod, "neg": operator.neg}
 
 
 def expected(text, time, rain, v):
-    return eval(python_form(text), {"C": C, "lerpColor": lerpColor, "lerp": lerp, "smoothstep": smoothstep, "min": min,
-                                    "max": max, "clamp": clamp, "withAlpha": withAlpha, "alpha": alpha, "timesColor": timesColor,
-                                    "g": G(time, rain), "v": v, "__builtins__": {}})
+    """Interpret the source tree independently of the emitted postfix program."""
+    variables = {"time": time, "rain": rain, "v": v}
+
+    def value(node):
+        token, children = parts(node)
+        if isinstance(token, float):
+            return token
+        if token.startswith("#"):
+            return C(int(token[1:], 16))
+        if token in variables:
+            return variables[token]
+        args = [value(child) for child in children]
+        if token in ARITHMETIC:
+            if any(type(arg) not in (int, float) for arg in args):
+                raise ValueError("Arithmetic requires scalar operands")
+            return ARITHMETIC[token](*args)
+        return FUNCTIONS[token](*args)
+
+    return value(formula(text))
 
 
-def main():
-    pack = sys.argv[1]
-    spec = importlib.util.spec_from_file_location("make_packs", os.path.join(pack, "tools", "make_packs.py"))
-    make_packs = importlib.util.module_from_spec(spec)
-    argv, sys.argv = sys.argv, [sys.argv[0]]
-    spec.loader.exec_module(make_packs)
-    files, overlays = make_packs.resource_plan()
-    sys.argv = argv
+def biome_tables(pack):
+    make_packs, files, overlays = pack_plan(pack)
     prefix = "assets/minecraft/polytone/biome_modifiers/"
 
     def biome_files(names):
         found = {}
-        for directory, first, last, setting in overlays:     # later overlays win
+        for directory, first, last, _ in overlays:     # later overlays win
             if directory in names and first <= FORMAT <= last:
                 for path, data in files.items():
                     if path.startswith(directory + "/" + prefix):
@@ -146,16 +187,57 @@ def main():
     # The light on the clouds still reads the rain from the pack's formula, which goes into the table as "cloud_light".
     FAINT = ("desert", "badlands", "eroded_badlands")
     if set(FAINT) != set(make_packs.CLEAR_SKY_BIOMES):
-        raise SystemExit("make_sky_table.py: the pack has faint clouds in other biomes: %s" % sorted(make_packs.CLEAR_SKY_BIOMES))
+        raise SystemExit(f"make_sky_table.py: the pack has faint clouds in other biomes: {sorted(make_packs.CLEAR_SKY_BIOMES)}")
     pack_own = {}
     for biomes in (fog, rain_only):
         pack_own[id(biomes)] = {name: biomes[name] for name in FAINT}
         for name in FAINT:
             text = json.dumps(biomes[name])
             if text.count(make_packs.CLOUD_CODE_DRY) != 1:
-                raise SystemExit("make_sky_table.py: %s does not have the number for faint clouds once" % name)
+                raise SystemExit(f"make_sky_table.py: {name} does not have the number for faint clouds once")
             biomes[name] = json.loads(text.replace(make_packs.CLOUD_CODE_DRY, "19"))
 
+    return fog, plain, rain_only, pack_own
+
+
+def attributes(name, biome):
+    modifiers = biome.get("attributes_modifiers", {})
+    unknown = set(biome) - {"attributes_modifiers"} | set(modifiers) - {"base", "post_process"}
+    if unknown:
+        raise SystemExit(f"make_sky_table.py: {name} has parts this tool does not know: {sorted(unknown)}")
+    post = modifiers.get("post_process", {})
+    base = modifiers.get("base", {})
+    for key in list(post) + list(base):
+        if not key.startswith("minecraft:visual/") or key[17:] not in ATTRIBUTES:
+            raise SystemExit(f"make_sky_table.py: {name} sets {key}, which this tool does not know")
+    return post, base
+
+
+def compile_biome(name, biome, program):
+    post, base = attributes(name, biome)
+    entry = {}
+    for attribute in ATTRIBUTES:
+        key = "minecraft:visual/" + attribute
+        if key in post and isinstance(post[key], dict):
+            # {"modifier": "multiply", "argument": formula}: the value so far times the formula's colour
+            if set(post[key]) != {"modifier", "argument"} or post[key]["modifier"] != "multiply" or attribute not in COLOURS:
+                raise SystemExit(f"make_sky_table.py: {name} has a modifier this tool does not know: {post[key]}")
+            entry[attribute] = program(["v"] + steps(post[key]["argument"]) + ["timesColor"],
+                                       f"timesColor(v, {post[key]['argument']})")
+        elif key in post:
+            entry[attribute] = program(steps(post[key]), post[key])
+        elif key in base and attribute != "sky_color":
+            # A biome's own value that no formula replaces. The game changes none of these afterwards in
+            # the Nether and the End, so the mod sets them as the final value.
+            entry[attribute] = program(constant(base[key]), None)
+        # A base sky colour under a sky colour formula has no effect: the formula does not read it.
+        elif key in base and key not in post:
+            raise SystemExit(f"make_sky_table.py: {name} has a base sky colour without a formula")
+    return entry
+
+
+def compile_tables(pack):
+    fog, plain, rain_only, pack_own = biome_tables(pack)
     programs, index, sources = [], {}, []
 
     def program(code, source):
@@ -171,43 +253,16 @@ def main():
         if id(biomes) in pack_own:
             out = {name: {"cloud_light": entry["cloud_color"]} for name, entry in table(pack_own.pop(id(biomes))).items()}
         for name in sorted(biomes):
-            modifiers = biomes[name].get("attributes_modifiers", {})
-            unknown = set(biomes[name]) - {"attributes_modifiers"} | set(modifiers) - {"base", "post_process"}
-            if unknown:
-                raise SystemExit("make_sky_table.py: %s has parts this tool does not know: %s" % (name, sorted(unknown)))
-            post = modifiers.get("post_process", {})
-            base = modifiers.get("base", {})
-            entry = {}
-            for key in list(post) + list(base):
-                if not key.startswith("minecraft:visual/") or key[17:] not in ATTRIBUTES:
-                    raise SystemExit("make_sky_table.py: %s sets %s, which this tool does not know" % (name, key))
-            for attribute in ATTRIBUTES:
-                key = "minecraft:visual/" + attribute
-                if key in post and isinstance(post[key], dict):
-                    # {"modifier": "multiply", "argument": formula}: the value so far times the formula's colour
-                    if set(post[key]) != {"modifier", "argument"} or post[key]["modifier"] != "multiply" or attribute not in COLOURS:
-                        raise SystemExit("make_sky_table.py: %s has a modifier this tool does not know: %s" % (name, post[key]))
-                    entry[attribute] = program(["v"] + steps(post[key]["argument"]) + ["timesColor"],
-                                               "timesColor(v, %s)" % post[key]["argument"])
-                elif key in post:
-                    entry[attribute] = program(steps(post[key]), post[key])
-                elif key in base and attribute != "sky_color":
-                    # A biome's own value that no formula replaces. The game changes none of these afterwards in
-                    # the Nether and the End, so the mod sets them as the final value.
-                    entry[attribute] = program(constant(base[key]), None)
-                # A base sky colour under a sky colour formula has no effect: the formula does not read it.
-                elif key in base and key not in post:
-                    raise SystemExit("make_sky_table.py: %s has a base sky colour without a formula" % name)
+            entry = compile_biome(name, biomes[name], program)
             out["minecraft:" + name] = {**entry, **out.get("minecraft:" + name, {})}
         return out
 
     tables = {"sky": table(fog), "sky_plain_clouds": table(plain), "cloud_rain": table(rain_only)}
     doc = {"attributes": ATTRIBUTES, "programs": programs, "tables": tables}
-    target = "src/main/resources/assets/atmosphere-tweaks/atmosphere/sky.json"
-    with open(target, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(doc, f, separators=(",", ":"))
-        f.write("\n")
+    return doc, sources
 
+
+def examples(tables, sources):
     rng = random.Random(7)
     cases = []
     for i, source in enumerate(sources):
@@ -221,10 +276,23 @@ def main():
                 cases.append([i, time, rain, v, value])
     rng.shuffle(cases)
     cases = cases[:1500]
+    return cases
+
+
+def main():
+    doc, sources = compile_tables(sys.argv[1])
+    tables = doc["tables"]
+    cases = examples(tables, sources)
+    target = "src/main/resources/assets/atmosphere-tweaks/atmosphere/sky.json"
+    with open(target, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, separators=(",", ":"))
+        f.write("\n")
+
     with open("src/test/resources/sky_expected.json", "w", encoding="utf-8", newline="\n") as f:
         json.dump(cases, f, separators=(",", ":"))
         f.write("\n")
-    print("%d programs, tables: %s, %d expected values" % (len(programs), {k: len(v) for k, v in tables.items()}, len(cases)))
+    counts = {key: len(rows) for key, rows in tables.items()}
+    print(f"{len(doc['programs'])} programs, tables: {counts}, {len(cases)} expected values")
 
 
 if __name__ == "__main__":

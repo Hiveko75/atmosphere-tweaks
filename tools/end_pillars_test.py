@@ -12,6 +12,7 @@ Draws the four side faces of the sky cube (the whole horizon) with the shader th
 With --picture, a preview is saved (needs Pillow): the horizon with the pack's pillars on top, then the mod's at
 the start, after 2.5 minutes and after 5 minutes.
 """
+from test_support import require
 import argparse
 from pathlib import Path
 import re
@@ -94,10 +95,10 @@ def main():
         return np.concatenate(faces, 1)
 
     start = horizon(mod, 0.0)
-    assert start.max() > 40, "the sky came out blank"
+    require(start.max() > 40, "the sky came out blank")
     end = horizon(mod, 0.99999)
     loop = np.abs(end - start)
-    assert loop.max() <= 6 and loop.mean() < 0.2, f"the sky does not close: up to {loop.max()} levels, {loop.mean():.2f} on average"
+    require(loop.max() <= 6 and loop.mean() < 0.2, f"the sky does not close: up to {loop.max()} levels, {loop.mean():.2f} on average")
     # The angle jumps in the middle of the third face (looking towards -z).
     seam = 2 * SIZE + SIZE // 2
     worst = 0.0
@@ -107,10 +108,10 @@ def main():
         across = np.abs(picture[low, seam] - picture[low, seam - 1]).mean()
         beside = np.abs(picture[low, seam + 9] - picture[low, seam + 8]).mean()
         worst = max(worst, across - beside)
-        assert across < beside + 1.0, f"a step at the seam at {phase}: {across:.2f} levels against {beside:.2f} beside it"
+        require(across < beside + 1.0, f"a step at the seam at {phase}: {across:.2f} levels against {beside:.2f} beside it")
     quarter = horizon(mod, 0.25)
     moved = np.abs(quarter - start)[SIZE // 4:SIZE // 2].mean()
-    assert moved > 1.0, f"the pillars hardly move: {moved:.2f} levels between the start and a quarter of the way"
+    require(moved > 1.0, f"the pillars hardly move: {moved:.2f} levels between the start and a quarter of the way")
     print(f"closes to within {loop.max():.0f} levels ({loop.mean():.3f} on average); "
           f"seam at most {worst:.2f} levels above its neighbours; moved {moved:.1f} levels after a quarter")
     if args.picture:

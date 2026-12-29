@@ -22,6 +22,7 @@ And for the shader's flash function by itself, with the sky in front of the flas
 With --picture, a preview is saved (needs Pillow): per flash a row of no flash, half strength, full strength,
 and the game's way (its flash picture added on top) for comparison.
 """
+from test_support import require
 import argparse
 import math
 from pathlib import Path
@@ -115,31 +116,32 @@ def main():
 
     ray = rays()
     plain = draw((0, 0, 0))
-    assert plain.max() > 40, "the sky came out blank"
-    assert np.array_equal(plain, draw((0.0, 0.0, 0.0)))
+    require(plain.max() > 40, "the sky came out blank")
+    require(np.array_equal(plain, draw((0.0, 0.0, 0.0))), 'np.array_equal(plain, draw((0.0, 0.0, 0.0)))')
     checks = 0
     preview = []
     for name, x_angle, y_angle in FLASHES:
         towards = direction(x_angle, y_angle)
         angle = np.degrees(np.arccos(np.clip(ray @ towards, -1, 1)))
-        assert angle.min() < 2, f"{name}: the flash is not on the face drawn"
+        require(angle.min() < 2, f"{name}: the flash is not on the face drawn")
         full = draw(tuple(towards))
         half = draw(tuple(0.5 * towards))
         added = full - plain
-        assert added.min() >= 0, f"{name}: a flash took light away ({added.min()})"
-        assert (half - plain).min() >= 0 and (full - half).min() >= 0, f"{name}: more flash, less light"
+        require(added.min() >= 0, f"{name}: a flash took light away ({added.min()})")
+        require((half - plain).min() >= 0 and (full - half).min() >= 0, f"{name}: more flash, less light")
         white = (full >= 240).all(-1).mean()
-        assert white < 0.01, f"{name}: {white:.1%} of the pixels are near white"
+        require(white < 0.01, f"{name}: {white:.1%} of the pixels are near white")
         brightest = np.unravel_index(added.sum(-1).argmax(), added.shape[:2])
-        assert angle[brightest] < 30, f"{name}: the most light is {angle[brightest]:.0f} degrees from the flash"
+        require(angle[brightest] < 30, f"{name}: the most light is {angle[brightest]:.0f} degrees from the flash")
         near = added[angle < 10].mean()
         far = added[angle > 45]
-        assert near > 30, f"{name}: only {near:.1f} levels near the flash"
-        assert far.size == 0 or (far.max() <= 1 and far.mean() < 0.1), f"{name}: up to {far.max()} levels 45 degrees away"
+        require(near > 30, f"{name}: only {near:.1f} levels near the flash")
+        if far.size:
+            require(far.max() <= 1 and far.mean() < 0.1, f"{name}: up to {far.max()} levels 45 degrees away")
         # Half the strength is a quarter of the light, where the holding back near white plays no part.
         low = (added.max(-1) > 4) & (added.max(-1) < 24)
         share = (half - plain)[low].sum() / added[low].sum()
-        assert 0.2 < share < 0.32, f"{name}: half strength gives {share:.2f} of the light"
+        require(0.2 < share < 0.32, f"{name}: half strength gives {share:.2f} of the light")
         checks += 7
         print(f"{name}: up to {added.max():.0f} levels added, {near:.0f} on average within 10 degrees, "
               f"{white:.2%} near white, half strength {share:.2f} of the light")
@@ -188,34 +190,40 @@ void main() { color = vec4(evFlash(Ray, Veil, Cloud, Cover, Flash), 1.0); }""")
         vao.render(moderngl.TRIANGLE_STRIP)
         return np.frombuffer(target.read(components=3, dtype="f4"), dtype=np.float32).astype(float)
 
-    assert not light(0.3, 1.0, strength=0.0).any(), "no flash, but light"
+    require(not light(0.3, 1.0, strength=0.0).any(), "no flash, but light")
     shown = light(0.0, 0.0)
-    assert shown[2] > shown[0] > shown[1] and shown[1] < 0.5 * shown[2], f"the flash in open sky is {shown}"
-    assert shown[2] > 147 and shown[1] < 91 - 20, f"the flash in open sky is {shown}; the game's picture gives 123, 91, 147"
+    require(shown[2] > shown[0] > shown[1] and shown[1] < 0.5 * shown[2], f"the flash in open sky is {shown}")
+    require(shown[2] > 147 and shown[1] < 91 - 20, f"the flash in open sky is {shown}; the game's picture gives 123, 91, 147")
     # Behind a nebula, in a gap of it: no nebula to light and no flash to see.
     for cover in (0.30, 0.5, 1.0):
-        assert not light(0.0, cover).any(), f"a flash shows through a gap, outline {cover}: {light(0.0, cover)}"
+        if not (not light(0.0, cover).any()):
+            raise AssertionError(f"a flash shows through a gap, outline {cover}: {light(0.0, cover)}")
     # The nebula itself, from thin to thick: ever brighter (its own light and the flash's together), and a thin
     # part gets far more light than it gives itself.
     amounts = (0.02, 0.05, 0.12, 0.25, 0.5, 1.0)
     lit = [(empty + cloud * nebula + light(cloud, 1.0)).sum() for cloud in amounts]
-    assert all(b > a for a, b in zip(lit, lit[1:])), f"a lit nebula by its amount: {lit}"
-    assert light(0.12, 1.0).sum() > 5 * 0.12 * nebula.sum(), f"a thin nebula gets {light(0.12, 1.0).sum():.0f} levels"
+    require(all(b > a for a, b in zip(lit, lit[1:])), f"a lit nebula by its amount: {lit}")
+    if not (light(0.12, 1.0).sum() > 5 * 0.12 * nebula.sum()):
+        raise AssertionError(f"a thin nebula gets {light(0.12, 1.0).sum():.0f} levels")
+    check_falloff(light)
+    print(f"the flash function: open sky adds {np.round(shown)}; a thin nebula {light(0.12, 1.0).round()}, "
+          f"a thick one {light(1.0, 1.0).round()}; nothing through a gap")
+    return 9
+
+
+def check_falloff(light):
     # From open sky to the nebula's outline: the flash fades out without a step, at full strength and at a tenth
     # of it (where no holding back plays a part and the largest drop over a hundredth of outline is measured).
     for strength in (1.0, 0.316):
         fade = [light(0.0, cover, strength=strength).sum() for cover in np.linspace(0.0, 0.30, 31)]
-        assert all(b <= a for a, b in zip(fade, fade[1:])) and fade[0] > 0 and fade[-1] == 0, f"the fade towards a nebula: {fade}"
-    assert max(a - b for a, b in zip(fade, fade[1:])) < 0.08 * fade[0], "the flash ends in a step at a nebula's outline"
+        require(all(b <= a for a, b in zip(fade, fade[1:])) and fade[0] > 0 and fade[-1] == 0, f"the fade towards a nebula: {fade}")
+    require(max(a - b for a, b in zip(fade, fade[1:])) < 0.08 * fade[0], "the flash ends in a step at a nebula's outline")
     # Away from the flash's middle (at 36.87 degrees up) the light on the nebula falls off as the game's flash
     # picture does: a fifth is left 18 degrees out (where no holding back plays a part, at a tenth of the
     # strength), and nothing 45 degrees out.
     away = [light(0.25, 1.0, strength=0.316, ray=(0.0, math.sin(a), math.cos(a))).sum() for a in np.radians((36.87, 46, 54.87, 66, 81.87))]
-    assert all(b < a for a, b in zip(away, away[1:])), f"light on a nebula by its distance: {away}"
-    assert 0.15 < away[2] / away[0] < 0.30 and away[-1] < 0.001 * away[0], f"light on a nebula by its distance: {away}"
-    print(f"the flash function: open sky adds {np.round(shown)}; a thin nebula {light(0.12, 1.0).round()}, "
-          f"a thick one {light(1.0, 1.0).round()}; nothing through a gap")
-    return 9
+    require(all(b < a for a, b in zip(away, away[1:])), f"light on a nebula by its distance: {away}")
+    require(0.15 < away[2] / away[0] < 0.30 and away[-1] < 0.001 * away[0], f"light on a nebula by its distance: {away}")
 
 
 if __name__ == "__main__":

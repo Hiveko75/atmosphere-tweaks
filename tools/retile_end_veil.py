@@ -29,9 +29,9 @@ def numbers(text, name):
 
 def emit(name, data):
     data = data + [0] * (-len(data) % 4)
-    lines = ["const uvec4 %s[%d] = uvec4[%d](" % (name, len(data) // 4, len(data) // 4)]
+    lines = [f"const uvec4 {name}[{len(data) // 4}] = uvec4[{len(data) // 4}]("]
     for i in range(0, len(data), 4):
-        lines.append("    uvec4(" + ", ".join("0x%08xu" % n for n in data[i:i + 4]) + ")" + (");" if i + 4 == len(data) else ","))
+        lines.append("    uvec4(" + ", ".join(f"0x{n:08x}u" for n in data[i:i + 4]) + ")" + (");" if i + 4 == len(data) else ","))
     return "\n".join(lines) + "\n"
 
 
@@ -42,7 +42,8 @@ def main():
     text = FILE.read_text(encoding="utf-8")
     tiles, stars = numbers(text, "EV_TILE"), numbers(text, "EV_STARS")
     old_across = round((len(tiles) / 6) ** 0.5)
-    assert 6 * old_across * old_across == len(tiles), "the tile table is not six square faces"
+    if not old_across or 6 * old_across * old_across != len(tiles) or PLACES % old_across:
+        raise ValueError("The tile table is not six square faces")
     old_size = PLACES // old_across
     if old_size % size or PLACES % size:
         raise SystemExit(f"{size} does not divide the present tile size {old_size}")
@@ -53,10 +54,13 @@ def main():
             for k in range(across):
                 old = tiles[(face * old_across + j // step) * old_across + k // step]
                 first, count = old & 0xffffff, old >> 24
+                if first + count > len(stars):
+                    raise ValueError("Tile references stars outside the table")
                 mine = [s for s in stars[first:first + count]
                         if ((s >> 10 & 1023) - BORDER) // size <= j <= ((s >> 10 & 1023) + BORDER) // size
                         and ((s & 1023) - BORDER) // size <= k <= ((s & 1023) + BORDER) // size]
-                assert len(mine) <= 255 and len(listed) <= 0xffffff
+                if len(mine) > 255 or len(listed) > 0xffffff:
+                    raise OverflowError("Tile count or offset exceeds the packed star format")
                 ranges.append(len(listed) | len(mine) << 24)
                 listed += mine
     text = re.sub(TABLE % "EV_TILE", lambda m: emit("EV_TILE", ranges), text, flags=re.S)

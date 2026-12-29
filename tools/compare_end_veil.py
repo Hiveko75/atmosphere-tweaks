@@ -9,11 +9,13 @@ The mod's pillars of light are its own (wide, soft, drifting); the comparison dr
 define END_VEIL_PACK_LOOK, which gives the pack's pillars, so it covers everything but the new pillars.
 The star picture is built here from the table file, on its own, in the layout EndVeilStars documents.
 """
+from test_support import require
 import argparse
 from pathlib import Path
 import re
 import struct
 import subprocess
+from tool_inputs import git_executable
 import zipfile
 
 import moderngl
@@ -29,7 +31,7 @@ INCLUDE = re.compile(r"^\s*#include\s+<([^:>]+):([^>]+)>\s*$", re.M)
 
 
 def old_file(path):
-    return subprocess.check_output(["git", "show", f"{BASE}:{OLD}{path}"]).decode("utf-8")
+    return subprocess.check_output([git_executable(), "show", f"{BASE}:{OLD}{path}"]).decode("utf-8")
 
 
 def expand(text, game, old):
@@ -52,13 +54,13 @@ def star_picture(ctx):
     text = (NEW / "assets/atmosphere-tweaks/shaders/include/end_veil_tables.glsl").read_text(encoding="utf-8")
     entries = []
     for name, count in (("EV_TILE", TILES), ("EV_STARS", None)):
-        body = re.search(r"const uvec4 %s\[\d+\] = uvec4\[\d+\]\((.*?);" % name, text, re.S).group(1)
+        body = re.search(fr"const uvec4 {name}\[\d+\] = uvec4\[\d+\]\((.*?);", text, re.S).group(1)
         numbers = [int(n, 16) for n in re.findall(r"0x([0-9a-fA-F]+)u", body)]
-        assert count is None or len(numbers) == count, (name, len(numbers))
+        require(count is None or len(numbers) == count, (name, len(numbers)))
         entries += numbers
     width = 128
     height = (len(entries) + width - 1) // width
-    data = struct.pack("<%dI" % len(entries), *entries).ljust(width * height * 4, b"\0")
+    data = struct.pack(f"<{len(entries)}I", *entries).ljust(width * height * 4, b"\0")
     texture = ctx.texture((width, height), 4, data)
     texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
     return texture
@@ -72,7 +74,7 @@ def differences(a, b):
 def with_define(text, name):
     """The game writes a pipeline's defines right after the #version line."""
     first, rest = text.split("\n", 1)
-    assert first.startswith("#version")
+    require(first.startswith("#version"), 'first.startswith("#version")')
     return f"{first}\n#define {name}\n{rest}"
 
 
@@ -86,13 +88,12 @@ def add(a, b, c, u, v):
 
 
 def main():
-    global RESOLUTION
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client_jar")
     parser.add_argument("--resolution", type=int, default=RESOLUTION,
                         help="pixels along a cube face (default %(default)s); a face has 1024 places for stars")
     args = parser.parse_args()
-    RESOLUTION = args.resolution
+    resolution = args.resolution
     ctx = moderngl.create_standalone_context(require=330, backend="egl")
     with zipfile.ZipFile(args.client_jar) as game:
         old = ctx.program(
@@ -123,7 +124,7 @@ def main():
     stars = star_picture(ctx)
     stars.use(1)
     picture["Sampler0"].value = 1
-    fbo = ctx.simple_framebuffer((RESOLUTION, RESOLUTION), components=4, dtype="f1")
+    fbo = ctx.simple_framebuffer((resolution, resolution), components=4, dtype="f1")
     fbo.use()
     ctx.disable(moderngl.DEPTH_TEST | moderngl.BLEND | moderngl.CULL_FACE)
     idx = ctx.buffer(struct.pack("6I", 0, 1, 2, 0, 2, 3))
@@ -154,7 +155,7 @@ def main():
         picture_vao = ctx.vertex_array(picture, [(buf, "3f 24x", "Position")], idx)
         for phase in PHASES:
             globals_.write(struct.pack("3if3ff2f2i", 0, 0, 0, 0, 0, 0, 0, phase,
-                                       RESOLUTION, RESOLUTION, 0, 0))
+                                       resolution, resolution, 0, 0))
             fbo.clear()
             old_vao.render()
             a = fbo.read(components=4, alignment=1)
@@ -180,8 +181,8 @@ def main():
     print(f"{ctx.info['GL_RENDERER']}: {len(faces) * len(PHASES)} comparisons")
     print(f"stars as tables:  {changed}/{total} channels differ, max delta {maximum}/255")
     print(f"picture vs native tables: {picture_changed}/{total} channels differ, max delta {picture_maximum}/255")
-    assert maximum <= 1, "native sky does not match the original within one 8-bit channel level"
-    assert picture_maximum == 0 and picture_changed == 0, "the star picture does not give the picture the tables give"
+    require(maximum <= 1, "native sky does not match the original within one 8-bit channel level")
+    require(picture_maximum == 0 and picture_changed == 0, "the star picture does not give the picture the tables give")
 
 
 if __name__ == "__main__":

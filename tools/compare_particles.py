@@ -12,6 +12,7 @@ with a formula of its own, so the dust is compared with one grain a spawn.
 Run from the repository's folder:
     PYOPENGL_PLATFORM=egl python3 tools/compare_particles.py <Minecraft 26.4.1 client jar> <resource pack repository>
 """
+from test_support import read_source, require, uniform_blocks
 import math, random, re, struct, sys, zipfile
 import moderngl, numpy as np
 from PIL import Image
@@ -36,16 +37,17 @@ def include(text):
 
 
 def prepared(path, patches=()):
-    text = open(path).read()
+    text = read_source(path, PACK, MOD)
     for old, new in patches:
-        assert text.count(old) == 1, old
+        require(text.count(old) == 1, old)
         text = text.replace(old, new)
     text = re.sub(r'#if ATMOSPHERE_GPU_DUST.*?#endif', '', text, flags=re.S)
     return include(text).replace('gl_InstanceIndex', 'gl_InstanceID').replace('gl_VertexIndex', 'gl_VertexID')
 
 
 def picture(path):
-    image = Image.open(path).convert('RGBA')
+    with Image.open(path) as source:
+        image = source.convert('RGBA')
     t = ctx.texture(image.size, 4, image.tobytes())
     t.filter = (moderngl.NEAREST, moderngl.NEAREST)
     t.repeat_x = t.repeat_y = False
@@ -89,17 +91,6 @@ def begin(prog, blend, texture):
         texture.use(0); prog['Sampler0'].value = 0
 
 
-def blocks(prog, data):
-    kept = []
-    for point, (name, content) in enumerate(data.items()):
-        if name not in prog: continue
-        buffer = ctx.buffer(content)
-        prog[name].binding = point
-        buffer.bind_to_uniform_block(point)
-        kept.append(buffer)
-    return kept
-
-
 def drawn():
     return np.frombuffer(target.read(components=4, dtype='f4'), 'f4').reshape(H, W, 4).copy()
 
@@ -116,12 +107,12 @@ def pack_picture(prog, blend, texture, spawns, camera, view, partial, settings):
                   KillBelowHeightmap=0, HeightmapInfo=(0, 0, 1, 0), AlphaCutoff=0.0, Aspect=1.0, Gravity=0.0, Fade=(0, 0)) | settings
     for name, value in values.items():
         if name in prog: prog[name].value = value
-    kept = blocks(prog, {'DynamicTransforms': view.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('4f', 1, 1, 1, 1) + b'\0' * 16,
-                         'Projection': P.T.tobytes(), 'Fog': FOG})
-    names = [('3f', 12, 'Position'), ('3f', 12, 'Velocity'), ('2f', 8, 'SpawnLife'), ('4f', 16, 'Params'), ('4f', 16, 'Color'), ('2i', 8, 'UV2')]
-    layout = ' '.join(f if n in prog else f'{size}x' for f, size, n in names)
-    ctx.vertex_array(prog, [(ctx.buffer(vertices), layout, *[n for _, _, n in names if n in prog])],
-                     index_buffer=ctx.buffer(np.array(indices, 'i4').tobytes())).render(moderngl.TRIANGLES)
+    with uniform_blocks(ctx, prog, {'DynamicTransforms': view.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('4f', 1, 1, 1, 1) + b'\0' * 16,
+                         'Projection': P.T.tobytes(), 'Fog': FOG}, optional=True):
+        names = [('3f', 12, 'Position'), ('3f', 12, 'Velocity'), ('2f', 8, 'SpawnLife'), ('4f', 16, 'Params'), ('4f', 16, 'Color'), ('2i', 8, 'UV2')]
+        layout = ' '.join(f if n in prog else f'{size}x' for f, size, n in names)
+        ctx.vertex_array(prog, [(ctx.buffer(vertices), layout, *[n for _, _, n in names if n in prog])],
+                         index_buffer=ctx.buffer(np.array(indices, 'i4').tobytes())).render(moderngl.TRIANGLES)
     return drawn()
 
 
@@ -130,24 +121,23 @@ def mod_picture(prog, blend, texture, records, camera, view, partial, block, per
     head = view.T.tobytes() + struct.pack('4f', *(-c for c in camera), partial)
     for first in range(0, len(records), 256):
         part = b''.join(records[first:first + 256])
-        kept = blocks(prog, {block + 'View': head + per_view, block + ('Grains' if block == 'Dust' else 'Spawns'): part + b'\0' * (16384 - len(part)),
-                             'DustHeights': b'\0' * 16384, 'Projection': P.T.tobytes(), 'Fog': FOG})
-        ctx.vertex_array(prog, []).render(moderngl.TRIANGLE_STRIP, vertices=4, instances=len(part) // 64)
+        with uniform_blocks(ctx, prog, {block + 'View': head + per_view, block + ('Grains' if block == 'Dust' else 'Spawns'): part + b'\0' * (16384 - len(part)),
+                             'DustHeights': b'\0' * 16384, 'Projection': P.T.tobytes(), 'Fog': FOG}, optional=True):
+            ctx.vertex_array(prog, []).render(moderngl.TRIANGLE_STRIP, vertices=4, instances=len(part) // 64)
     return drawn()
 
 
-ok, checks = True, 0
+PICTURES = 12
 
 
 def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mod, settings, block, per_view, record, patches=()):
-    global ok, checks
     pack_prog = ctx.program(vertex_shader=prepared(PACK + pack_shader + '.vsh'), fragment_shader=prepared(PACK + pack_shader + '.fsh'))
     mod_prog = ctx.program(vertex_shader=prepared(MOD + 'shaders/core/' + mod_shader + '.vsh', patches),
                            fragment_shader=prepared(MOD + 'shaders/core/' + mod_shader + '.fsh'))
     pack_texture = picture(PACK + texture_pack) if texture_pack else None
     mod_texture = picture(MOD + texture_mod) if texture_mod else None
     worst, mean, pixels = 0.0, 0.0, 10 ** 9
-    for run in range(12):
+    for _ in range(PICTURES):
         camera = [rng.uniform(-1, 1) for _ in range(3)]
         view = rotation(rng.uniform(-math.pi, math.pi), rng.uniform(-1.2, 1.2))
         partial = rng.random()
@@ -160,8 +150,8 @@ def compare(name, make, pack_shader, mod_shader, blend, texture_pack, texture_mo
         pixels = min(pixels, int((np.abs(a[..., :3] - np.array([0.1, 0.2, 0.3], 'f4')).max(axis=2) > 1e-4).sum()))
     # Hundreds of layers with unsmoothed pictures: where a pixel lies exactly between two texels, rounding decides.
     good = worst < 1 / 255 and mean < 0.01 / 255 and pixels > 100
-    ok &= good; checks += 12
-    print(f"{'pass' if good else 'FAIL'} {name}: 12 pictures, largest difference {worst * 255:.3f} and mean {mean * 255:.5f} of 255, at least {pixels} pixels drawn")
+    print(f"{'pass' if good else 'FAIL'} {name}: {PICTURES} pictures, largest difference {worst * 255:.3f} and mean {mean * 255:.5f} of 255, at least {pixels} pixels drawn")
+    return good
 
 
 def spawn(reach, height, life, **more):
@@ -173,22 +163,31 @@ def spawn(reach, height, life, **more):
 
 
 ONE = struct.pack('4f', NOW, 0, 0, 0) + struct.pack('4i', 0, 2 ** 31 - 1, 0, 0)
-compare('rain rings', lambda: spawn(9, 5, lambda: rng.uniform(9, 14)), '/pack-rain-rings' + CORE + 'rain_ring', 'rain_ring', TRANSLUCENT,
-        '/pack-rain-rings/assets/vf_atmosphere/textures/misc/rain_ring_frames.png', 'textures/atmosphere/rain_ring_frames.png', {}, 'Ring', ONE,
-        lambda s: struct.pack('16f', *s['place'], s['born'], 0, 0, 0, s['life'], *s['colour'], 0, *s['light'], 1, 0))
-for number, biome in enumerate(('nether wastes', 'crimson forest', 'warped forest', 'soul sand valley', 'basalt deltas', 'the End', 'pale garden',
-                                'swamp', 'mangrove swamp', 'sulfur caves', 'ice caves')):
-    aspect = 0.4 if number in (6, 8) else 1.0
-    compare('haze, ' + biome, lambda: spawn(30, 12, 120.0, size=rng.uniform(3, 5.1), roll=0.001, custom=number,
-                                           speed=tuple(rng.uniform(0, 0.002) for _ in range(3))),
-            '/pack' + CORE + 'haze_puff', 'haze', ADDED, '/pack/assets/vf_atmosphere/textures/particle/haze.png', 'textures/atmosphere/haze.png',
-            {'Aspect': aspect}, 'Haze', ONE,
-            lambda s: struct.pack('16f', *s['place'], s['born'], *s['speed'], s['size'], *s['colour'], number, *s['light'], aspect, 120),
-            (('END_FLASH_SHARE = 0.3', 'END_FLASH_SHARE = 1.0'), ('NETHER_END_OPACITY = 0.85', 'NETHER_END_OPACITY = 1.0')))
-DUST = struct.pack('4f', 0, 0, 0, NOW) + struct.pack('4i', *ORIGIN_BLOCK, 0) + struct.pack('4i', 0, 0, 1, 0) + struct.pack('4i', 0, 2 ** 31 - 1, 0, 0)
-compare('dust in the air', lambda: spawn(12, 8, lambda: rng.uniform(50, 110), size=0.03125, alpha=0.85, speed=(rng.uniform(-.1, .1), rng.uniform(-.01, .01),
-        rng.uniform(-.1, .1))), '/pack' + CORE + 'dust_grain', 'dust', TRANSLUCENT, '/pack/assets/vf_atmosphere/textures/particle/grain.png', None,
-        {'Gravity': 0.0001, 'Fade': (0.12, 0.3)}, 'Dust', DUST,
-        lambda s: struct.pack('16f', *s['place'], s['born'], *s['speed'], s['life'], *s['colour'], 0, *s['light'], 1, 0))
-print('ALL PASS' if ok else 'SOME FAILED', checks, 'pictures')
-sys.exit(0 if ok else 1)
+
+
+def main():
+    results = []
+    results.append(compare('rain rings', lambda: spawn(9, 5, lambda: rng.uniform(9, 14)), '/pack-rain-rings' + CORE + 'rain_ring', 'rain_ring', TRANSLUCENT,
+            '/pack-rain-rings/assets/vf_atmosphere/textures/misc/rain_ring_frames.png', 'textures/atmosphere/rain_ring_frames.png', {}, 'Ring', ONE,
+            lambda s: struct.pack('16f', *s['place'], s['born'], 0, 0, 0, s['life'], *s['colour'], 0, *s['light'], 1, 0)))
+    for number, biome in enumerate(('nether wastes', 'crimson forest', 'warped forest', 'soul sand valley', 'basalt deltas', 'the End', 'pale garden',
+                                    'swamp', 'mangrove swamp', 'sulfur caves', 'ice caves')):
+        aspect = 0.4 if number in (6, 8) else 1.0
+        results.append(compare('haze, ' + biome, lambda number=number: spawn(30, 12, 120.0, size=rng.uniform(3, 5.1), roll=0.001, custom=number,
+                                               speed=tuple(rng.uniform(0, 0.002) for _ in range(3))),
+                '/pack' + CORE + 'haze_puff', 'haze', ADDED, '/pack/assets/vf_atmosphere/textures/particle/haze.png', 'textures/atmosphere/haze.png',
+                {'Aspect': aspect}, 'Haze', ONE,
+                lambda s, number=number, aspect=aspect: struct.pack('16f', *s['place'], s['born'], *s['speed'], s['size'], *s['colour'], number, *s['light'], aspect, 120),
+                (('END_FLASH_SHARE = 0.3', 'END_FLASH_SHARE = 1.0'), ('NETHER_END_OPACITY = 0.85', 'NETHER_END_OPACITY = 1.0'))))
+    DUST = struct.pack('4f', 0, 0, 0, NOW) + struct.pack('4i', *ORIGIN_BLOCK, 0) + struct.pack('4i', 0, 0, 1, 0) + struct.pack('4i', 0, 2 ** 31 - 1, 0, 0)
+    results.append(compare('dust in the air', lambda: spawn(12, 8, lambda: rng.uniform(50, 110), size=0.03125, alpha=0.85, speed=(rng.uniform(-.1, .1), rng.uniform(-.01, .01),
+            rng.uniform(-.1, .1))), '/pack' + CORE + 'dust_grain', 'dust', TRANSLUCENT, '/pack/assets/vf_atmosphere/textures/particle/grain.png', None,
+            {'Gravity': 0.0001, 'Fade': (0.12, 0.3)}, 'Dust', DUST,
+            lambda s: struct.pack('16f', *s['place'], s['born'], *s['speed'], s['life'], *s['colour'], 0, *s['light'], 1, 0)))
+    ok = all(results)
+    print('ALL PASS' if ok else 'SOME FAILED', len(results) * PICTURES, 'pictures')
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()

@@ -15,7 +15,8 @@ are in platform/mc26.3 and take the place of 26.4's in that version's jar. For 2
 one and writes the files.
 The cloud shaders are based on Fluffy Fancy Clouds by Water_puddle (MIT, see LICENSE-Fluffy-Fancy-Clouds.txt).
 """
-import importlib.util, os, re, shutil, sys
+import os, re, shutil, sys
+from tool_inputs import pack_plan
 
 # resource pack format: the pack's overlays with the two sets, and where the files go
 VERSIONS = {104: ("_26_4", "src/main"), 97: ("", "platform/mc26.3"), 88: ("_26_2_down", None)}
@@ -55,61 +56,62 @@ CHANGES = [
 ]
 
 
-def shaders(pack, changes=CHANGES, form=104):
-    """The mod's cloud shaders of a version as {"core/clouds_lit.fsh": text, ...}; without changes they draw what the pack draws."""
-    spec = importlib.util.spec_from_file_location("make_packs", os.path.join(pack, "tools", "make_packs.py"))
-    make_packs = importlib.util.module_from_spec(spec)
-    argv, sys.argv = sys.argv, [sys.argv[0]]
-    spec.loader.exec_module(make_packs)
-    files, overlays = make_packs.resource_plan()
-    sys.argv = argv
+def pick(files, overlays, form, names):
+    out = {}
+    for directory, first, last, _ in overlays:     # later overlays win
+        if directory in names and first <= form <= last:
+            for path, data in files.items():
+                if path.startswith(directory + "/assets/minecraft/shaders/"):
+                    text = data.decode() if isinstance(data, bytes) else data
+                    # 26.2 and older: another name for the files and for including one.
+                    name = path.split("/shaders/", 1)[1].replace("rendertype_clouds", "clouds")
+                    text = text.replace("#moj_import <", "#include <")
+                    for before, after in OLD_SPELLING:
+                        text = text.replace(before, after)
+                    out[name] = text if text.endswith("\n") else text + "\n"
+    return out
 
-    def pick(names):
-        out = {}
-        for directory, first, last, setting in overlays:     # later overlays win
-            if directory in names and first <= form <= last:
-                for path, data in files.items():
-                    if path.startswith(directory + "/assets/minecraft/shaders/"):
-                        text = data.decode() if isinstance(data, bytes) else data
-                        # 26.2 and older: another name for the files and for including one.
-                        name = path.split("/shaders/", 1)[1].replace("rendertype_clouds", "clouds")
-                        text = text.replace("#moj_import <", "#include <")
-                        for before, after in OLD_SPELLING:
-                            text = text.replace(before, after)
-                        out[name] = text if text.endswith("\n") else text + "\n"
-        return out
+
+def rewrite(file, text, changes, done):
+    def include(m):
+        name = m.group(1)
+        return f"#include <atmosphere-tweaks:{name}>" if name in OWN else m.group(0)
+    text = re.sub(r"#include <minecraft:([^>]+)>", include, text)
+    if "PolyGlobals" in text.replace("fills PolyGlobals", ""):
+        raise SystemExit("make_cloud_shaders.py: a shader still names Polytone's block of values")
+    for i, (name, old, new) in enumerate(changes):
+        if name == file:
+            if text.count(old) != 1:
+                raise SystemExit(f"make_cloud_shaders.py: {file} does not have the text of change {i + 1} once")
+            text = text.replace(old, new)
+            done.add(i)
+    return text
+
+
+def shaders(pack, changes=None, form=104):
+    """The mod's cloud shaders of a version as {"core/clouds_lit.fsh": text, ...}; without changes they draw what the pack draws."""
+    if changes is None:
+        changes = CHANGES
+    _, files, overlays = pack_plan(pack)
 
     own = VERSIONS[form][0]
-    sets = {"clouds_soft": pick({"soft_clouds", "soft_clouds" + own}), "clouds_lit": pick({"cloud_light", "cloud_light" + own})}
+    sets = {"clouds_soft": pick(files, overlays, form, {"soft_clouds", "soft_clouds" + own}), "clouds_lit": pick(files, overlays, form, {"cloud_light", "cloud_light" + own})}
     includes = {"atmosphere_globals.glsl": GLOBALS}
     out, done = {}, set()
-
-    def rewrite(file, text):
-        def include(m):
-            name = m.group(1)
-            return "#include <atmosphere-tweaks:%s>" % name if name in OWN else m.group(0)
-        text = re.sub(r"#include <minecraft:([^>]+)>", include, text)
-        if "PolyGlobals" in text.replace("fills PolyGlobals", ""):
-            raise SystemExit("make_cloud_shaders.py: a shader still names Polytone's block of values")
-        for i, (name, old, new) in enumerate(changes):
-            if name == file:
-                if text.count(old) != 1:
-                    raise SystemExit("make_cloud_shaders.py: %s does not have the text of change %d once" % (file, i + 1))
-                text = text.replace(old, new)
-                done.add(i)
-        return text
 
     for name, tree in sets.items():
         for path, text in tree.items():
             folder, file = path.split("/")
             if folder == "core":
-                assert file in ("clouds.vsh", "clouds.fsh"), path
-                out["core/" + name + file[-4:]] = rewrite(file, text)
+                if file not in ("clouds.vsh", "clouds.fsh"):
+                    raise ValueError(f"Unexpected cloud shader {path}")
+                out["core/" + name + file[-4:]] = rewrite(file, text, changes, done)
             else:
-                assert folder == "include" and file in OWN, path
-                new = rewrite(file, text)
+                if folder != "include" or file not in OWN:
+                    raise ValueError(f"Unexpected cloud include {path}")
+                new = rewrite(file, text, changes, done)
                 if includes.setdefault(file, new) != new:
-                    raise SystemExit("make_cloud_shaders.py: %s differs between the two sets" % file)
+                    raise SystemExit(f"make_cloud_shaders.py: {file} differs between the two sets")
     if len(done) != len(changes):
         raise SystemExit("make_cloud_shaders.py: a change found no file")
     out.update(("include/" + file, text) for file, text in includes.items())

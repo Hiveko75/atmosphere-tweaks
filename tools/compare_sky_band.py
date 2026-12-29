@@ -6,6 +6,7 @@ Needs moderngl and numpy and an EGL software renderer (llvmpipe). The camera loo
 day cover day, night and every part of the red dusk and dawn; the fog colours are warm, cold and in between. The pack's
 shader takes the time of day from the clock, the mod's from the model offset, worked out here as SkyBand.redTime does.
 """
+from test_support import require
 import math, re, struct, sys, zipfile
 from pathlib import Path
 
@@ -60,17 +61,17 @@ buffers['Projection'].write(projection.T.tobytes())
 print('uniform blocks of the pack:', sorted(n for n in old if isinstance(old[n], moderngl.UniformBlock)),
       'of the mod:', sorted(n for n in new if isinstance(new[n], moderngl.UniformBlock)))
 clock = None
-for p in (old, new):
-    for slot, name in enumerate(buffers):
-        if name in p:
-            p[name].binding = slot
-for name in old:
-    if isinstance(old[name], moderngl.UniformBlock) and name not in buffers:
-        clock = ctx.buffer(reserve=max(old[name].size, 16))
-        old[name].binding = 5
+for pipeline in (old, new):
+    for slot, block_name in enumerate(buffers):
+        if block_name in pipeline:
+            pipeline[block_name].binding = slot
+for block_name in old:
+    if isinstance(old[block_name], moderngl.UniformBlock) and block_name not in buffers:
+        clock = ctx.buffer(reserve=max(old[block_name].size, 16))
+        old[block_name].binding = 5
         clock.bind_to_uniform_block(5)
-for slot, name in enumerate(buffers):
-    buffers[name].bind_to_uniform_block(slot)
+for slot, block_name in enumerate(buffers):
+    buffers[block_name].bind_to_uniform_block(slot)
 
 # The game's sky disc (SkyRenderer.buildSkyDisc): a fan around a point 16 above the camera.
 disc = [(0, 16, 0)] + [(512 * math.cos(math.radians(a)), 16, 512 * math.sin(math.radians(a))) for a in range(-180, 181, 45)]
@@ -88,26 +89,7 @@ def draw(p):
 
 sky = (0.40, 0.67, 0.99, 1.0)
 fogs = {'cold': (0.61, 0.79, 1.0, 1.0), 'warm': (0.95, 0.55, 0.35, 1.0), 'a little warm': (0.70, 0.66, 0.62, 1.0)}
-times = [0, 6000, 11999, 12100, 12250, 12700, 13200, 13400, 18000, 22100, 22300, 22700, 23200, 23450, 23999]
-worst, pictures, full = 0.0, 0, 0
-for pitch, yaw in ((0, 0), (15, 30), (60, 200), (89, 10)):
-    # In the game's view a positive pitch looks down; here the sky is wanted.
-    view = camera(-pitch, yaw)
-    for fog in fogs.values():
-        buffers['Fog'].write(struct.pack('4f6f8x', *fog, 0, 1000, 0, 192, 192, 1000))
-        for t in times:
-            buffers['DynamicTransforms'].write(view.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('8f', *sky, red_time(t), 0, 0, 0))
-            if clock is not None:
-                clock.write(np.full(clock.size // 4, t, 'f4').tobytes())
-            a, b = draw(old), draw(new)
-            assert (a[..., 3] == 1).any(), 'the pack drew nothing'
-            assert ((a[..., 3] == 1) == (b[..., 3] == 1)).all(), 'another part of the picture is covered'
-            if not np.isfinite(a).all() or not np.isfinite(b).all():
-                raise AssertionError("Non-finite shader output")
-            worst = max(worst, float(np.abs(a - b).max()))
-            pictures += 1
-print(f"{ctx.info['GL_RENDERER']}: {pictures} pictures of {W} x {H}, largest difference {worst:.7f} of 1 ({worst * 255:.4f} of 255)")
-assert worst < 1e-3, 'the band is not the pack\'s'
+
 
 # The heights themselves, straight ahead by day and in the full red dusk.
 def shade(t, fog):
@@ -122,5 +104,31 @@ def shade(t, fog):
     return out
 
 
-print('share of fog colour by degrees above the horizon, day:', shade(6000, 'cold'))
-print('red dusk:', shade(12700, 'warm'))
+def main():
+    times = [0, 6000, 11999, 12100, 12250, 12700, 13200, 13400, 18000, 22100, 22300, 22700, 23200, 23450, 23999]
+    worst, pictures = 0.0, 0
+    for pitch, yaw in ((0, 0), (15, 30), (60, 200), (89, 10)):
+        # In the game's view a positive pitch looks down; here the sky is wanted.
+        view = camera(-pitch, yaw)
+        for fog in fogs.values():
+            buffers['Fog'].write(struct.pack('4f6f8x', *fog, 0, 1000, 0, 192, 192, 1000))
+            for t in times:
+                buffers['DynamicTransforms'].write(view.T.tobytes() + np.eye(4, dtype='f4').tobytes() + struct.pack('8f', *sky, red_time(t), 0, 0, 0))
+                if clock is not None:
+                    clock.write(np.full(clock.size // 4, t, 'f4').tobytes())
+                a, b = draw(old), draw(new)
+                require((a[..., 3] == 1).any(), 'the pack drew nothing')
+                require(((a[..., 3] == 1) == (b[..., 3] == 1)).all(), 'another part of the picture is covered')
+                if not np.isfinite(a).all() or not np.isfinite(b).all():
+                    raise AssertionError("Non-finite shader output")
+                worst = max(worst, float(np.abs(a - b).max()))
+                pictures += 1
+    print(f"{ctx.info['GL_RENDERER']}: {pictures} pictures of {W} x {H}, largest difference {worst:.7f} of 1 ({worst * 255:.4f} of 255)")
+    require(worst < 1e-3, 'the band is not the pack\'s')
+
+    print('share of fog colour by degrees above the horizon, day:', shade(6000, 'cold'))
+    print('red dusk:', shade(12700, 'warm'))
+
+
+if __name__ == "__main__":
+    main()
