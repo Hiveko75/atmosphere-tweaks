@@ -34,7 +34,7 @@ jobs:
           mkdir -p build/sonar
           python3 -m venv "$RUNNER_TEMP/coverage"
           source "$RUNNER_TEMP/coverage/bin/activate"
-          python -m pip install coverage==7.18.1
+          python -m pip install --only-binary :all: coverage==7.18.1
           python -m coverage run --branch --include='tools/*.py,.github/sonar/*.py' -m unittest discover -s tools
           python -m coverage xml -o build/sonar/python.xml
       - name: Compile analysis bytecode only

@@ -5,6 +5,8 @@ def spec = project.v
 def renameSource = project.renameForAnalysis
 def output = new File(root, "build/sonar/${versionId}")
 def main = tasks.named('compileJava', JavaCompile)
+// Standalone offline tests stay dependency-free. The analysis fixtures simulate a live client.
+def mocks = configurations.detachedConfiguration(dependencies.create('org.mockito:mockito-core:5.21.0'))
 main.configure {
     destinationDirectory.set(new File(output, 'main'))
 }
@@ -36,13 +38,17 @@ def tests = tasks.register('prepareAnalysisTests') {
 tasks.register('analysisBytecode', JavaCompile) {
     dependsOn main, 'portResources'
     source tests
-    classpath = files(main.get().destinationDirectory, main.get().classpath)
+    if (versionId != '1.21.1') source new File(root, 'src/test/analysis/sky')
+    if (versionId == '26.4') source new File(root, 'src/test/analysis/client')
+    classpath = files(main.get().destinationDirectory, main.get().classpath, mocks)
     destinationDirectory.set(new File(output, 'test'))
     options.compilerArgs.add('-proc:none')
     doLast {
         new File(output, 'libraries').text = main.get().classpath.files.findAll { it.exists() }.join(',')
         def resources = project.layout.buildDirectory.dir("ported/${versionId}/resources").get().asFile
+        new File(output, 'mockito').text = mocks.files.find { it.name.startsWith('mockito-core-') }.absolutePath
+        new File(output, 'test-libraries').text = mocks.files.join(',')
         new File(output, 'runtime').text = files(destinationDirectory, main.get().destinationDirectory,
-            resources, project.configurations.runtimeClasspath, main.get().classpath).asPath
+            resources, project.configurations.runtimeClasspath, main.get().classpath, mocks).asPath
     }
 }

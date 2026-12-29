@@ -5,12 +5,17 @@ dir=build/sonar
 suite() {
   local mc=$1 out="$dir/$1" resources="build/ported/$1/resources"
   local name file failed=0
+  local -a agents
   if [[ -d mc$mc ]]; then resources="mc$mc/$resources"; fi
   for file in "$out"/test/io/github/hiveko/atmospheretweaks/Test*.class; do
     name=$(basename "$file" .class)
     case "$name" in *'$'*|TestResources|TestWorld) continue ;; esac
+    agents=()
+    if [[ $name == TestClient || $name == TestSkyPass ]]; then
+      agents+=("-javaagent:$(cat "$out/mockito")")
+    fi
     echo "Testing $mc $name"
-    if ! java -ea -Xmx2g --enable-native-access=ALL-UNNAMED \
+    if ! java -ea -Xmx2g --enable-native-access=ALL-UNNAMED "${agents[@]}" \
       "-javaagent:$dir/agent.jar=destfile=$out/tests.exec,includes=io.github.hiveko.atmospheretweaks.*" \
       -cp "$(cat "$out/runtime")" "io.github.hiveko.atmospheretweaks.$name" "$resources" \
       >"$out/$name.log" 2>&1; then
@@ -31,7 +36,7 @@ fi
 for jar in agent cli; do
   classifier=nodeps
   if [[ $jar == agent ]]; then classifier=runtime; fi
-  curl -fsSL --retry 3 "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.$jar/0.8.14/org.jacoco.$jar-0.8.14-$classifier.jar" -o "$dir/$jar.jar"
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.$jar/0.8.14/org.jacoco.$jar-0.8.14-$classifier.jar" -o "$dir/$jar.jar"
 done
 sha256sum -c <<'CHECKSUMS'
 3fb76eea65f81bd9415202bab34b6571728841dff1ab8e6bbe81adc2e299face  build/sonar/agent.jar

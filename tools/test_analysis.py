@@ -31,6 +31,7 @@ class AnalysisTests(unittest.TestCase):
             folder = self.out / path.stem
             folder.mkdir()
             (folder / "libraries").write_text(f"/{path.stem}.jar")
+            (folder / "test-libraries").write_text("/mockito.jar")
         # Capture generated properties without overwriting a developer's settings.
         files = "tools/test_analysis.py\0tools/check_release_tag.py\0Build.java\0"
         self.enterContext(patch.object(analysis.subprocess, "check_output", return_value=files))

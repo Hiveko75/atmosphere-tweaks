@@ -92,7 +92,7 @@ def configure():
             settings[prefix + "tests"] = "test"
             # Sonar resolves tests separately. Include the same mod classes as analysisBytecode.
             settings[prefix + "java.test.binaries"] = f"{out / 'test'},{out / 'main'}"
-            settings[prefix + "java.test.libraries"] = libs
+            settings[prefix + "java.test.libraries"] = libs + "," + (out / "test-libraries").read_text()
         print(f"{folder} uses Minecraft {version}, Java {java}")
     settings["sonar.modules"] = ",".join(names)
     Path("sonar-project.properties").write_text("".join(f"{k}={v}\n" for k, v in settings.items()))
