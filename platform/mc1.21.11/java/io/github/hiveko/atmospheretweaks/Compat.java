@@ -229,12 +229,16 @@ public final class Compat {
     static boolean sameState(RenderPipeline a, RenderPipeline b) {
         return Set.copyOf(a.getUniforms()).equals(Set.copyOf(b.getUniforms())) && Set.copyOf(a.getSamplers()).equals(Set.copyOf(b.getSamplers())) &&
             a.getVertexFormat().equals(b.getVertexFormat()) && a.getVertexFormatMode() == b.getVertexFormatMode() &&
-            a.getDepthTestFunction() == b.getDepthTestFunction() && a.isWriteDepth() == b.isWriteDepth() &&
-            a.getDepthBiasConstant() == b.getDepthBiasConstant() && a.getDepthBiasScaleFactor() == b.getDepthBiasScaleFactor() &&
-            a.getPolygonMode() == b.getPolygonMode() && a.isCull() == b.isCull() &&
+            sameRasterState(a, b) &&
             a.getShaderDefines().equals(b.getShaderDefines()) &&
             a.getBlendFunction().equals(b.getBlendFunction()) && a.isWriteColor() == b.isWriteColor() &&
             a.isWriteAlpha() == b.isWriteAlpha() && a.getColorLogic() == b.getColorLogic();
+    }
+
+    private static boolean sameRasterState(RenderPipeline a, RenderPipeline b) {
+        return a.getDepthTestFunction() == b.getDepthTestFunction() && a.isWriteDepth() == b.isWriteDepth() &&
+            a.getDepthBiasConstant() == b.getDepthBiasConstant() && a.getDepthBiasScaleFactor() == b.getDepthBiasScaleFactor() &&
+            a.getPolygonMode() == b.getPolygonMode() && a.isCull() == b.isCull();
     }
 
     /** An empty picture of 8-bit colours that shaders can read. */

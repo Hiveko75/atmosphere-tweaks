@@ -19,7 +19,8 @@ import java.util.Arrays;
  */
 final class Heights {
     /** Blocks along a side, a power of two: a column's slot is its place modulo this. */
-    static final int SIZE = 128, COLUMN_COUNT = SIZE * SIZE;
+    static final int SIZE = 128;
+    static final int COLUMN_COUNT = SIZE * SIZE;
     /** Chunks along a side, and the ints of the packed map that one row of chunks fills. */
     static final int CHUNKS = SIZE / 16, BAND = SIZE * 16 / 4;
     /** Answers of {@link #top}: the chunk is not there; the column is not in the map. */

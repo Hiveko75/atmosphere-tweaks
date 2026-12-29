@@ -23,6 +23,8 @@ public final class TestStorm {
         world = TestWorld.create(Biomes.DESERT, TestWorld::desert);
         benchmark();
         worldChange();
+        weatherColours();
+        bushContacts();
         controls();
         callbacks();
         heights();
@@ -137,6 +139,53 @@ public final class TestStorm {
         }
     }
 
+    private static void weatherColours() {
+        var settings = new HazeSettings();
+        settings.add(new java.io.StringReader("{\"night\":[-10,25001]}"), "limits");
+        assert settings.nightStart == 0 && settings.nightEnd == 24000;
+        settings.add(new java.io.StringReader("{\"night\":[1,{}]}"), "invalid override");
+        assert settings.nightStart == 0 && settings.nightEnd == 24000;
+        var look = new HazeSettings.Look();
+        look.strength = 1;
+        look.nightStrength = 1;
+        look.rainNightColor = 0xff0000;
+        look.thunderNightColor = 0x0000ff;
+        var state = new HazeState();
+        state.ring(look, 0, 0, 0, 0, 0, 0x00ff00, 1, 20, 10, 1, 0.25f);
+        assert state.r == 0.75f && state.g == 0 && state.b == 0.25f;
+        assert state.red == 0 : "rain hides twilight";
+        state.reset();
+        state.ring(look, 1, 1, 0, 0.5f, 0, -1, 0, 20, 10, 0, 0);
+        assert state.r == 1 && state.g == 0.25f && state.b == 0.625f;
+    }
+
+    private static void bushContacts() throws ReflectiveOperationException {
+        var bush = TestWorld.blank(Tumbleweed.class);
+        var type = Tumbleweed.class;
+        var velocity = type.getDeclaredMethod("contactVelocity", double.class, float.class, float.class);
+        velocity.setAccessible(true);
+        var age = field(Particle.class, "age");
+        var grounded = field(type, "grounded");
+        var climb = field(type, "climb");
+        var vertical = field(type, "sentY");
+        vertical.setDouble(bush, -0.08);
+        age.setInt(bush, 1);
+        double first = (double) velocity.invoke(bush, 0.2, 1f, 1f);
+        assert first == -0.09 : "no collision on the first tick";
+        age.setInt(bush, 2);
+        double bounce = (double) velocity.invoke(bush, 0.2, 1f, 1f);
+        assert Math.abs(bounce - (0.028 - 0.04392 + 0.0014 * Math.sin(0.16))) < 1e-10;
+        assert !grounded.getBoolean(bush);
+        grounded.setBoolean(bush, true);
+        field(type, "sentX").setDouble(bush, 0.1);
+        field(type, "sentZ").setDouble(bush, -0.1);
+        velocity.invoke(bush, 0.2, 1f, 1f);
+        assert climb.getInt(bush) == 12 && grounded.getBoolean(bush);
+        vertical.setDouble(bush, 0.082);
+        velocity.invoke(bush, 0.2, 1f, 1f);
+        assert climb.getInt(bush) == 0 && grounded.getBoolean(bush) : "ceiling ends a climb";
+    }
+
     private static void worldChange() throws Exception {
         var colours = new Sky.Evening(1, 2, 3, 4, 5, 6, 7, 8);
         for (int i = 0; i < 3; i++) {
@@ -158,6 +207,7 @@ public final class TestStorm {
         sources[0] = new Sky.Program[0];
         last.set(null, world);
         drawn.setLong(null, System.nanoTime());
+        assert HazeRing.horizonColor().length == 3;
         HazeRing.settingsChanged();
         assert HazeRing.horizonColor() == null;
         drawn.setLong(null, System.nanoTime());
@@ -169,9 +219,12 @@ public final class TestStorm {
         assert HazeRing.horizonColor() == null;
         if (BlackRain.AVAILABLE) {
             Field time = field(BlackRain.class, "cellsTime");
+            Field size = field(BlackRain.class, "cellsSize");
+            size.setInt(null, 5);
             time.setLong(null, world.getGameTime());
             BlackRain.worldChanged();
             assert time.getLong(null) == Long.MIN_VALUE;
+            assert size.getInt(null) == 0;
         }
         var rolling = (java.util.List<?>) field(Tumbleweed.class, "ROLLING").get(null);
         rolling.add(null);

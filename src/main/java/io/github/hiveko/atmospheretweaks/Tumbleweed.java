@@ -101,24 +101,19 @@ final class Tumbleweed extends Quad {
         double ux = air.flowX(swirl) / speed, uz = air.flowZ(swirl) / speed;
         double roll0 = 0.2016 * drive;
 
-        // What happened to last tick's push: how far the bush really moved against how far it was sent.
-        double mx = x - lastX, my = y - lastY, mz = z - lastZ;
-        boolean started = age > 1;
-        boolean blockedX = started && Math.abs(sentX) > 0.01 && Math.abs(mx) < 0.3 * Math.abs(sentX);
-        boolean blockedZ = started && Math.abs(sentZ) > 0.01 && Math.abs(mz) < 0.3 * Math.abs(sentZ);
-        boolean wall = (blockedX || blockedZ) && grounded;
-        boolean landed = started && sentY < 0 && my - sentY > 0.0005;
-        boolean ceiling = started && sentY > 0 && my < 0.5 * sentY;
-        boolean hop = Math.sin(age * 0.09 + seed * 11) > 0.94 - 0.27 * thunder;
-        boolean bounce = landed && !grounded && sentY < -0.045;
+        double away = updateSize();
+        double along = roll0 + (0.05 * Math.sin(age * 0.15 + seed * 5) + Mth.lerp(random.nextDouble(), -0.017, 0.017)) * drive;
+        double across = 0.02 * Math.sin(age * 0.2 + seed * 2) * drive;
+        double up = contactVelocity(roll0, storm, thunder);
+        fade = thunder > 0.05f ? 1 : fade - 0.05f;
+        xd = ux * along - uz * across;
+        yd = climb > 0 ? 0.082 : up;
+        zd = uz * along + ux * across;
 
-        int nextClimb = climb > 0 ? (ceiling ? 0 : climb - 1) : (wall ? 12 : 0);
-        boolean nextGrounded = climb > 0 ? (ceiling ? grounded : true) : (landed ? !bounce : (ceiling && grounded));
+        moveBush(away);
+    }
 
-        double turning = Math.sqrt(sentX * sentX + sentZ * sentZ) * (grounded ? 0.935 : 0.978);
-        if (wall) turning = Math.max(turning, roll0 * (blockedX && blockedZ ? 0.34 : 0.22));
-        roll -= (float) (0.63 * turning);
-
+    private double updateSize() {
         float in = smoother(Math.clamp(age / 20f, 0f, 1f)), out = smoother(Math.clamp((lifetime - age) / 20f, 0f, 1f));
         Vec3 eye = AtmosphereTweaks.viewer();
         double ex = x - eye.x, ez = z - eye.z, away = ex * ex + ez * ez;
@@ -126,23 +121,59 @@ final class Tumbleweed extends Quad {
         float giveUp = Math.clamp(1 - (stuck - 80) / 20f, 0f, 1f);
         size = scale * (0.18f + 0.82f * in * out) * Math.min(in * 4, 1) * far * giveUp * Math.clamp(fade, 0f, 1f);
         quadSize = size / 2;
+        return away;
+    }
 
-        double along = roll0 + (0.05 * Math.sin(age * 0.15 + seed * 5) + Mth.lerp(random.nextDouble(), -0.017, 0.017)) * drive;
-        double across = 0.02 * Math.sin(age * 0.2 + seed * 2) * drive;
+    private boolean blocked(double sent, double moved) {
+        return age > 1 && Math.abs(sent) > 0.01 && Math.abs(moved) < 0.3 * Math.abs(sent);
+    }
+
+    private boolean landed(double moved) {
+        return age > 1 && sentY < 0 && moved - sentY > 0.0005;
+    }
+
+    private boolean hitCeiling(double moved) {
+        return age > 1 && sentY > 0 && moved < 0.5 * sentY;
+    }
+
+    private double contactVelocity(double roll0, float storm, float thunder) {
+        // What happened to last tick's push: how far the bush really moved against how far it was sent.
+        double mx = x - lastX, my = y - lastY, mz = z - lastZ;
+        boolean started = age > 1;
+        boolean blockedX = blocked(sentX, mx);
+        boolean blockedZ = blocked(sentZ, mz);
+        boolean wall = (blockedX || blockedZ) && grounded;
+        boolean landed = landed(my);
+        boolean ceiling = hitCeiling(my);
+        boolean hop = Math.sin(age * 0.09 + seed * 11) > 0.94 - 0.27 * thunder;
+        boolean bounce = landed && !grounded && sentY < -0.045;
+
+        double turning = Math.sqrt(sentX * sentX + sentZ * sentZ) * (grounded ? 0.935 : 0.978);
+        if (wall) turning = Math.max(turning, roll0 * (blockedX && blockedZ ? 0.34 : 0.22));
+        roll -= (float) (0.63 * turning);
+
+        double up = verticalSpeed(landed, bounce, hop, ceiling, storm);
+        stuck = started && roll0 > 0.02 && mx * mx + mz * mz < 0.0004 ? stuck + 1 : 0;
+        updateContact(wall, landed, bounce, ceiling);
+        return up;
+    }
+
+    private void updateContact(boolean wall, boolean landed, boolean bounce, boolean ceiling) {
+        int nextClimb = climb > 0 ? (ceiling ? 0 : climb - 1) : (wall ? 12 : 0);
+        boolean nextGrounded = climb > 0 ? (ceiling ? grounded : true) : (landed ? !bounce : (ceiling && grounded));
+        climb = nextClimb;
+        grounded = nextGrounded;
+    }
+
+    private double verticalSpeed(boolean landed, boolean bounce, boolean hop, boolean ceiling, float storm) {
         double up = climb > 0 ? 0 : landed ? (bounce ? Math.clamp(-sentY * 0.35, 0.02, 0.06) : hop ? 0.004 + 0.006 * storm : 0)
             : ceiling ? 0 : sentY;
         up = (hop ? up + 0.0022 + 0.0032 * storm + 0.0014 * Math.sin(age * 0.12 + seed * 5) : up - 0.04392)
             + 0.0014 * Math.sin(age * 0.08 + seed * 3);
-        up = Math.clamp(up, -0.09, hop ? 0.038 : 0.016);
+        return Math.clamp(up, -0.09, hop ? 0.038 : 0.016);
+    }
 
-        stuck = started && roll0 > 0.02 && mx * mx + mz * mz < 0.0004 ? stuck + 1 : 0;
-        climb = nextClimb;
-        grounded = nextGrounded;
-        fade = thunder > 0.05f ? 1 : fade - 0.05f;
-        xd = ux * along - uz * across;
-        yd = climb > 0 ? 0.082 : up;
-        zd = uz * along + ux * across;
-
+    private void moveBush(double away) {
         BlockPos here = BlockPos.containing(x, y + MIDDLE, z);
         if (level.getBrightness(LightLayer.SKY, here) < 12 || stuck > 100 || fade <= 0 || away > 6400
                 || !level.getFluidState(here).isEmpty()) {

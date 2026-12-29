@@ -167,7 +167,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     public static void afterMainStage() {
         Scene scene = Compat.scene();
         if (scene == null || failed) return;
-        if (Compat.AFTER_SHADER_PACK && EndVeilRenderer.shaderPackInUse()) {
+        if (drawsAfterShaderPack() && EndVeilRenderer.shaderPackInUse()) {
             keptScene = scene;
             Compat.keepFog();
             return;
@@ -252,26 +252,46 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             Compat.open(new SettingsScreen(null));
         }
         ClientLevel level = client.level;
-        if (level != world) {
-            world = level;
-            benchmark = null;
+        if (level != world) changeWorld(client, level);
+        boolean refresh = refreshEffects(level);
+        // In a world only: before the first resource load has finished there is no particle atlas to ask.
+        if (level != null) Water.tick(client);
+        if (level == null || client.player == null || failed) {
             frame = null;
-            store = new SpawnStore();
-            work.reset();
-            Sky.forget();
-            HazeRing.worldChanged();
-            BlackRain.worldChanged();
-            Tumbleweed.worldChanged();
-            // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.
-            DustRenderer.BUFFER.close();
-            HazeRenderer.RENDERER.buffer.close();
-            RainRingRenderer.RENDERER.buffer.close();
-            // Never two storms at once: where the resource pack draws the dust with Polytone, this mod leaves it alone.
-            packDraws = level != null && FabricLoader.getInstance().isModLoaded("polytone")
-                && client.getResourceManager().getResource(PACK_DUST).isPresent();
-            packsLoaded = true;
-            if (packDraws) LOG.info("The Atmosphere resource pack draws the dust and sandstorms through Polytone; the mod's dust stays off");
+            return;
         }
+        boolean paused = client.isPaused();
+        if (paused && !refresh) return;
+        if (benchmark != null && benchmark.done()) {
+            for (String line : benchmark.results()) LOG.info("{}", line);
+            Compat.tell(client.player, Component.translatable("atmosphere-tweaks.test.done"));
+            benchmark = null;
+        }
+        updateFrame(client, level, paused);
+    }
+
+    private void changeWorld(Minecraft client, ClientLevel level) {
+        world = level;
+        benchmark = null;
+        frame = null;
+        store = new SpawnStore();
+        work.reset();
+        Sky.forget();
+        HazeRing.worldChanged();
+        BlackRain.worldChanged();
+        Tumbleweed.worldChanged();
+        // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.
+        DustRenderer.BUFFER.close();
+        HazeRenderer.RENDERER.buffer.close();
+        RainRingRenderer.RENDERER.buffer.close();
+        // Never two storms at once: where the resource pack draws the dust with Polytone, this mod leaves it alone.
+        packDraws = level != null && FabricLoader.getInstance().isModLoaded("polytone")
+            && client.getResourceManager().getResource(PACK_DUST).isPresent();
+        packsLoaded = true;
+        if (packDraws) LOG.info("The Atmosphere resource pack draws the dust and sandstorms through Polytone; the mod's dust stays off");
+    }
+
+    private boolean refreshEffects(ClientLevel level) {
         boolean refresh = packsLoaded;
         if (refresh) {
             packsLoaded = false;
@@ -292,19 +312,19 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 Stars.set(sky);
             }
         }
-        // In a world only: before the first resource load has finished there is no particle atlas to ask.
-        if (level != null) Water.tick(client);
-        if (level == null || client.player == null || failed) {
-            frame = null;
-            return;
-        }
-        boolean paused = client.isPaused();
-        if (paused && !refresh) return;
-        if (benchmark != null && benchmark.done()) {
-            for (String line : benchmark.results()) LOG.info("{}", line);
-            Compat.tell(client.player, Component.translatable("atmosphere-tweaks.test.done"));
-            benchmark = null;
-        }
+        return refresh;
+    }
+
+    private SpawnWork.HazeKinds hazeKinds() {
+        // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own. Another
+        // mod may leave a kind out for now (api.Parts), for example while a shader pack has its own haze.
+        return packDraws || atmosphericsInstalled() || !HazeRenderer.RENDERER.ready() ? NO_HAZE
+            : new SpawnWork.HazeKinds(settings.netherHaze && !Parts.leftOut(Parts.NETHER_HAZE),
+                settings.endHaze && !Parts.leftOut(Parts.END_HAZE),
+                settings.overworldHaze && !Parts.leftOut(Parts.OVERWORLD_HAZE));
+    }
+
+    private void updateFrame(Minecraft client, ClientLevel level, boolean paused) {
         boolean on = !packDraws && (benchmark != null ? benchmark.dust() : settings.sandstorm);
         // While /tick freeze holds the world, the game's rain and particles stand still; so does all this. The count of
         // ticks stands, nothing starts, and a finished search waits. /tick step lets single ticks through.
@@ -314,12 +334,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         Air now = Air.at(level.getGameTime(), level.getRainLevel(1f), level.getThunderLevel(1f));
         air = now;
         viewer = client.player.position();
-        // Not where the resource pack draws all this through Polytone, and no haze beside Atmospherics' own. Another
-        // mod may leave a kind out for now (api.Parts), for example while a shader pack has its own haze.
-        SpawnWork.HazeKinds haze = packDraws || atmosphericsInstalled() || !HazeRenderer.RENDERER.ready() ? NO_HAZE
-            : new SpawnWork.HazeKinds(settings.netherHaze && !Parts.leftOut(Parts.NETHER_HAZE),
-                settings.endHaze && !Parts.leftOut(Parts.END_HAZE),
-                settings.overworldHaze && !Parts.leftOut(Parts.OVERWORLD_HAZE));
+        SpawnWork.HazeKinds haze = hazeKinds();
         SpawnStore.Packet spawns = packDraws ? null : spawns(client, level, now, on, haze, runs);
         if (benchmark != null && !runs) benchmark.hold();
         Benchmark.Sample sample = benchmark == null || !runs ? null
@@ -355,24 +370,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     private void advance(Minecraft client, ClientLevel level, Air now, boolean dust, SpawnWork.HazeKinds haze, boolean allowRings) {
         SpawnWork.Result result = work.take();
         background = result == null ? 0 : result.nanos;
-        if (result != null) {
-            if (dust && (!result.starts.isEmpty() || !result.sounds.isEmpty())) {
-                SpawnWork.Pictures pictures = pictures(client);
-                if (pictures != null) SpawnWork.apply(client, level, result, pictures);
-            }
-            float born = store.time(result.tick);
-            if (dust) {
-                store.open.add(result.open, born);
-                store.sheltered.add(result.sheltered, born);
-                if (result.near) store.updateHeights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
-            }
-            if (haze.any()) {
-                store.deep.add(result.deep, born);
-                store.haze.add(result.haze, born);
-                store.mist.add(result.mist, born);
-            }
-            if (allowRings) store.rings.add(result.rings, born);
-        }
+        if (result != null) accept(client, level, result, dust, haze, allowRings);
         boolean rings = allowRings && now.storm() > 0;
         if ((dust || haze.any() || rings) && work.free(ticks, rings)) {
             LocalPlayer player = client.player;
@@ -385,6 +383,26 @@ public final class AtmosphereTweaks implements ClientModInitializer {
                 now.thunder() > 0.5f, client.getSoundManager().getSoundEvent(GroundEmitter.SOFT_WIND) != null
                     && client.getSoundManager().getSoundEvent(GroundEmitter.STRONG_WIND) != null));
         }
+    }
+
+    private void accept(Minecraft client, ClientLevel level, SpawnWork.Result result, boolean dust,
+                        SpawnWork.HazeKinds haze, boolean allowRings) {
+        if (dust && (!result.starts.isEmpty() || !result.sounds.isEmpty())) {
+            SpawnWork.Pictures pictures = pictures(client);
+            if (pictures != null) SpawnWork.apply(client, level, result, pictures);
+        }
+        float born = store.time(result.tick);
+        if (dust) {
+            store.open.add(result.open, born);
+            store.sheltered.add(result.sheltered, born);
+            if (result.near) store.updateHeights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
+        }
+        if (haze.any()) {
+            store.deep.add(result.deep, born);
+            store.haze.add(result.haze, born);
+            store.mist.add(result.mist, born);
+        }
+        if (allowRings) store.rings.add(result.rings, born);
     }
 
     /** The pictures for new particles from the game's atlases, or null while the atlas lacks the mod's. */

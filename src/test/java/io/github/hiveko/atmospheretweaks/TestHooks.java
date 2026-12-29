@@ -25,12 +25,15 @@ public final class TestHooks {
     private static int checked;
 
     public static void main(String[] args) throws Exception {
+        checked = 0;
+        WRONG.clear();
         String config = Files.readString(Path.of(args.length == 0 ? "src/main/resources" : args[0],
             "atmosphere-tweaks.mixins.json"));
         var names = Pattern.compile("\"(\\w+(?:Mixin|Accessor))\"").matcher(config);
         while (names.find()) mixin(read("io/github/hiveko/atmospheretweaks/mixin/" + names.group(1)));
         for (String line : WRONG) System.out.println("WRONG " + line);
         if (!WRONG.isEmpty()) throw new AssertionError(WRONG.size() + " hooks do not fit");
+        if (checked == 0) throw new AssertionError("No Mixin targets checked");
         System.out.println(checked + " hooks find their places in the game's classes");
     }
 

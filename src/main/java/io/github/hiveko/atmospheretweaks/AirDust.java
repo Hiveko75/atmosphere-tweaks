@@ -72,12 +72,8 @@ final class AirDust {
         ClientLevel level = look.level();
         Air air = look.air();
         pos.set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        if (level.isOutsideBuildHeight(pos)) return;
-        Holder<Biome> biome = level.getBiome(pos);
-        if (!Dust.blowsIn(biome) || !level.isEmptyBlock(pos) || !level.canSeeSky(pos)) return;
-        for (int up = 1; up <= 8; up++) {
-            if (!level.isEmptyBlock(probe.set(pos.getX(), pos.getY() + up, pos.getZ()))) return;
-        }
+        Holder<Biome> biome = shelteredSource(level);
+        if (biome == null) return;
         double swirl = air.swirl(x, z);
         double pace = nearGround(level) * (0.95 + 0.2 * Air.noise(x * 1.7, z * 1.7));
         double vx = air.flowX(swirl) * pace, vz = air.flowZ(swirl) * pace;
@@ -98,6 +94,16 @@ final class AirDust {
             if (!state.isAir() && !state.is(BlockTags.REPLACEABLE)) end = (i - 0.5) * step;
         }
         write(result.sheltered, look, x, y, z, vx, -0.003, vz, end, Dust.inTheAir(biome), air.shade(x, y, z));
+    }
+
+    private Holder<Biome> shelteredSource(ClientLevel level) {
+        if (level.isOutsideBuildHeight(pos)) return null;
+        Holder<Biome> biome = level.getBiome(pos);
+        if (!Dust.blowsIn(biome) || !level.isEmptyBlock(pos) || !level.canSeeSky(pos)) return null;
+        for (int up = 1; up <= 8; up++) {
+            if (!level.isEmptyBlock(probe.set(pos.getX(), pos.getY() + up, pos.getZ()))) return null;
+        }
+        return biome;
     }
 
     /** Sets probe to the block a sheltered grain has reached after t ticks. */

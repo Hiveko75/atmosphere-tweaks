@@ -80,21 +80,12 @@ final class Sending {
                     store.sheltered.add(result.sheltered, born);
                     store.updateHeights(result.heights, result.bands, result.heightBase, result.heightX, result.heightZ);
                 }
-                // Puffs and rings, as many as fill their rings within the test.
-                for (SpawnStore.Ring ring : new SpawnStore.Ring[]{store.deep, store.haze, store.mist, store.rings}) {
-                    SpawnStore.Batch batch = new SpawnStore.Batch();
-                    for (int i = 0; i < 40; i++) {
-                        int o = batch.next();
-                        for (int k = 0; k < SpawnStore.RECORD; k++) batch.data[o + k] = tick * 40 + i + k / 16f;
-                        batch.data[o + ring.life] = 120;
-                    }
-                    ring.add(batch, store.time(tick));
-                }
+                fillRings(store, tick);
                 store.follow((int) Math.floor(at.x), 70, -8, tick);
                 work.start(new SpawnWork.Look(world, air, tick, true, new SpawnWork.HazeKinds(false, false, false), false, 1, 1, 1, at, (int) Math.floor(at.x), 69, -8,
                     Vec3.ZERO, true, at.add(0, 1.6, 0), store.x, store.y, store.z, ParticleStatus.ALL, true, true));
                 if (tick % 7 == 3) continue;   // a tick without a picture
-                sent[0] = sent[1] = 0;
+                java.util.Arrays.fill(sent, 0);
                 DustRenderer.send(encoder, store);
                 if (tick > 150 && tick < 300) {
                     steady += sent[0];
@@ -102,15 +93,7 @@ final class Sending {
                 }
                 HazeRenderer.RENDERER.buffer.send(encoder, store, store.deep, store.haze, store.mist);
                 RainRingRenderer.RENDERER.buffer.send(encoder, store, store.rings);
-                same(DustRenderer.BUFFER, 0, store.open);
-                same(DustRenderer.BUFFER, 1, store.sheltered);
-                same(HazeRenderer.RENDERER.buffer, 0, store.deep);
-                same(HazeRenderer.RENDERER.buffer, 1, store.haze);
-                same(HazeRenderer.RENDERER.buffer, 2, store.mist);
-                same(RainRingRenderer.RENDERER.buffer, 0, store.rings);
-                for (int i = 0; i < store.heights.length; i++) {
-                    assert ((Card) DustRenderer.BUFFER.data()).bytes.getInt(DustRenderer.HEIGHTS_BASE * 16 + i * 4) == store.heights[i] : tick + ": height " + i;
-                }
+                verifyUploads(store, tick);
                 long again = sent[0];
                 DustRenderer.send(encoder, store);
                 HazeRenderer.RENDERER.buffer.send(encoder, store, store.deep, store.haze, store.mist);
@@ -127,6 +110,31 @@ final class Sending {
             for (Card card : cards) assert card.closed;
         } finally {
             field.set(null, before);
+        }
+    }
+
+    private static void fillRings(SpawnStore store, int tick) {
+        // Puffs and rings, as many as fill their rings within the test.
+        for (SpawnStore.Ring ring : new SpawnStore.Ring[]{store.deep, store.haze, store.mist, store.rings}) {
+            SpawnStore.Batch batch = new SpawnStore.Batch();
+            for (int i = 0; i < 40; i++) {
+                int o = batch.next();
+                for (int k = 0; k < SpawnStore.RECORD; k++) batch.data[o + k] = tick * 40 + i + k / 16f;
+                batch.data[o + ring.life] = 120;
+            }
+            ring.add(batch, store.time(tick));
+        }
+    }
+
+    private static void verifyUploads(SpawnStore store, int tick) {
+        same(DustRenderer.BUFFER, 0, store.open);
+        same(DustRenderer.BUFFER, 1, store.sheltered);
+        same(HazeRenderer.RENDERER.buffer, 0, store.deep);
+        same(HazeRenderer.RENDERER.buffer, 1, store.haze);
+        same(HazeRenderer.RENDERER.buffer, 2, store.mist);
+        same(RainRingRenderer.RENDERER.buffer, 0, store.rings);
+        for (int i = 0; i < store.heights.length; i++) {
+            assert ((Card) DustRenderer.BUFFER.data()).bytes.getInt(DustRenderer.HEIGHTS_BASE * 16 + i * 4) == store.heights[i] : tick + ": height " + i;
         }
     }
 

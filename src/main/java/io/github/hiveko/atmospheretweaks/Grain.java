@@ -155,35 +155,44 @@ abstract class Grain extends Quad {
         if (full == 0) return null;
 
         // As the game does it: up and down first, then the longer way of the other two, then the last.
-        double gotX = 0, gotZ = 0;
-        double gotY = ya;
-        for (long left = full; left != 0 && gotY != 0; left &= left - 1) {
-            int cell = Long.numberOfTrailingZeros(left);
-            if (beside(minX, maxX, x0 + (cell & 3)) && beside(minZ, maxZ, z0 + (cell >> 4))) gotY = until(gotY, bottom, top, y0 + (cell >> 2 & 3));
-        }
+        double gotY = vertical(full, pos.set(x0, y0, z0), ya, bottom, top);
         bottom += gotY;
         top += gotY;
-        boolean zFirst = Math.abs(xa) < Math.abs(za);
-        for (int turn = 0; turn < 2; turn++) {
-            if (zFirst == (turn == 0)) {
-                gotZ = za;
-                for (long left = full; left != 0 && gotZ != 0; left &= left - 1) {
-                    int cell = Long.numberOfTrailingZeros(left);
-                    if (beside(minX, maxX, x0 + (cell & 3)) && beside(bottom, top, y0 + (cell >> 2 & 3))) gotZ = until(gotZ, minZ, maxZ, z0 + (cell >> 4));
-                }
-                minZ += gotZ;
-                maxZ += gotZ;
-            } else {
-                gotX = xa;
-                for (long left = full; left != 0 && gotX != 0; left &= left - 1) {
-                    int cell = Long.numberOfTrailingZeros(left);
-                    if (beside(minZ, maxZ, z0 + (cell >> 4)) && beside(bottom, top, y0 + (cell >> 2 & 3))) gotX = until(gotX, minX, maxX, x0 + (cell & 3));
-                }
-                minX += gotX;
-                maxX += gotX;
-            }
+        // Reuse the scan cursor as the mask origin. No temporary boxes or collections per grain.
+        double gotX, gotZ;
+        if (Math.abs(xa) < Math.abs(za)) {
+            gotZ = horizontal(full, pos, za, false, 0, bottom, top);
+            gotX = horizontal(full, pos, xa, true, gotZ, bottom, top);
+        } else {
+            gotX = horizontal(full, pos, xa, true, 0, bottom, top);
+            gotZ = horizontal(full, pos, za, false, gotX, bottom, top);
         }
         return new Vec3(gotX, gotY, gotZ);
+    }
+
+    private double vertical(long full, BlockPos origin, double gotY, double bottom, double top) {
+        double half = bbWidth / 2f;
+        double minX = x - half, minZ = z - half, maxX = x + half, maxZ = z + half;
+        for (long left = full; left != 0 && gotY != 0; left &= left - 1) {
+            int cell = Long.numberOfTrailingZeros(left);
+            if (beside(minX, maxX, origin.getX() + (cell & 3)) && beside(minZ, maxZ, origin.getZ() + (cell >> 4))) gotY = until(gotY, bottom, top, origin.getY() + (cell >> 2 & 3));
+        }
+        return gotY;
+    }
+
+    private double horizontal(long full, BlockPos origin, double distance, boolean alongX, double moved,
+                              double bottom, double top) {
+        double half = bbWidth / 2f;
+        double along = alongX ? x : z, across = alongX ? z : x;
+        double low = across - half + moved, high = across + half + moved;
+        for (long left = full; left != 0 && distance != 0; left &= left - 1) {
+            int cell = Long.numberOfTrailingZeros(left);
+            int bx = origin.getX() + (cell & 3), bz = origin.getZ() + (cell >> 4);
+            if (beside(low, high, alongX ? bz : bx) && beside(bottom, top, origin.getY() + (cell >> 2 & 3))) {
+                distance = until(distance, along - half, along + half, alongX ? bx : bz);
+            }
+        }
+        return distance;
     }
 
     private static int cell(int x, int y, int z) {

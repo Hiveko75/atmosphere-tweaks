@@ -93,9 +93,21 @@ final class GroundEmitter {
         // Fewer grains start far downwind of the player: they would only fly away from them.
         double speed = air.speed() + 0.0001;
         double downwind = ((cx - look.player().x) * air.windX() + (cz - look.player().z) * air.windZ()) / speed;
-        float storm = air.storm(), thunder = air.thunder();
 
-        double chance = source.ground() * storm * look.groundGrains() * weight(downwind, 30 * speed);
+        float storm = air.storm(), thunder = air.thunder();
+        double ground = source.ground() * storm * look.groundGrains() * weight(downwind, 30 * speed);
+        groundGrains(look, result, source, ground, cx, cy, cz);
+        double flying = source.storm() * (0.03 + 0.6 * storm + 0.35 * thunder) * look.stormGrains() * weight(downwind, 60 * speed);
+        stormGrains(look, result, flying, cx, cy, cz);
+        tumbleweed(look, result, source, biome, cx, cy, cz);
+        windSounds(look, result, cx, cy, cz);
+    }
+
+    private void groundGrains(SpawnWork.Look look, SpawnWork.Result result, Dust.Source source, double chance,
+                              double cx, double cy, double cz) {
+        ClientLevel level = look.level();
+        Air air = look.air();
+        float thunder = air.thunder();
         if (chance > 0 && random.nextDouble() < chance && free(level, 3, 8)) {
             int count = Mth.floor(1 + 1.5 * thunder + random.nextDouble());
             double swirl = air.swirl(cx, cz);
@@ -111,8 +123,12 @@ final class GroundEmitter {
                     tint(source.red(), shade), tint(source.green(), shade), tint(source.blue(), shade), light, 0));
             }
         }
+    }
 
-        chance = source.storm() * (0.03 + 0.6 * storm + 0.35 * thunder) * look.stormGrains() * weight(downwind, 60 * speed);
+    private void stormGrains(SpawnWork.Look look, SpawnWork.Result result, double chance,
+                             double cx, double cy, double cz) {
+        ClientLevel level = look.level();
+        Air air = look.air();
         if (chance > 0 && random.nextDouble() < chance && free(level, 3, 8)) {
             double sx = cx + between(-0.5, 0.5), sy = cy + between(1.5, 13), sz = cz + between(-0.5, 0.5);
             probe.set(Mth.floor(sx), Mth.floor(sy), Mth.floor(sz));
@@ -126,7 +142,12 @@ final class GroundEmitter {
                     Compat.light(level, probe), (float) between(55, 100) * air.calm()));
             }
         }
+    }
 
+    private void tumbleweed(SpawnWork.Look look, SpawnWork.Result result, Dust.Source source, Holder<Biome> biome,
+                            double cx, double cy, double cz) {
+        ClientLevel level = look.level();
+        float thunder = look.air().thunder();
         // Tumbleweeds: in a thunderstorm, on sand and red sand of deserts and badlands, never two close together.
         if (source.tumbleweeds() && look.bushes() && !Dust.savanna(biome) && random.nextDouble() < 0.0012 * thunder
                 && free(level, 1, 8)) {
@@ -135,7 +156,11 @@ final class GroundEmitter {
                 result.starts.add(new SpawnWork.Start(SpawnWork.Kind.TUMBLEWEED, sx, sy, sz, 0, 0, 0, 1, 1, 1, 0, 0));
             }
         }
+    }
 
+    private void windSounds(SpawnWork.Look look, SpawnWork.Result result, double cx, double cy, double cz) {
+        ClientLevel level = look.level();
+        float storm = look.air().storm(), thunder = look.air().thunder();
         // The wind: soft in rain, strong in thunder; dry grass rustles now and then in clear weather.
         if (look.windSounds() && storm >= 0.7f && thunder <= 0.5f && random.nextFloat() < 0.02f && free(level, 2, 2)) {
             sound(result, cx, cy + between(1, 4), cz, SOFT, SoundSource.WEATHER, 0.7f);

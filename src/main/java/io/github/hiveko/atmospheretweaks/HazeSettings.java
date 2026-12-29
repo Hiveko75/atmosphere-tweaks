@@ -124,10 +124,10 @@ public final class HazeSettings {
                 }
             }
             if (object.has("night")) {
-                int[] night = range(object.get("night"));
+                TimeRange night = range(object.get("night"));
                 if (night != null) {
-                    nightStart = night[0];
-                    nightEnd = night[1];
+                    nightStart = night.start();
+                    nightEnd = night.end();
                 }
             }
             if (object.has("violet")) violet = tint(object.get("violet"), violet);
@@ -145,15 +145,15 @@ public final class HazeSettings {
         tint.color = color(o, "color");
         tint.top = height(o, "top");
         tint.topAway = height(o, "top_away");
-        int[] sunset = o.has("sunset") ? range(o.get("sunset")) : null;
-        int[] sunrise = o.has("sunrise") ? range(o.get("sunrise")) : null;
+        TimeRange sunset = o.has("sunset") ? range(o.get("sunset")) : null;
+        TimeRange sunrise = o.has("sunrise") ? range(o.get("sunrise")) : null;
         if (sunset != null) {
-            tint.sunsetStart = sunset[0];
-            tint.sunsetEnd = sunset[1];
+            tint.sunsetStart = sunset.start();
+            tint.sunsetEnd = sunset.end();
         }
         if (sunrise != null) {
-            tint.sunriseStart = sunrise[0];
-            tint.sunriseEnd = sunrise[1];
+            tint.sunriseStart = sunrise.start();
+            tint.sunriseEnd = sunrise.end();
         }
         return tint.color < 0 ? null : tint;
     }
@@ -172,12 +172,14 @@ public final class HazeSettings {
     }
 
     /** [start, end] in ticks of the day, each 0 to 24000; null when not readable. */
-    private static int[] range(JsonElement e) {
+    private record TimeRange(int start, int end) {}
+
+    private static TimeRange range(JsonElement e) {
         try {
             if (e != null && e.isJsonArray() && e.getAsJsonArray().size() == 2) {
                 int a = e.getAsJsonArray().get(0).getAsInt();
                 int b = e.getAsJsonArray().get(1).getAsInt();
-                return new int[] {Math.max(0, Math.min(24000, a)), Math.max(0, Math.min(24000, b))};
+                return new TimeRange(Math.clamp(a, 0, 24000), Math.clamp(b, 0, 24000));
             }
         } catch (RuntimeException ignored) {
             // not two numbers

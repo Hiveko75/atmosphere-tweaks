@@ -91,6 +91,8 @@ public final class TestDust {
         private final double floor;
         private boolean wall;
 
+        void addWall() { wall = true; }
+
         Hopper(double up, double floor) {
             super(null, 0, 80, 0, -0.06, up, 0, null, 0.8f, 0.7f, 0.5f, 15 << 20);
             this.floor = floor;
@@ -170,7 +172,7 @@ public final class TestDust {
         grain = new Hopper(0.065, 79.9);
         for (int i = 0; i < 30; i++) grain.tick();
         assert !removed.getBoolean(grain);
-        grain.wall = true;
+        grain.addWall();
         ticks = 0;
         while (!removed.getBoolean(grain) && ticks < 30) {
             grain.tick();

@@ -179,27 +179,31 @@ final class TestWorld {
         return into;
     }
 
+    private static synchronized void prepareRegistry() throws ReflectiveOperationException {
+        if (registry != null) return;
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        blockTags();
+        var lookup = GameSide.vanilla().lookupOrThrow(Registries.BIOME);
+        var ready = new MappedRegistry<Biome>(Registries.BIOME, Lifecycle.stable());
+        for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA,
+                Biomes.OCEAN, GameSide.PALE_GARDEN, Biomes.THE_END)) {
+            ready.register(key, lookup.getOrThrow(key).value(), RegistrationInfo.BUILT_IN);
+        }
+        ready.freeze();
+        var bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
+        bind.setAccessible(true);
+        for (ResourceKey<Biome> key : ready.registryKeySet()) {
+            List<TagKey<Biome>> tags = key == Biomes.BADLANDS ? List.of(BiomeTags.IS_BADLANDS)
+                : key == Biomes.SAVANNA ? List.of(BiomeTags.IS_SAVANNA) : List.of();
+            bind.invoke(GameSide.holder(ready, key), tags);
+        }
+        registry = ready;
+    }
+
     @SuppressWarnings("unchecked")
     static Level create(ResourceKey<Biome> biome, Terrain terrain) throws ReflectiveOperationException {
-        if (registry == null) {
-            SharedConstants.tryDetectVersion();
-            Bootstrap.bootStrap();
-            blockTags();
-            var lookup = GameSide.vanilla().lookupOrThrow(Registries.BIOME);
-            registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
-            for (ResourceKey<Biome> key : List.of(Biomes.PLAINS, Biomes.DESERT, Biomes.BADLANDS, Biomes.SAVANNA,
-                    Biomes.OCEAN, GameSide.PALE_GARDEN, Biomes.THE_END)) {
-                registry.register(key, lookup.getOrThrow(key).value(), RegistrationInfo.BUILT_IN);
-            }
-            registry.freeze();
-            var bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
-            bind.setAccessible(true);
-            for (ResourceKey<Biome> key : registry.registryKeySet()) {
-                List<TagKey<Biome>> tags = key == Biomes.BADLANDS ? List.of(BiomeTags.IS_BADLANDS)
-                    : key == Biomes.SAVANNA ? List.of(BiomeTags.IS_SAVANNA) : List.of();
-                bind.invoke(GameSide.holder(registry, key), tags);
-            }
-        }
+        prepareRegistry();
         Level level = blank(Level.class);
         level.biomes(registry);
         Holder<Biome> everywhere = GameSide.holder(registry, biome);

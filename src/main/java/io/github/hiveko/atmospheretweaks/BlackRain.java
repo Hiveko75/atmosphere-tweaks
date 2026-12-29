@@ -50,6 +50,7 @@ public final class BlackRain {
 
     static void worldChanged() {
         cellsTime = Long.MIN_VALUE;
+        cellsSize = 0;
         anyPale = false;
     }
 

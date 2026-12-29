@@ -65,44 +65,14 @@ public final class HazeState {
         if (look != null) wantStrength = mix(look.nightStrength, look.strength, day);
         float k = ringSet ? step(seconds, RING_SECONDS) : 1f;
         if (look != null && wantStrength > 0f) {
-            float lighten = 0.12f + 0.13f * day;
-            float dr = look.dayColor < 0 ? fogR + (1f - fogR) * lighten : ((look.dayColor >> 16) & 255) / 255f;
-            float dg = look.dayColor < 0 ? fogG + (1f - fogG) * lighten : ((look.dayColor >> 8) & 255) / 255f;
-            float db = look.dayColor < 0 ? fogB + (1f - fogB) * lighten : (look.dayColor & 255) / 255f;
-            float nr = look.nightColor < 0 ? dr : ((look.nightColor >> 16) & 255) / 255f;
-            float ng = look.nightColor < 0 ? dg : ((look.nightColor >> 8) & 255) / 255f;
-            float nb = look.nightColor < 0 ? db : (look.nightColor & 255) / 255f;
             // A ring that is not visible yet takes the new look at once and only fades in.
             float kLook = strength <= 0.002f ? 1f : k;
-            float wr = mix(nr, dr, day), wg = mix(ng, dg, day), wb = mix(nb, db, day);
             rain = clamp(rain, 0f, 1f);
-            if (look.rainColor >= 0 && rain > 0f) {
-                wr += (((look.rainColor >> 16) & 255) / 255f - wr) * rain;
-                wg += (((look.rainColor >> 8) & 255) / 255f - wg) * rain;
-                wb += ((look.rainColor & 255) / 255f - wb) * rain;
-            }
             thunder = clamp(thunder, 0f, 1f);
-            if (look.thunderColor >= 0 && thunder > 0f) {
-                wr += (((look.thunderColor >> 16) & 255) / 255f - wr) * thunder;
-                wg += (((look.thunderColor >> 8) & 255) / 255f - wg) * thunder;
-                wb += ((look.thunderColor & 255) / 255f - wb) * thunder;
-            }
-            // By night the ring turns to the look's rainy and stormy night colours, or, without them, the
-            // weather colours are darkened; either is fully on from a tenth of the rain on.
-            float wet = Math.max(rain, thunder);
-            float wetNight = (1f - clamp(day, 0f, 1f)) * Math.min(1f, wet * 10f);
-            if (look.rainNightColor >= 0 && wetNight > 0f) {
-                int stormy = look.thunderNightColor >= 0 ? look.thunderNightColor : look.rainNightColor;
-                wr += (mix(((look.rainNightColor >> 16) & 255) / 255f, ((stormy >> 16) & 255) / 255f, thunder) - wr) * wetNight;
-                wg += (mix(((look.rainNightColor >> 8) & 255) / 255f, ((stormy >> 8) & 255) / 255f, thunder) - wg) * wetNight;
-                wb += (mix((look.rainNightColor & 255) / 255f, (stormy & 255) / 255f, thunder) - wb) * wetNight;
-            } else if (wetNight > 0f) {
-                float storm = look.thunderNightColor < 0 ? 0f : thunder;
-                float keep = 1f - look.weatherNightDarkening;
-                wr = mix(wr, mix(wr * keep, ((look.thunderNightColor >> 16) & 255) / 255f, storm), wetNight);
-                wg = mix(wg, mix(wg * keep, ((look.thunderNightColor >> 8) & 255) / 255f, storm), wetNight);
-                wb = mix(wb, mix(wb * keep, (look.thunderNightColor & 255) / 255f, storm), wetNight);
-            }
+            float wetNight = (1f - clamp(day, 0f, 1f)) * Math.min(1f, Math.max(rain, thunder) * 10f);
+            float wr = channel(look, day, fogR, 16, rain, thunder, wetNight);
+            float wg = channel(look, day, fogG, 8, rain, thunder, wetNight);
+            float wb = channel(look, day, fogB, 0, rain, thunder, wetNight);
             if (violetColor >= 0 && violet > 0f) {
                 float v = clamp(violet * (1f - rain) * 1.35f, 0f, 1f);
                 violetShare = v;
@@ -153,6 +123,32 @@ public final class HazeState {
     /** The top's angle opposite the sun, within the same limits. */
     public float topAwayAngle() {
         return clamp(Math.max(topAway, ringAngles()[1] + 0.5f), -79f, 80f);
+    }
+
+    private static float channel(HazeSettings.Look look, float day, float fog, int shift,
+                                 float rain, float thunder, float wetNight) {
+        float lighten = 0.12f + 0.13f * day;
+        float light = look.dayColor < 0 ? fog + (1f - fog) * lighten : component(look.dayColor, shift);
+        float dark = look.nightColor < 0 ? light : component(look.nightColor, shift);
+        float value = mix(dark, light, day);
+        if (look.rainColor >= 0 && rain > 0f) value += (component(look.rainColor, shift) - value) * rain;
+        if (look.thunderColor >= 0 && thunder > 0f) value += (component(look.thunderColor, shift) - value) * thunder;
+        // Wet nights use the configured colours or darken the daytime weather colour.
+        if (wetNight > 0f) {
+            if (look.rainNightColor >= 0) {
+                int stormy = look.thunderNightColor >= 0 ? look.thunderNightColor : look.rainNightColor;
+                value += (mix(component(look.rainNightColor, shift), component(stormy, shift), thunder) - value) * wetNight;
+            } else {
+                float storm = look.thunderNightColor < 0 ? 0f : thunder;
+                float faded = value * (1f - look.weatherNightDarkening);
+                value = mix(value, mix(faded, component(look.thunderNightColor, shift), storm), wetNight);
+            }
+        }
+        return value;
+    }
+
+    private static float component(int colour, int shift) {
+        return ((colour >> shift) & 255) / 255f;
     }
 
     private static float step(float seconds, float tau) {

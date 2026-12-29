@@ -31,11 +31,7 @@ final class Benchmark {
     /** Counts one client tick; returns the sample that the frames of this tick belong to, or null while warming up. */
     Sample record(long nanos, long background, int spawns) {
         Sample s = tick % LEG_TICKS < WARM ? null : samples[leg()];
-        if (s != null) {
-            s.ticks[tick % LEG_TICKS - WARM] = nanos;
-            s.background[tick % LEG_TICKS - WARM] = background;
-            s.spawns += spawns;
-        }
+        if (s != null) s.recordTick(tick % LEG_TICKS - WARM, nanos, background, spawns);
         tick++;
         return s;
     }
@@ -56,6 +52,12 @@ final class Benchmark {
         private long[] frames = new long[16384];
         private long previous, spawns;
         private int n;
+
+        private void recordTick(int index, long nanos, long work, int count) {
+            ticks[index] = nanos;
+            background[index] = work;
+            spawns += count;
+        }
 
         synchronized void frame(long now) {
             if (previous != 0) {

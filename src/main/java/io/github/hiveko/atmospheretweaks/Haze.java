@@ -174,14 +174,8 @@ final class Haze {
         pos.set(look.blockX() + random.nextInt(reach) - random.nextInt(reach),
             look.blockY() + random.nextInt(reach) - random.nextInt(reach),
             look.blockZ() + random.nextInt(reach) - random.nextInt(reach));
-        BlockState state = level.getBlockState(pos);
-        boolean air = state.is(Blocks.AIR), caveAir = state.is(Blocks.CAVE_AIR), endStone = state.is(Blocks.END_STONE);
-        if (!air && !caveAir && !endStone) return;
-        Kind kind = kind(level.getBiome(pos));
-        if (kind == null || !kind.on(look.haze())) return;
-        // The End's puffs start from end stone, the Nether's from air, the Overworld's from air and cave air.
-        if (kind.where == Where.END ? !endStone : kind.where == Where.NETHER ? !air : endStone) return;
-
+        Kind kind = sourceKind(look);
+        if (kind == null) return;
         double dx = pos.getX() + 0.5 - look.player().x, dz = pos.getZ() + 0.5 - look.player().z;
         double chance = kind.rate(dx * dx + dz * dz, speed, pos.getY());
         if (chance <= 0 || random.nextDouble() >= chance || !fits(level, kind)) return;
@@ -208,6 +202,18 @@ final class Haze {
         // The resource pack gives a puff the same rise twice, where it is started and in the kind of particle.
         SpawnWork.write(kind.batch(result), look, x, y, z, drift(), kind.where == Where.MIST ? 0 : 0.002, drift(), kind.size,
             kind.red, kind.green, kind.blue, kind.number, light, kind.aspect(), LIFE);
+    }
+
+    private Kind sourceKind(SpawnWork.Look look) {
+        ClientLevel level = look.level();
+        BlockState state = level.getBlockState(pos);
+        boolean air = state.is(Blocks.AIR), caveAir = state.is(Blocks.CAVE_AIR), endStone = state.is(Blocks.END_STONE);
+        if (!air && !caveAir && !endStone) return null;
+        Kind kind = kind(level.getBiome(pos));
+        if (kind == null || !kind.on(look.haze())) return null;
+        // The End's puffs start from end stone, the Nether's from air, the Overworld's from air and cave air.
+        if (kind.where == Where.END ? !endStone : kind.where == Where.NETHER ? !air : endStone) return null;
+        return kind;
     }
 
     /**

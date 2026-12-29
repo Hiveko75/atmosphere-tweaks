@@ -226,7 +226,8 @@ public final class TestSky {
      * drawn with until 26 December 2026.
      */
     private static void ringMesh() {
-        assert HazeRing.PIECES == 576 && HazeRing.BAND_VERTICES == 3456;
+        assert HazeRing.PIECES == 576;
+        assert HazeRing.BAND_VERTICES == 3456;
         int[] list = HazeRing.triangleList();
         assert list.length == 3456;
         for (int piece = 0; piece < HazeRing.PIECES; piece++) {
@@ -542,9 +543,7 @@ public final class TestSky {
         java.nio.ByteBuffer[] game = {null};
         int gameIndices;
         try (var card = GameSide.standIn(data -> game[0] = java.nio.ByteBuffer.allocate(data.remaining()).put(data.duplicate()).flip())) {
-            var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            unsafeField.setAccessible(true);
-            Object renderer = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(net.minecraft.client.renderer.SkyRenderer.class);
+            Object renderer = TestWorld.blank(net.minecraft.client.renderer.SkyRenderer.class);
             var build = net.minecraft.client.renderer.SkyRenderer.class.getDeclaredMethod("buildStars");
             build.setAccessible(true);
             build.invoke(renderer);

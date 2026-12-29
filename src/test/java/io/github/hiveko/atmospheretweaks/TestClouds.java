@@ -146,6 +146,7 @@ public final class TestClouds {
                             Vector3fc[] fog = new Vector3fc[2];
                             Vector3f shift = null;
                             Vector3f[] night = new Vector3f[nights.length];
+                            Object skyBefore = null;
                             for (int moment = 0; moment < 2; moment++) {
                                 Sky.use(Map.of("sky", one));
                                 Sky.choose(true, true, true);
@@ -198,8 +199,6 @@ public final class TestClouds {
             cases, moved, most, worst * 255, worstNight * 255, mostSky * 255);
         assert worst * 255 < GameSide.ROUNDING && worstNight * 255 < GameSide.ROUNDING && mostSky == 0 : worst * 255 + " " + worstNight * 255 + " " + mostSky;
     }
-
-    private static Object skyBefore;
 
     /** What night vision makes of a colour: brighter, at full strength until its strongest part is full. */
     private static Vector3f bright(Vector3fc colour, float night) {
