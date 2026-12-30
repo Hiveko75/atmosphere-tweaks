@@ -95,8 +95,8 @@ public final class HazeSettings {
         }
 
         /**
-         * How far the ring has turned back from this colour after sunset, 0 to 1: nothing until the second half of the
-         * sunset's window, all of it from the window's end until six hours (6000 ticks) after its middle.
+         * How much sunset glow the ring can take during the 6000 ticks after the sunset window's midpoint.
+         * Both windows contribute to the ring's tint, even when a pack makes them overlap.
          */
         float sunsetOver(float ticks) {
             int length = Math.floorMod(sunsetEnd - sunsetStart, 24000);
@@ -104,7 +104,7 @@ public final class HazeSettings {
             float middle = sunsetStart + length / 2f;
             float after = (ticks - middle) % 24000f;
             if (after < 0f) after += 24000f;
-            return after >= 6000f ? 0f : Math.max(0f, 1f - window(ticks, sunsetStart, sunsetEnd) * HazeState.RED_GAIN);
+            return after >= 6000f ? 0f : Math.max(0f, 1f - at(ticks) * HazeState.RED_GAIN);
         }
     }
 

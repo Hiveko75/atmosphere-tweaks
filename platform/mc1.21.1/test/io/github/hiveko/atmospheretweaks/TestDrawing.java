@@ -521,6 +521,9 @@ public final class TestDrawing {
             // A resource pack's red in the morning: the sunrise has the same glow in the fog, but the ring takes none of it.
             ring.violet.sunsetStart = 22000;
             ring.violet.sunsetEnd = 23400;
+            // Leave no active sunrise tint to mask a missing evening-only check.
+            ring.violet.sunriseStart = 0;
+            ring.violet.sunriseEnd = 0;
             level.clock = 23500;
             assert ring.violet.sunsetOver(23500) == 1;
             for (int i = 0; i < 2; i++) {
@@ -532,6 +535,7 @@ public final class TestDrawing {
                 begin(0, 0, 0);
                 Compat.ring(new Matrix4f(), PROJECTION, 0);
                 seen[i] = HazeRing.horizonColor();
+                assert seen[i] != null : "no morning ring facing " + look;
             }
             assert java.util.Arrays.equals(seen[0], seen[1]) : "morning: " + java.util.Arrays.deepToString(seen);
             look.set(-1, 0, 0);

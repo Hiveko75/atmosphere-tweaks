@@ -32,6 +32,7 @@ public final class TestStorm {
         world = TestWorld.create(Biomes.DESERT, TestWorld::desert);
         benchmark();
         worldChange();
+        overlappingTints();
         weatherColours();
         BossColours.check();
         bossInterpolation();
@@ -242,6 +243,25 @@ public final class TestStorm {
         vertical.setDouble(bush, 0.082);
         velocity.invoke(bush, 0.2, 1f, 1f);
         assert climb.getInt(bush) == 0 && grounded.getBoolean(bush) : "ceiling ends a climb";
+    }
+
+    /** A pack may keep the ring red with its sunrise window while the sunset window fades. */
+    private static void overlappingTints() {
+        HazeSettings ring = new HazeSettings();
+        ring.add(new java.io.StringReader("""
+                {"violet":{"color":"#D55246","sunset":[11500,13500],"sunrise":[12000,14000]}}
+                """), "overlapping tints");
+        HazeSettings.Tint tint = ring.violet;
+        assert tint.at(13250) == 1f && tint.sunsetOver(13250) == 0f;
+        assert tint.sunsetOver(13500) == 0f;
+        assert Math.abs(tint.sunsetOver(13750) - 0.325f) < 1e-6f;
+        assert tint.sunsetOver(14000) == 1f;
+        assert tint.sunsetOver(18500) == 0f;
+        // With separate windows the same fade happens 500 ticks earlier.
+        tint.sunriseStart = 22000;
+        tint.sunriseEnd = 24000;
+        assert Math.abs(tint.sunsetOver(13250) - 0.325f) < 1e-6f;
+        assert tint.sunsetOver(13500) == 1f;
     }
 
     private static void worldChange() throws Exception {
