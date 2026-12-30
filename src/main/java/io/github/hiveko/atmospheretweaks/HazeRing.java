@@ -182,7 +182,8 @@ public final class HazeRing {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return bands;
         try {
-            frame(Compat.camera(), client.level, fogColor);
+            Camera camera = Compat.camera();
+            frame(camera, client.level, fogColor);
             long now = System.nanoTime();
             // skipcq: JAVA-W1060
             float seconds = lastFrame == 0 ? 0f : (now - lastFrame) / 1.0e9f;
@@ -192,7 +193,10 @@ public final class HazeRing {
             float day = settings.nightStart >= 0
                     ? 1f - HazeSettings.window(dayTicks, settings.nightStart, settings.nightEnd)
                     : Math.max(0f, Math.min(1f, (float) Math.cos(sunAngle) * 2f + 0.5f));
-            BossDarkening boss = BossDarkening.at(Compat.bossDarkening(client.gameRenderer, Compat.partial()));
+            float partial = Compat.partial();
+            float darkening = Compat.bossDarkening(client.gameRenderer, partial);
+            BossDarkening boss = BossDarkening.at(darkening);
+            if (darkening > 0) boss = boss.withNightVision(fogColor, CloudFog.nightVision(camera, partial));
             boss.update(STATE, settings.isEmpty() ? null : settings.look(biome), day, fogColor, seconds,
                     settings.violet, dayTicks, rain, thunder);
 

@@ -34,9 +34,12 @@ final class CloudFog {
         // Under water, in lava and in powder snow the fog has a colour of another kind.
         if (!Compat.fogOfTheAir()) return new Vector3f();
         Camera camera = Compat.camera();
-        float night = camera.entity() instanceof LivingEntity seeing && seeing.hasEffect(MobEffects.NIGHT_VISION)
+        return shift(camera, Compat.fogColour(), nightVision(camera, partial), client.options.getEffectiveRenderDistance(), level, partial);
+    }
+
+    static float nightVision(Camera camera, float partial) {
+        return camera.entity() instanceof LivingEntity seeing && seeing.hasEffect(MobEffects.NIGHT_VISION)
             && !seeing.hasEffect(MobEffects.DARKNESS) ? Compat.nightVision(seeing, partial) : 0;
-        return shift(camera, Compat.fogColour(), night, client.options.getEffectiveRenderDistance(), level, partial);
     }
 
     /** The same for a camera; drawn: the fog colour of this frame, as the game's shaders get it; night: see below. */

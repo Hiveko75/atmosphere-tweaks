@@ -1,8 +1,18 @@
 package io.github.hiveko.atmospheretweaks;
 
-/** The evening's fog colour for the soft clouds, which this version does not have; only the time is shared. */
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+
+/** Fog helpers for the sky on 1.21.1, which has no soft clouds. */
 final class CloudFog {
     private CloudFog() {}
+
+    static float nightVision(Camera camera, float partial) {
+        return camera.getEntity() instanceof LivingEntity seeing && seeing.hasEffect(MobEffects.NIGHT_VISION)
+            && !seeing.hasEffect(MobEffects.DARKNESS) ? GameRenderer.getNightVisionScale(seeing, partial) : 0;
+    }
 
     /** For a tick of the evening the one of the morning with the sun at the same height; every other tick stays. */
     static double morning(double time) {

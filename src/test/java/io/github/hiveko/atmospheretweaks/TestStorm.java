@@ -1,10 +1,17 @@
 package io.github.hiveko.atmospheretweaks;
 
 import io.github.hiveko.atmospheretweaks.api.Parts;
+import net.minecraft.client.Camera;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -13,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Random;
 
 /** Checks of the sandstorm's work in a piece of real desert ({@link TestWorld}), without a running game. */
@@ -27,6 +35,7 @@ public final class TestStorm {
         weatherColours();
         BossColours.check();
         bossInterpolation();
+        cameraVision();
         bushContacts();
         controls();
         callbacks();
@@ -153,6 +162,20 @@ public final class TestStorm {
         } finally {
             settings.skyAndFog = sky;
         }
+    }
+
+    private static void cameraVision() throws ReflectiveOperationException {
+        var camera = TestWorld.blank(Camera.class);
+        assert CloudFog.nightVision(camera, 0) == 0;
+        var player = TestWorld.blank(LocalPlayer.class);
+        field(Camera.class, "entity").set(camera, player);
+        var effects = new HashMap<Holder<MobEffect>, MobEffectInstance>();
+        field(LivingEntity.class, "activeEffects").set(player, effects);
+        assert CloudFog.nightVision(camera, 0) == 0;
+        effects.put(MobEffects.NIGHT_VISION, new MobEffectInstance(MobEffects.NIGHT_VISION, 300));
+        assert CloudFog.nightVision(camera, 0) == 1;
+        effects.put(MobEffects.DARKNESS, new MobEffectInstance(MobEffects.DARKNESS, 100));
+        assert CloudFog.nightVision(camera, 0) == 0;
     }
 
     /** The renderer interpolates between the previous and current tick, including after the boss leaves. */
@@ -556,6 +579,7 @@ public final class TestStorm {
         sea.set(1, 63, 0, Blocks.AIR.defaultBlockState());
         assert GroundEmitter.rainSurface(sea, water.east()) != null;
         assert !Precipitation.rainsAt(sea.getBiome(water).value(), new BlockPos(0, 1000, 0), sea);
+        ringEdges();
         waterPlants();
         drops();
         GroundEmitter emitter = new GroundEmitter();
@@ -585,6 +609,24 @@ public final class TestStorm {
         System.out.printf("Rain rings a tick on a sea: %.1f of %.1f within 32 blocks%n", rings / (double) ticks, expected);
     }
 
+    // The emitter checks a double before storing a float. An exact edge can belong to either column.
+    private static boolean insideOddColumn(float x) {
+        double column = Math.floor(x);
+        return x != column && ((int) column & 1) != 0;
+    }
+
+    private static void ringEdges() {
+        for (float edge : new float[]{-9, 9}) {
+            double water = Math.nextDown((double) edge);
+            assert (float) water == edge;
+            assert !insideOddColumn((float) water);
+            assert !insideOddColumn(Math.nextDown(edge));
+            assert insideOddColumn(Math.nextUp(edge));
+            assert insideOddColumn(Math.nextDown(edge + 1));
+            assert !insideOddColumn(edge + 1);
+        }
+    }
+
     /** Rings start and land only on open still water and water plants. */
     private static void waterPlants() throws Exception {
         var slab = Blocks.OAK_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
@@ -604,7 +646,7 @@ public final class TestStorm {
                 emitter.tick(look(shallow, Air.at(5000, 1, 0), tick, new Vec3(0.5, 64, 0.5), Vec3.ZERO, true, true), result);
                 for (int i = 0; i < result.rings.count; i++) {
                     all++;
-                    if (((int) Math.floor(result.rings.data[i * SpawnStore.RECORD]) & 1) == 1) beside++;
+                    if (insideOddColumn(result.rings.data[i * SpawnStore.RECORD])) beside++;
                 }
             }
             // Plants can also start rings. A large planted area must not depend on nearby open water.
