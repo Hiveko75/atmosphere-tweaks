@@ -194,8 +194,8 @@ public final class TestSky {
         }
         for (float ticks : new float[]{13500f, 14000f, 18499f}) assert ring.violet.sunsetOver(ticks) == 1f : ticks;
         assert Math.abs(ring.violet.sunsetOver(13250f) - (1f - 0.5f * 1.35f)) < 1e-6f : ring.violet.sunsetOver(13250f);
-        for (float ticks = 13001f; ticks <= 13500f; ticks++) {
-            float step = ring.violet.sunsetOver(ticks) - ring.violet.sunsetOver(ticks - 1f);
+        for (int ticks = 13001; ticks <= 13500; ticks++) {
+            float step = ring.violet.sunsetOver(ticks) - ring.violet.sunsetOver(ticks - 1);
             assert step >= 0f && step < 0.005f : ticks + " " + step;
         }
         HazeSettings.Tint midnight = new HazeSettings.Tint();
