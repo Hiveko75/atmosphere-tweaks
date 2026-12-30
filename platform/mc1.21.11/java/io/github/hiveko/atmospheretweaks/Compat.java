@@ -171,6 +171,10 @@ public final class Compat {
         return GameRenderer.getNightVisionScale(seeing, partial);
     }
 
+    static float bossDarkening(GameRenderer renderer, float partial) {
+        return renderer.getDarkenWorldAmount(partial);
+    }
+
     /** The part of a tick that has passed, as the game draws its world with. */
     static float partial() {
         return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);

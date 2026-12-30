@@ -26,6 +26,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -135,6 +136,10 @@ public final class Compat {
         int id = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(2);
         light.turnOffLightLayer();
         return new GpuTextureView(id);
+    }
+
+    static float bossDarkening(GameRenderer renderer, float partial) {
+        return renderer.getDarkenWorldAmount(partial);
     }
 
     /** The part of a tick that has passed, as the game draws its world with. */

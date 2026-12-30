@@ -66,7 +66,8 @@ over on the first start.
   and distances blend between biomes as the game's own do and follow a change over about two seconds. Left to the mod
   Atmospherics while that is installed; an Iris shader pack draws its own sky.
 - **Haze ring.** A soft band of colour around the horizon, per biome. At dusk and dawn it turns red, and orange towards
-  the sun. It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to Atmospherics while that is
+  the sun. When a boss darkens the sky, the ring dims with the fog.
+  It came from Presentation Tweaks (its sky fade) on 25 December 2026. Left to Atmospherics while that is
   installed. Different from the resource pack on purpose: the ring stands high towards the sun (its top at 65 degrees)
   and sinks evenly to 10 degrees on the other side of the sky, where the pack has 30 all the way round; the orange
   turns into the red over that whole half circle, where in the pack it ends at the sun's sides; and it lasts longer.

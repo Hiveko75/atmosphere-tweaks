@@ -25,6 +25,8 @@ public final class TestStorm {
         benchmark();
         worldChange();
         weatherColours();
+        BossColours.check();
+        bossInterpolation();
         bushContacts();
         controls();
         callbacks();
@@ -151,6 +153,25 @@ public final class TestStorm {
         } finally {
             settings.skyAndFog = sky;
         }
+    }
+
+    /** The renderer interpolates between the previous and current tick, including after the boss leaves. */
+    private static void bossInterpolation() throws ReflectiveOperationException {
+        var renderer = TestWorld.blank(net.minecraft.client.renderer.GameRenderer.class);
+        Class<?> type = net.minecraft.client.renderer.GameRenderer.class;
+        Field current;
+        try {
+            current = field(type, "bossOverlayWorldDarkening");
+        } catch (NoSuchFieldException older) {
+            current = field(type, "darkenWorldAmount");
+        }
+        current.setFloat(renderer, 1);
+        assert Compat.bossDarkening(renderer, 0) == 0;
+        assert Compat.bossDarkening(renderer, 0.5f) == 0.5f;
+        assert Compat.bossDarkening(renderer, 1) == 1;
+        field(type, current.getName() + "O").setFloat(renderer, 1);
+        current.setFloat(renderer, 0);
+        assert Compat.bossDarkening(renderer, 0.25f) == 0.75f;
     }
 
     private static void weatherColours() {

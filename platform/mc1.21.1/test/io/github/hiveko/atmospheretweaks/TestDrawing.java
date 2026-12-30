@@ -512,6 +512,7 @@ public final class TestDrawing {
                 Compat.ring(new Matrix4f(), PROJECTION, 0);
                 seen[i] = HazeRing.horizonColor();
                 assert seen[i] != null : "no ring at " + level.clock;
+                if (i == 0) bossHorizon(seen[i]);
             }
             assert seen[0][0] > seen[1][0] + 0.1f : "evening: " + java.util.Arrays.deepToString(seen);
             assert seen[2][0] > 0.9f && seen[2][2] > 0.5f : "noon: " + java.util.Arrays.deepToString(seen);
@@ -538,6 +539,30 @@ public final class TestDrawing {
             assert SunsetGlow.of(CAMERA, level, level.getSunAngle(1), 32, 1).w == 0;
         } finally {
             set(Camera.class, CAMERA, "forwards", before);
+        }
+    }
+
+    /** The sunset as drawn over fog that the game has already dimmed. */
+    private static void bossHorizon(float[] clear) throws ReflectiveOperationException {
+        GameRenderer renderer = Minecraft.getInstance().gameRenderer;
+        float[] fog = RenderSystem.getShaderFogColor().clone();
+        try {
+            set(GameRenderer.class, renderer, "darkenWorldAmountO", 1f);
+            set(GameRenderer.class, renderer, "darkenWorldAmount", 1f);
+            RenderSystem.setShaderFogColor(fog[0] * 0.7f, fog[1] * 0.6f, fog[2] * 0.6f, fog[3]);
+            HazeRing.worldChanged();
+            Sky.forget();
+            begin(0, 0, 0);
+            Compat.ring(new Matrix4f(), PROJECTION, 0);
+            float[] dark = HazeRing.horizonColor();
+            assert dark != null;
+            for (int i = 0; i < 3; i++) {
+                assert Math.abs(dark[i] - clear[i] * (i == 0 ? 0.7f : 0.6f)) < 1e-5f : java.util.Arrays.toString(dark);
+            }
+        } finally {
+            RenderSystem.setShaderFogColor(fog[0], fog[1], fog[2], fog[3]);
+            set(GameRenderer.class, renderer, "darkenWorldAmountO", 0f);
+            set(GameRenderer.class, renderer, "darkenWorldAmount", 0f);
         }
     }
 

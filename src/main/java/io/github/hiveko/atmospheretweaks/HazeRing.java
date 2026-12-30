@@ -192,15 +192,13 @@ public final class HazeRing {
             float day = settings.nightStart >= 0
                     ? 1f - HazeSettings.window(dayTicks, settings.nightStart, settings.nightEnd)
                     : Math.max(0f, Math.min(1f, (float) Math.cos(sunAngle) * 2f + 0.5f));
-            HazeSettings.Tint violet = settings.violet;
-            STATE.ring(settings.isEmpty() ? null : settings.look(biome), day, fogR, fogG, fogB, seconds,
-                    violet == null ? -1 : violet.color, violet == null ? 0f : violet.at(dayTicks),
-                    violet == null ? Float.NaN : violet.top, violet == null ? Float.NaN : violet.topAway, rain, thunder);
+            BossDarkening boss = BossDarkening.at(Compat.bossDarkening(client.gameRenderer, Compat.partial()));
+            boss.update(STATE, settings.isEmpty() ? null : settings.look(biome), day, fogColor, seconds,
+                    settings.violet, dayTicks, rain, thunder);
 
             boolean drawRing = STATE.strength > 0.003f;
             if (!drawRing) return bands;
-            Vector4f sunset = glow(client, sunAngle);
-            shown = STATE.mixedWith(sunset.x, sunset.y, sunset.z, sunset.w);
+            shown = boss.ringColour(STATE, glow(client, sunAngle));
             if (bandUp == null) build();
 
             // The meshes' +x is the sun's side: the east (+x) at sunrise, the west at sunset.
@@ -222,9 +220,7 @@ public final class HazeRing {
                 float sunX = (float) Math.cos(dayTicks / 24000.0 * Math.PI * 2.0);
                 float amount = Math.min(1f, glow * (1f - rain) * Math.abs(sunX) * 1.57f) * 0.85f;
                 if (amount > 0.01f) {
-                    Vector4f tint = new Vector4f(((twilight.color >> 16) & 255) / 255f,
-                            ((twilight.color >> 8) & 255) / 255f, (twilight.color & 255) / 255f,
-                            amount * Math.min(1f, STATE.strength));
+                    Vector4f tint = boss.twilight(twilight.color, amount * Math.min(1f, STATE.strength));
                     // skipcq: JAVA-W1060
                     bands.add(band(sideUp, base, below, 0f, tint));
                     // skipcq: JAVA-W1060
