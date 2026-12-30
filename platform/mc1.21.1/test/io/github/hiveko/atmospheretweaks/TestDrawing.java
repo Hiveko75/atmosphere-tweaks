@@ -517,6 +517,22 @@ public final class TestDrawing {
             assert seen[2][0] > 0.9f && seen[2][2] > 0.5f : "noon: " + java.util.Arrays.deepToString(seen);
             for (int i = 0; i < 3; i++) assert Math.abs(seen[3][i] - seen[1][i]) < 0.01f : "midnight: " + java.util.Arrays.deepToString(seen);
             System.out.println("Horizon of the ring at 13600 towards the sun and away from it, at noon and at midnight: " + java.util.Arrays.deepToString(seen));
+            // A resource pack's red in the morning: the sunrise has the same glow in the fog, but the ring takes none of it.
+            ring.violet.sunsetStart = 22000;
+            ring.violet.sunsetEnd = 23400;
+            level.clock = 23500;
+            assert ring.violet.sunsetOver(23500) == 1;
+            for (int i = 0; i < 2; i++) {
+                look.set(i == 0 ? 1 : -1, 0, 0);
+                HazeRing.worldChanged();
+                Sky.forget();
+                float inTheFog = SunsetGlow.of(CAMERA, level, level.getSunAngle(1), 12, 1).w;
+                assert i == 0 ? inTheFog > 0.2f : inTheFog == 0 : inTheFog;
+                begin(0, 0, 0);
+                Compat.ring(new Matrix4f(), PROJECTION, 0);
+                seen[i] = HazeRing.horizonColor();
+            }
+            assert java.util.Arrays.equals(seen[0], seen[1]) : "morning: " + java.util.Arrays.deepToString(seen);
             look.set(-1, 0, 0);
             level.clock = 18000;
             assert SunsetGlow.of(CAMERA, level, level.getSunAngle(1), 32, 1).w == 0;

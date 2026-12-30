@@ -222,7 +222,22 @@ public final class TestStorm {
         last.set(null, world);
         drawn.setLong(null, System.nanoTime());
         assert HazeRing.horizonColor().length == 3;
-        assert HazeRing.glow(null, 0).w == 0 : "no sunset colour in the ring without a time for it";
+        assert HazeRing.glow(null, 1).w == 0 : "no sunset colour in the ring without a time for it";
+        // Times from a resource pack that would let the ring take the sunrise's glow. Nothing may ask for that glow: there is no game here.
+        Field settings = field(HazeRing.class, "settings"), ticks = field(HazeRing.class, "dayTicks");
+        Object own = settings.get(null);
+        float hour = ticks.getFloat(null);
+        HazeSettings morning = new HazeSettings();
+        morning.violet = new HazeSettings.Tint();
+        morning.violet.color = 0xD55246;
+        morning.violet.sunsetStart = 23000;
+        morning.violet.sunsetEnd = 1000;
+        settings.set(null, morning);
+        ticks.setFloat(null, 1000);
+        assert morning.violet.sunsetOver(1000) == 1;
+        for (double angle : new double[]{0, -0.1, -1.3, 1.6 * Math.PI, 1.01 * Math.PI}) assert HazeRing.glow(null, (float) angle).w == 0 : angle;
+        settings.set(null, own);
+        ticks.setFloat(null, hour);
         HazeRing.settingsChanged();
         assert HazeRing.horizonColor() == null;
         drawn.setLong(null, System.nanoTime());

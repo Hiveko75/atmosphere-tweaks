@@ -99,8 +99,9 @@ public final class HazeSettings {
          * sunset's window, all of it from the window's end until six hours (6000 ticks) after its middle.
          */
         float sunsetOver(float ticks) {
-            if (color < 0 || sunsetStart == sunsetEnd) return 0f;
-            float middle = sunsetStart + Math.floorMod(sunsetEnd - sunsetStart, 24000) / 2f;
+            int length = Math.floorMod(sunsetEnd - sunsetStart, 24000);
+            if (color < 0 || length == 0) return 0f;
+            float middle = sunsetStart + length / 2f;
             float after = (ticks - middle) % 24000f;
             if (after < 0f) after += 24000f;
             return after >= 6000f ? 0f : Math.max(0f, 1f - window(ticks, sunsetStart, sunsetEnd) * HazeState.RED_GAIN);

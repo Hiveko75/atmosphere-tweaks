@@ -202,6 +202,8 @@ public final class TestSky {
         assert midnight.sunsetOver(13500f) == 0f : "no colour, no sunset";
         midnight.color = 0xD55246;
         assert midnight.sunsetOver(13500f) == 0f : "no window, no sunset";
+        midnight.sunsetStart = 24000;
+        assert midnight.sunsetOver(100f) == 0f : "a window from 24000 to 0 has no length";
         midnight.sunsetStart = 23000;
         midnight.sunsetEnd = 1000;
         assert midnight.sunsetOver(23100f) == 0f && midnight.sunsetOver(0f) == 0f && midnight.sunsetOver(1000f) == 1f && midnight.sunsetOver(7000f) == 0f;

@@ -240,10 +240,12 @@ public final class HazeRing {
 
     /**
      * The sunset glow for the ring, its share in the last place: what the fog has of it, from when the ring's red goes.
-     * Before that, at sunrise and in rain the ring stays as it is.
+     * Before that, in rain and from midnight to noon the ring stays as it is, whatever times a resource pack gives the red:
+     * the same glow comes back at sunrise.
      */
     static Vector4f glow(Minecraft client, float sunAngle) {
-        float over = settings.violet == null ? 0f : settings.violet.sunsetOver(dayTicks) * (1f - rain);
+        boolean evening = Math.sin(sunAngle) > 0;
+        float over = settings.violet == null || !evening ? 0f : settings.violet.sunsetOver(dayTicks) * (1f - rain);
         if (over <= 0f) return new Vector4f(0);
         Vector4f glow = SunsetGlow.now(client, sunAngle, Compat.partial());
         glow.w *= over;

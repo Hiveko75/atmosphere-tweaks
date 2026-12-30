@@ -18,6 +18,16 @@ heights, and its colours by day, at night and in full rain are as before. **Not 
 | `TestDrawing` on 1.21.1, on Windows with the PC's graphics card in a hidden window | passes. In a desert at 13600 the ring is redder towards the sun, and away from it the same as at midnight |
 | All of the mod's Java tests on the versions they are for | 51 of 51 runs pass |
 
+The same day, after Codex's review: a resource pack can set its own times for the red, also ones that run into the
+morning. Then the ring took the sunrise's glow. Now it takes the glow only from noon to midnight, and a red window
+without a length (24000 to 0) counts as none. The mod's own times don't change. Checked without the game:
+
+| Check | Result |
+| --- | --- |
+| `TestDrawing` on 1.21.1, red from 22000 to 23400, drawn at 23500 | without the fix the ring is redder towards the sunrise (red 0.93 against 0.81) and the test fails; with it both sides are the same |
+| `TestStorm` on all six versions, red from 23000 to 1000, at 1000 | no glow at five sun angles from midnight to noon |
+| All of the mod's Java tests and the Python tests | 51 of 51 and 41 of 41 pass |
+
 ## Rain on water and waterlogged blocks, 29 December 2026
 
 With rain rings on, still water, seagrass and kelp get rings and no drops. Flowing water and waterlogged bottom slabs get
