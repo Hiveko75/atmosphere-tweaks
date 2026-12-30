@@ -10,6 +10,8 @@ public final class HazeState {
     private static final float RING_SECONDS = 2.5f;
     /** The same for the horizon cover rising and sinking (under water, below the world). */
     private static final float COVER_SECONDS = 0.35f;
+    /** The ring is all red from about three quarters of the red's window strength on. */
+    static final float RED_GAIN = 1.35f;
 
     public float r, g, b;
     public float strength;
@@ -74,7 +76,7 @@ public final class HazeState {
             float wg = channel(look, day, fogG, 8, rain, thunder, wetNight);
             float wb = channel(look, day, fogB, 0, rain, thunder, wetNight);
             if (violetColor >= 0 && violet > 0f) {
-                float v = clamp(violet * (1f - rain) * 1.35f, 0f, 1f);
+                float v = clamp(violet * (1f - rain) * RED_GAIN, 0f, 1f);
                 violetShare = v;
                 wr += (((violetColor >> 16) & 255) / 255f - wr) * v;
                 wg += (((violetColor >> 8) & 255) / 255f - wg) * v;
@@ -95,6 +97,11 @@ public final class HazeState {
         }
         strength += (wantStrength - strength) * k;
         ringSet = true;
+    }
+
+    /** The ring's colour with this share (0 to 1) of another one in it. The ring's own values stay as they are. */
+    float[] mixedWith(float red, float green, float blue, float share) {
+        return new float[] {mix(r, red, share), mix(g, green, share), mix(b, blue, share)};
     }
 
     /** Moves the horizon cover towards the given angles. */

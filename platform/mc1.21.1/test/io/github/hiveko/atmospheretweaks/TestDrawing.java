@@ -467,11 +467,62 @@ public final class TestDrawing {
         }
         level.setRainLevel(0);
         level.setThunderLevel(0);
+        sunsetGlow(level);
         Sky.choose(false, false, false);
         Vec3 game = new Vec3(0.1, 0.2, 0.3);
         assert SkyColours.sky(game) == game && SkyColours.fog(game) == game && SkyColours.clouds(game) == game && SkyColours.skyInFog(game, 1) == game;
         assert SkyColours.darkening(0.7f) == 0.7f && SkyColours.thick(true) && SkyColours.sunrise(null) == null && SkyColours.stars(0.4f, 1) == 0.4f;
         System.out.println("The hooks hand over the table's numbers; with the setting off everything is the game's");
+    }
+
+    /** The haze ring's sunset glow: the colour the hook hands to the game's fog, by how far the camera looks towards the sun. */
+    private static void sunsetGlow(TestWorld.Level level) throws Exception {
+        Vector3f before = CAMERA.getLookVector(), look = new Vector3f();
+        set(Camera.class, CAMERA, "forwards", look);
+        try {
+            level.clock = 13400;
+            float sun = level.getSunAngle(1);
+            float[] glow = SkyColours.sunrise(level.effects().getSunriseColor(level.getTimeOfDay(1), 1)).clone();
+            assert glow[3] > 0.3f : glow[3];
+            for (float towards : new float[]{1, 0.6f, 0, -1}) {
+                look.set(-towards, 0, (float) Math.sqrt(1 - towards * towards));
+                org.joml.Vector4f got = SunsetGlow.of(CAMERA, level, sun, 32, 1);
+                assert Math.abs(got.w - Math.max(0, towards) * glow[3]) < 1e-6f : towards + " " + got;
+                assert towards <= 0 || got.x == glow[0] && got.y == glow[1] && got.z == glow[2] : got;
+                assert SunsetGlow.of(CAMERA, level, sun, 3, 1).w == 0;
+            }
+            // The ring as it is drawn: redder towards the sun, the desert's night colour away from it, and that colour all round later on.
+            HazeSettings ring = new HazeSettings();
+            try (var in = Files.newBufferedReader(Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere/haze.json"))) {
+                ring.add(in, "test");
+            }
+            set(HazeRing.class, null, "settings", ring);
+            set(HazeRing.class, null, "packsCheckedAt", Long.MAX_VALUE / 2);
+            var options = TestWorld.blank(net.minecraft.client.Options.class);
+            set(net.minecraft.client.Options.class, options, "renderDistance", new net.minecraft.client.OptionInstance<>("test",
+                net.minecraft.client.OptionInstance.noTooltip(), (name, value) -> name, new net.minecraft.client.OptionInstance.IntRange(2, 32), 12, value -> {}));
+            set(Minecraft.class, Minecraft.getInstance(), "options", options);
+            float[][] seen = new float[4][];
+            for (int i = 0; i < 4; i++) {
+                level.clock = i < 2 ? 13600 : i == 2 ? 6000 : 18000;
+                look.set(i == 1 ? 1 : -1, 0, 0);
+                HazeRing.worldChanged();
+                Sky.forget();
+                begin(0, 0, 0);
+                Compat.ring(new Matrix4f(), PROJECTION, 0);
+                seen[i] = HazeRing.horizonColor();
+                assert seen[i] != null : "no ring at " + level.clock;
+            }
+            assert seen[0][0] > seen[1][0] + 0.1f : "evening: " + java.util.Arrays.deepToString(seen);
+            assert seen[2][0] > 0.9f && seen[2][2] > 0.5f : "noon: " + java.util.Arrays.deepToString(seen);
+            for (int i = 0; i < 3; i++) assert Math.abs(seen[3][i] - seen[1][i]) < 0.01f : "midnight: " + java.util.Arrays.deepToString(seen);
+            System.out.println("Horizon of the ring at 13600 towards the sun and away from it, at noon and at midnight: " + java.util.Arrays.deepToString(seen));
+            look.set(-1, 0, 0);
+            level.clock = 18000;
+            assert SunsetGlow.of(CAMERA, level, level.getSunAngle(1), 32, 1).w == 0;
+        } finally {
+            set(Camera.class, CAMERA, "forwards", before);
+        }
     }
 
     private static void same(Vec3 seen, double[] own) {

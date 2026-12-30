@@ -108,6 +108,7 @@ public final class TestClouds {
             }
         }
         eveningFog();
+        sunsetGlow();
         System.out.println("Cloud checks passed");
     }
 
@@ -199,6 +200,66 @@ public final class TestClouds {
         System.out.printf("Evening fog for the clouds: %d cases, %d of them changed (by up to %.2f); against the morning's fog at most %.2f of 255 off, with night vision %.2f before its brightening; the sky colours of evening and morning differ by %.2f%n",
             cases, moved, most, worst * 255, worstNight * 255, mostSky * 255);
         assert worst * 255 < GameSide.ROUNDING && worstNight * 255 < GameSide.ROUNDING && mostSky == 0 : worst * 255 + " " + worstNight * 255 + " " + mostSky;
+    }
+
+    /**
+     * The sunset glow for the haze ring is the one in the game's own fog: the fog colour of the biome with this share of
+     * it is what AtmosphericFogEnvironment works out. And the ring no longer stands out from that fog after sunset.
+     */
+    private static void sunsetGlow() throws Exception {
+        TestWorld.Level level = TestWorld.create(Biomes.PLAINS, (x, y, z) -> Blocks.AIR.defaultBlockState());
+        level.type = GameSide.vanilla().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
+        level.setRainLevel(0);
+        level.setThunderLevel(0);
+        Vec3 place = new Vec3(8, 70, 8);
+        Path files = Path.of("src/main/resources/assets/atmosphere-tweaks/atmosphere");
+        Sky.use(Sky.read(JsonParser.parseString(Files.readString(files.resolve("sky.json"))).getAsJsonObject()));
+        Sky.choose(true, true, true);
+        HazeSettings ring = new HazeSettings();
+        try (var reader = Files.newBufferedReader(files.resolve("haze.json"))) {
+            ring.add(reader, "test");
+        }
+        var game = new AtmosphericFogEnvironment();
+        Object white = GameSide.colour(1, 1, 1);
+        // The game's own sunset colour at these times (data/minecraft/timeline/day.json, read in 26.4.1).
+        int[][] sunset = {{13035, 0xecd25133}, {13252, 0xc1cc4733}, {13775, 0x36be3733}, {14192, 0x00b33333}};
+        double worst = 0, before = 0, after = 0;
+        for (int[] moment : sunset) {
+            level.clock = moment[0];
+            Sky.forget();
+            int argb = moment[1];
+            Object glow = Sky.apply(level, Sky.SUNRISE, GameSide.colour((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, (argb >>> 24) / 255f), place, true);
+            Object biome = Sky.apply(level, Sky.FOG, white, place, true);
+            for (float[] look : new float[][]{{-1, 0}, {-0.6f, 0.8f}, {0, 1}, {1, 0}}) {
+                Camera camera = camera(Map.of(EnvironmentAttributes.FOG_COLOR, biome, EnvironmentAttributes.SUNRISE_SUNSET_COLOR, glow,
+                    EnvironmentAttributes.SKY_COLOR, white, EnvironmentAttributes.SKY_FOG_END_DISTANCE, 512f,
+                    EnvironmentAttributes.SUN_ANGLE, 95f), new Vector3f(look[0], look[1], 0));
+                float sunAngle = (float) Math.toRadians(95);
+                Vector4f share = SunsetGlow.of(camera, sunAngle, 32, 1);
+                assert look[0] < 0 && moment[0] < 14192 ? share.w > 0 : share.w == 0 : moment[0] + " " + share;
+                assert SunsetGlow.of(camera, sunAngle, 3, 1).w == 0;
+                Vector3f fog = new Vector3f(GameSide.vector(biome)).lerp(new Vector3f(share.x, share.y, share.z), share.w);
+                Vector3f games = GameSide.baseColour(game, level, camera, 32);
+                worst = Math.max(worst, difference(fog, games));
+                if (look[0] != -1 || moment[0] != 13775) continue;
+                HazeState state = new HazeState();
+                state.ring(ring.look("minecraft:plains"), 0, 0, 0, 0, 10, ring.violet.color, ring.violet.at(moment[0]), ring.violet.top, ring.violet.topAway, 0, 0);
+                float[] mixed = state.mixedWith(share.x, share.y, share.z, share.w * ring.violet.sunsetOver(moment[0]));
+                before = apart(new Vector3f(state.r, state.g, state.b), games);
+                after = apart(new Vector3f(mixed), games);
+            }
+        }
+        Sky.use(Map.of());
+        Sky.choose(false, false, false);
+        System.out.printf("Sunset glow of the haze ring: at most %.2f of 255 off the game's fog; plains at 13775, how far red and blue stand apart from the fog's: %.0f of 255, without it %.0f%n",
+            worst * 255, after * 255, before * 255);
+        assert worst * 255 < GameSide.ROUNDING : worst * 255;
+        assert after < before : after + " " + before;
+    }
+
+    /** How much bluer (or redder) a colour is than another one. */
+    private static double apart(Vector3fc a, Vector3fc b) {
+        return Math.abs((a.z() - a.x()) - (b.z() - b.x()));
     }
 
     /** What night vision makes of a colour: brighter, at full strength until its strongest part is full. */

@@ -9,6 +9,8 @@ Changes since the 0.1.0 files of 27 December 2026. Not released yet, and not tri
 - With Atmospherics installed and its clouds switched off, the lit clouds over deserts and badlands are as faint as
   without it.
 - Sky colours and the haze ring no longer depend on the cloud settings.
+- After sunset the haze ring keeps the sunset's glow as long as the fog does. Looking towards the sun, it no longer turns
+  into a purple stripe in the red fog.
 - Rain rings appear only where rain really reaches the water: not under a roof and not on the snowy side of a border.
 - On 26.4.1 rain rings no longer appear on flowing water.
 - With rain rings on, waterlogged stairs keep the game's rain drops, and rings no longer land on waterlogged blocks.

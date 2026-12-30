@@ -73,7 +73,9 @@ over on the first start.
   The red runs from 11500 to 13500 and from 22000 to 24000 ticks of the day (the pack: 12000 to 13500 and 22000 to
   23500), the orange from 11300 to 13300 and from 23100 to 1100 (the pack: 11800 to 13300 and 23100 to 600). The red
   band of fog colour in the sky behind the ring sinks with it, and both fade evenly from the horizon up, where the
-  pack's fog band is solid up to 12 degrees. The colours are the pack's. With the ring switched off the sky is the pack's.
+  pack's fog band is solid up to 12 degrees. The colours are the pack's. After sunset the ring also takes
+  on the sunset glow the game mixes into the fog towards the sun, until that is gone (about 14200); otherwise the ring's
+  night colour would stand in the red fog as a stripe. With the ring switched off the sky is the pack's.
 - **Sun and moon in the rain.** In rain the sun and the moon stay faintly visible; in a thunderstorm they go out.
 - **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
   Presentation Tweaks as well and work beside Atmospherics.

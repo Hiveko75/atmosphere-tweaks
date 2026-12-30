@@ -187,6 +187,27 @@ public final class TestSky {
             wet.ring(look, 1f, 0.6f, 0.8f, 1f, 10f, ring.violet.color, 1f, ring.violet.top, ring.violet.topAway, 1f, 0f);
             assert wet.red == 0f && wet.topAwayAngle() == look.top && wet.ringAngles()[2] == look.top : biome;
         }
+        // After sunset the ring turns back from the red, and takes the fog's sunset glow by the same share: nothing before the
+        // red goes, all of it once the red is gone, nothing for the sunrise.
+        for (float ticks : new float[]{0f, 6000f, 11500f, 11600f, 12000f, 12500f, 13000f, 13100f, 18500f, 21900f, 22100f, 23750f, 23999f}) {
+            assert ring.violet.sunsetOver(ticks) == 0f : ticks + " " + ring.violet.sunsetOver(ticks);
+        }
+        for (float ticks : new float[]{13500f, 14000f, 18499f}) assert ring.violet.sunsetOver(ticks) == 1f : ticks;
+        assert Math.abs(ring.violet.sunsetOver(13250f) - (1f - 0.5f * 1.35f)) < 1e-6f : ring.violet.sunsetOver(13250f);
+        for (float ticks = 13001f; ticks <= 13500f; ticks++) {
+            float step = ring.violet.sunsetOver(ticks) - ring.violet.sunsetOver(ticks - 1f);
+            assert step >= 0f && step < 0.005f : ticks + " " + step;
+        }
+        HazeSettings.Tint midnight = new HazeSettings.Tint();
+        assert midnight.sunsetOver(13500f) == 0f : "no colour, no sunset";
+        midnight.color = 0xD55246;
+        assert midnight.sunsetOver(13500f) == 0f : "no window, no sunset";
+        midnight.sunsetStart = 23000;
+        midnight.sunsetEnd = 1000;
+        assert midnight.sunsetOver(23100f) == 0f && midnight.sunsetOver(0f) == 0f && midnight.sunsetOver(1000f) == 1f && midnight.sunsetOver(7000f) == 0f;
+        float[] plain = state.mixedWith(1f, 0f, 0.5f, 0f), all = state.mixedWith(1f, 0f, 0.5f, 1f);
+        assert plain[0] == state.r && plain[1] == state.g && plain[2] == state.b;
+        assert Math.abs(all[0] - 1f) < 1e-6f && Math.abs(all[1]) < 1e-6f && Math.abs(all[2] - 0.5f) < 1e-6f;
         // The sun sets in the west (-x) and rises in the east, in all of the hours in which the ring is red or orange.
         for (float ticks = 11300f; ticks <= 13500f; ticks += 50f) assert SkyBand.sunSide(ticks) == -1f : ticks;
         for (float ticks = 22000f; ticks <= 25100f; ticks += 50f) assert SkyBand.sunSide(ticks % 24000f) == 1f : ticks;

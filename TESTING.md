@@ -3,6 +3,21 @@
 Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
 settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
+## The haze ring after sunset, 30 December 2026
+
+Hiveko's screenshot from above the clouds showed a purple stripe at the horizon with red fog above and below it. Towards
+the sun the game mixes its sunset colour into the fog until about tick 14200. The ring's red ends at 13500, and its night
+colour had none of that glow. Now the ring takes the same share of it, from when its red goes. The sunrise, the ring's
+heights, and its colours by day, at night and in full rain are as before. **Not tried in the game.** Checked without it:
+
+| Check | Result |
+| --- | --- |
+| The screenshot's colours against the mod's formulas from before the change | the closest fit is a cold ocean at 13420 (the real biome and time are not known): fog #5F2227 and stripe #40254B, in the screenshot #5F2026 and #432143 |
+| `TestClouds` on 26.4.1, 26.3, 26.2, 26.1.2 and 1.21.11: the biome's fog colour with the ring's share of the glow, against the game's own fog calculation, at four times and in four directions | at most 1 of 255 off. In plains at 13775, looking at the sun, the gap between red and blue is 28 or 29 of 255 away from the fog's; without the glow 71 or 72 |
+| `TestSky`: when the ring takes the glow | nothing up to 13100 and for the sunrise, all of its share from 13500 on, no jump in between |
+| `TestDrawing` on 1.21.1, on Windows with the PC's graphics card in a hidden window | passes. In a desert at 13600 the ring is redder towards the sun, and away from it the same as at midnight |
+| All of the mod's Java tests on the versions they are for | 51 of 51 runs pass |
+
 ## Rain on water and waterlogged blocks, 29 December 2026
 
 With rain rings on, still water, seagrass and kelp get rings and no drops. Flowing water and waterlogged bottom slabs get

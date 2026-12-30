@@ -39,6 +39,10 @@ import java.util.List;
  * towards the sun and low opposite it, and the orange turns into the red over the whole half circle in between. Not drawn while an Iris shader pack is
  * in use (the shader pack draws its own sky), and left to the mod Atmospherics while that is installed.
  *
+ * <p>After sunset the red goes and the biome's night colour comes. The game's fog keeps its sunset glow longer than
+ * that, on the side of the sun; until it is gone the ring has the same share of it ({@link SunsetGlow}). Without it the
+ * ring stood as a purple stripe between the red fog above and below it (seen by Hiveko, 30 December 2026).
+ *
  * <p>Each band is one list of triangles and one draw call: two calls a frame, four while the twilight tint is on.
  * Until 26 December 2026 every piece of a band was a triangle fan with a draw call of its own, through the game's
  * sunrise pipeline: 96 or 192 calls a frame, which cost about 12 ms a frame on a Mac (Vulkan over Metal, which has
@@ -70,6 +74,8 @@ public final class HazeRing {
     private static float dayTicks;
     private static float rain;
     private static float thunder;
+    /** The ring's colour on this frame, with the sunset glow in it. */
+    private static float[] shown = new float[3];
     private static Object lastLevel;
     private static long lastFrame;
 
@@ -193,6 +199,8 @@ public final class HazeRing {
 
             boolean drawRing = STATE.strength > 0.003f;
             if (!drawRing) return bands;
+            Vector4f sunset = glow(client, sunAngle);
+            shown = STATE.mixedWith(sunset.x, sunset.y, sunset.z, sunset.w);
             if (bandUp == null) build();
 
             // The meshes' +x is the sun's side: the east (+x) at sunrise, the west at sunset.
@@ -202,7 +210,7 @@ public final class HazeRing {
             float middle = tan(angles[1]);
             Vector3f below = new Vector3f(angles[0], angles[0], middle);
             Vector3f above = new Vector3f(angles[2], STATE.topAwayAngle(), middle);
-            Vector4f color = new Vector4f(STATE.r, STATE.g, STATE.b, STATE.strength);
+            Vector4f color = new Vector4f(shown[0], shown[1], shown[2], STATE.strength);
             // skipcq: JAVA-W1060
             bands.add(band(bandUp, base, below, 0f, color));
             // skipcq: JAVA-W1060
@@ -230,6 +238,18 @@ public final class HazeRing {
         return bands;
     }
 
+    /**
+     * The sunset glow for the ring, its share in the last place: what the fog has of it, from when the ring's red goes.
+     * Before that, at sunrise and in rain the ring stays as it is.
+     */
+    static Vector4f glow(Minecraft client, float sunAngle) {
+        float over = settings.violet == null ? 0f : settings.violet.sunsetOver(dayTicks) * (1f - rain);
+        if (over <= 0f) return new Vector4f(0);
+        Vector4f glow = SunsetGlow.now(client, sunAngle, Compat.partial());
+        glow.w *= over;
+        return glow;
+    }
+
     private static long ringDrawnAt;
 
     /**
@@ -240,7 +260,7 @@ public final class HazeRing {
         // skipcq: JAVA-W1066
         if (ringDrawnAt == 0 || System.nanoTime() - ringDrawnAt > 1_000_000_000L) return null;
         float a = Math.min(1f, STATE.strength);
-        return new float[] {fogR + (STATE.r - fogR) * a, fogG + (STATE.g - fogG) * a, fogB + (STATE.b - fogB) * a};
+        return new float[] {fogR + (shown[0] - fogR) * a, fogG + (shown[1] - fogG) * a, fogB + (shown[2] - fogB) * a};
     }
 
     /**

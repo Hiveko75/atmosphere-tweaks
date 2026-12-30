@@ -93,6 +93,18 @@ public final class HazeSettings {
             if (color < 0) return 0f;
             return Math.max(window(ticks, sunsetStart, sunsetEnd), window(ticks, sunriseStart, sunriseEnd));
         }
+
+        /**
+         * How far the ring has turned back from this colour after sunset, 0 to 1: nothing until the second half of the
+         * sunset's window, all of it from the window's end until six hours (6000 ticks) after its middle.
+         */
+        float sunsetOver(float ticks) {
+            if (color < 0 || sunsetStart == sunsetEnd) return 0f;
+            float middle = sunsetStart + Math.floorMod(sunsetEnd - sunsetStart, 24000) / 2f;
+            float after = (ticks - middle) % 24000f;
+            if (after < 0f) after += 24000f;
+            return after >= 6000f ? 0f : Math.max(0f, 1f - window(ticks, sunsetStart, sunsetEnd) * HazeState.RED_GAIN);
+        }
     }
 
     /** The whole ring turns towards this colour in its windows; null when no pack sets it. */

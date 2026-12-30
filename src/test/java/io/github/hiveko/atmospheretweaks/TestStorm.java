@@ -222,6 +222,7 @@ public final class TestStorm {
         last.set(null, world);
         drawn.setLong(null, System.nanoTime());
         assert HazeRing.horizonColor().length == 3;
+        assert HazeRing.glow(null, 0).w == 0 : "no sunset colour in the ring without a time for it";
         HazeRing.settingsChanged();
         assert HazeRing.horizonColor() == null;
         drawn.setLong(null, System.nanoTime());
