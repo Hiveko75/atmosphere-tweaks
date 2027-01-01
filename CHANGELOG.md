@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-Changes since the 0.1.0 files of 27 December 2026. Not released yet, and not tried in the game.
+Changes since the 0.1.0 files of 27 December 2026. This version has not yet been tested in game.
 
 - On 1.21.11, 26.1.2 and 26.2 the mod leaves the clouds to Atmospherics while Atmospherics' own clouds are on. When they
   are switched off, the clouds chosen here come back, also in a running world.
@@ -19,6 +19,7 @@ Changes since the 0.1.0 files of 27 December 2026. Not released yet, and not tri
   late.
 - Grains notice sooner when the ground below them has changed.
 - The dust sliders move in steps of 5% with the arrow keys.
+- The mod's icon shows its landscape by day instead of at sunset.
 
 ## 0.1.0
 
