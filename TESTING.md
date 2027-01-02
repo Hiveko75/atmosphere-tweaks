@@ -3,6 +3,22 @@
 Until 26 December 2026, 18:00, the mod was called Atmosphere: id and folder `vf_atmosphere`, commands `/atmosphere`,
 settings `config/atmosphere.properties`, code package `vf.atmosphere`. The notes below keep the names of their time.
 
+## Sun and moon halo, 2 January 2027
+
+The halo came from Presentation Tweaks' test build 33, where it was part of the last step of the picture. Here it is one
+draw of its own after the clouds and the rain and before the hand. The sun's look by day is the one Hiveko chose from a
+calculated picture, and the moon's is the one seen in build 33. The low sun's colour is scaled from build 33 and has not
+been seen in the game. **Not tried in the game.** Checked without it:
+
+| Check | Result |
+| --- | --- |
+| `TestHalo` on all six versions | passes: the bodies stand where the game turns them; the shader's view direction is the one the projection gives, for both depth ranges, near and far swapped, and with the view swaying; the strength follows height, weather, moon phase and covering blocks |
+| `TestHaze --shaders` on 26.4.1, 26.3, 26.2, 26.1.2 and 1.21.11 | the halo's shaders are accepted in both depth modes |
+| `TestDrawing` on 1.21.1, drawn by the PC's graphics card in a hidden window | noon, sunset and moon: the colour at the body is the formula's, 45 degrees away nothing changes, no pixel gets darker by more than a step of 255, the picture's alpha and the game's state stay as they were |
+| `TestHooks` on all six versions | every hook finds its place. Read in the game's classes: the draw comes after the clouds, the rain and the last transparency step |
+| `TestClient` on 26.4.1 and `TestClouds` on the five newer versions | the halo goes off and on with Atmospherics' lens flare from one tick to the next. An Atmospherics without that setting counts as off |
+| All of the mod's Java tests on the versions they are for | 57 of 57 runs pass |
+
 ## The haze ring after sunset, 30 December 2026
 
 Hiveko's screenshot from above the clouds showed a purple stripe at the horizon with red fog above and below it. Towards

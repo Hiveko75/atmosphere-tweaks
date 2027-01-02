@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Anillo de bruma",
   "config.atmosphere-tweaks.sun_in_rain": "Sol y luna con lluvia",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Con lluvia, el sol y la luna siguen viéndose débilmente en vez de desaparecer. Con tormenta siguen desapareciendo. Desactivado mientras se usa un paquete de shaders.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Halo del sol y la luna",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Una luz amplia y suave alrededor del sol ilumina el cielo y las nubes, y otra mucho más tenue rodea la luna. Desactivado mientras se usa un paquete de shaders o mientras está activado el destello de lente (Lens flare) del mod Atmospherics.",
   "config.atmosphere-tweaks.black_rain": "Lluvia negra",
   "config.atmosphere-tweaks.black_rain.tooltip": "En el jardín pálido, la lluvia y sus salpicaduras son de un gris oscuro, casi negro.",
   "config.atmosphere-tweaks.soft_clouds": "Nubes suaves",

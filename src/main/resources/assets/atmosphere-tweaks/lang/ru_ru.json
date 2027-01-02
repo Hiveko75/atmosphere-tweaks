@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Кольцо дымки",
   "config.atmosphere-tweaks.sun_in_rain": "Солнце и луна в дождь",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "В дождь солнце и луна остаются слабо видимыми, а не исчезают. В грозу они исчезают, как и раньше. Отключено, пока используется набор шейдеров.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Ореол солнца и луны",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Широкий мягкий свет вокруг солнца осветляет небо и облака, а луну окружает гораздо более слабый. Отключено, пока используется набор шейдеров или включены блики объектива (Lens flare) мода Atmospherics.",
   "config.atmosphere-tweaks.black_rain": "Чёрный дождь",
   "config.atmosphere-tweaks.black_rain.tooltip": "В бледном саду дождь и его брызги тёмно-серые, почти чёрные.",
   "config.atmosphere-tweaks.soft_clouds": "Мягкие облака",

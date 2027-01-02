@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Anel de névoa",
   "config.atmosphere-tweaks.sun_in_rain": "Sol e lua na chuva",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Na chuva, o sol e a lua continuam levemente visíveis em vez de sumir. Em um temporal eles ainda somem. Desativado enquanto um pacote de sombreadores está em uso.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Halo do sol e da lua",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Uma luz ampla e suave ao redor do sol clareia o céu e as nuvens, e outra bem mais fraca cerca a lua. Desativado enquanto um pacote de sombreadores está em uso ou enquanto o reflexo de lente (Lens flare) do mod Atmospherics está ligado.",
   "config.atmosphere-tweaks.black_rain": "Chuva negra",
   "config.atmosphere-tweaks.black_rain.tooltip": "No jardim pálido, a chuva e seus respingos são cinza-escuros, quase pretos.",
   "config.atmosphere-tweaks.soft_clouds": "Nuvens suaves",

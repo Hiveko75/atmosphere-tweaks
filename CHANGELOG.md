@@ -19,6 +19,8 @@ Changes since the 0.1.0 files of 27 December 2026. This version has not yet been
   late.
 - Grains notice sooner when the ground below them has changed.
 - The dust sliders move in steps of 5% with the arrow keys.
+- New: **Sun and moon halo**, a wide, soft light around the sun and a much fainter one around the moon. It has a switch of
+  its own and is off while the lens flare of Atmospherics is on. Not in the files released on 1 January 2027.
 - The mod's icon shows its landscape by day instead of at sunset.
 
 ## 0.1.0

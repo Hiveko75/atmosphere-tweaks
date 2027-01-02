@@ -64,6 +64,7 @@ public final class TestDrawing {
         gameShaders();
         particles();
         sky(level);
+        halo();
         colours(level);
         blend();
         System.out.println("Everything the mod draws in 1.21.1 was drawn without an OpenGL error");
@@ -190,7 +191,7 @@ public final class TestDrawing {
         }
         var all = List.of(DustRenderer.PIPELINE, DustRenderer.RESIDENT_PIPELINE, HazeRenderer.RENDERER.pipeline, HazeRenderer.RENDERER.residentPipeline,
             RainRingRenderer.RENDERER.pipeline, RainRingRenderer.RENDERER.residentPipeline, SkyBand.pipeline(), HazeRing.pipeline(),
-            EndVeilRenderer.pipeline(), EndVeilRenderer.starTexturePipeline());
+            EndVeilRenderer.pipeline(), EndVeilRenderer.starTexturePipeline(), SkyHalo.pipeline());
         for (RenderPipeline pipeline : all) {
             GameSide.compile(pipeline, Path.of("src/main/resources"), false, java.util.Set.of("Projection"));
             pipeline.ready();
@@ -412,6 +413,32 @@ public final class TestDrawing {
         assert java.util.Arrays.equals(end, picture("end veil from tables")) : "the two ways to hand over the stars differ";
         AtmosphereTweaks.settings().endVeilStarTables = false;
         System.out.println("The sky disc with its band and End Veil are drawn; the stars are the same from the picture and the tables");
+    }
+
+    /** The halo at noon, at sunset and at night, over a sky of one colour: brightest at the body, nothing 45 degrees away. */
+    private static void halo() throws Exception {
+        io.github.hiveko.atmospheretweaks.gl.RenderSystem.frame(PROJECTION);
+        // A third of the way up in the middle of the picture.
+        Vector3f up = new Vector3f(0, (float) Math.tan(Math.toRadians(35)) / 3, -1).normalize(), behind = new Vector3f(0, 0, 1), none = new Vector3f();
+        float[][] skies = {{0.47f, 0.65f, 1}, {0.60f, 0.42f, 0.35f}, {0.01f, 0.012f, 0.03f}};
+        Vector3f[] lights = {SkyHalo.sunColour(1), SkyHalo.sunColour(0).mul(0.5f), new Vector3f(0.07f, 0.09f, 0.12f)};
+        String[] names = {"halo at noon", "halo at sunset", "halo of the moon"};
+        for (int i = 0; i < 3; i++) {
+            float[] sky = skies[i];
+            begin(sky[0], sky[1], sky[2]);
+            byte[] before = picture(null);
+            SkyHalo.draw(i < 2 ? new SkyHalo.Light(up, lights[i], behind, none) : new SkyHalo.Light(behind, none, up, lights[i]));
+            asBefore(names[i], false);
+            byte[] seen = picture(names[i]);
+            int middle = at(seen, SIZE / 2, SIZE * 2 / 3), edge = at(seen, SIZE / 2, 0);
+            double[] full = new double[3];
+            for (int c = 0; c < 3; c++) full[c] = sky[c] * (1 - lights[i].get(c)) + lights[i].get(c);
+            assert near(middle, full[0], full[1], full[2], 3) : names[i] + ": " + Integer.toHexString(middle);
+            assert edge == at(before, SIZE / 2, 0) : names[i] + " far away: " + Integer.toHexString(edge);
+            for (int b = 0; b < seen.length; b++) assert (seen[b] & 255) + 1 >= (before[b] & 255) : "darker at " + b;
+            for (int b = 3; b < seen.length; b += 4) assert seen[b] == before[b] : "the alpha changed";
+        }
+        System.out.println("The halo of the sun and the moon is drawn where they stand");
     }
 
     private static float field(String name) throws ReflectiveOperationException {

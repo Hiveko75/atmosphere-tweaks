@@ -49,6 +49,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -123,6 +124,14 @@ public final class Compat {
         } finally {
             inSky = false;
         }
+    }
+
+    /** This frame's sky for the halo, or null where the game draws no sun and no moon. The moon stands opposite the sun here. */
+    static HaloSky haloSky(ClientLevel level) {
+        Camera camera = camera();
+        if (!overworldSky(level) || camera.getFluidInCamera() != FogType.NONE) return null;
+        float partial = camera.getPartialTickTime(), sun = level.getSunAngle(partial);
+        return new HaloSky(sun, sun + (float) Math.PI, 1 - level.getRainLevel(partial), level.getMoonPhase(), view, camera.getPosition());
     }
 
     static RenderTarget target() {
@@ -252,6 +261,8 @@ public final class Compat {
         });
         WorldRenderEvents.LAST.register(ctx -> {
             if (ctx.advancedTranslucency()) draw(ctx);
+            // The clouds and the rain are drawn by now.
+            AtmosphereTweaks.levelEnds();
         });
     }
 

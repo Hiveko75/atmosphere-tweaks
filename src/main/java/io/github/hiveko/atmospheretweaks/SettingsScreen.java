@@ -61,6 +61,11 @@ public final class SettingsScreen extends OptionsSubScreen {
                 }));
             }
         }
+        // Shown beside Atmospherics too: it only gives way while the lens flare there is on.
+        row(toggle("sun_moon_halo", () -> settings.sunMoonHalo, on -> {
+            settings.sunMoonHalo = on;
+            settings.save();
+        }));
         if (Clouds.AVAILABLE) {
             row(toggle("soft_clouds", () -> settings.softClouds, on -> {
                 settings.softClouds = on;

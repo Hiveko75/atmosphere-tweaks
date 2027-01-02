@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "もやの輪",
   "config.atmosphere-tweaks.sun_in_rain": "雨の中の太陽と月",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "雨のとき、太陽と月が消えずにうっすらと見えたままになります。雷雨のときは今までどおり消えます。シェーダーパックの使用中はオフになります。",
+  "config.atmosphere-tweaks.sun_moon_halo": "太陽と月の光輪",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "太陽のまわりの広くやわらかな光が空と雲を明るくし、月のまわりにはずっと淡い光が広がります。シェーダーパックの使用中と、MODのAtmosphericsのレンズフレア（Lens flare）がオンの間はオフになります。",
   "config.atmosphere-tweaks.black_rain": "黒い雨",
   "config.atmosphere-tweaks.black_rain.tooltip": "ペールガーデンでは、雨と地面のしぶきが黒に近い濃い灰色になります。",
   "config.atmosphere-tweaks.soft_clouds": "やわらかい雲",

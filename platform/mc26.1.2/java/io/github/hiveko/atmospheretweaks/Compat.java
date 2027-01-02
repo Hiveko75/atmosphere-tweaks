@@ -25,11 +25,13 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -170,6 +172,15 @@ public final class Compat {
     /** The way the camera looks, as the game's fog asks for it. */
     static Vector3fc looking(Camera camera) {
         return camera.isPanoramicMode() ? camera.panoramicForwards() : camera.forwardVector();
+    }
+
+    /** This frame's sky for the halo, or null where the game draws no sun and no moon. */
+    static HaloSky haloSky(ClientLevel level) {
+        LevelRenderState state = Minecraft.getInstance().gameRenderer.getGameRenderState().levelRenderState;
+        SkyRenderState sky = state.skyRenderState;
+        if (sky.skybox != DimensionType.Skybox.OVERWORLD || !fogOfTheAir()) return null;
+        return new HaloSky(sky.sunAngle, sky.moonAngle, sky.rainBrightness, sky.moonPhase.index(),
+            state.cameraRenderState.viewRotationMatrix, state.cameraRenderState.pos);
     }
 
     static RenderTarget target() {

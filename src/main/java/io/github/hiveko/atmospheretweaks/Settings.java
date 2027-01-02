@@ -27,6 +27,8 @@ final class Settings {
     boolean softClouds = true, cloudLight = true;
     /** The band of colour around the horizon, black rain in the pale garden, sun and moon faintly visible in rain. */
     boolean hazeRing = true, blackRain = true, sunInRain = true;
+    /** A wide, soft light around the sun and a faint one around the moon. */
+    boolean sunMoonHalo = true;
     /** Amounts from 0 to 1 (0 to 100 in the file). */
     float stormGrains = 1, groundGrains = 1, floatingDust = 1;
     /**
@@ -96,6 +98,7 @@ final class Settings {
         hazeRing = flag(p, "haze_ring", hazeRing);
         blackRain = flag(p, "black_rain", blackRain);
         sunInRain = flag(p, "sun_in_rain", sunInRain);
+        sunMoonHalo = flag(p, "sun_moon_halo", sunMoonHalo);
         stormGrains = amount(p, "storm_grains", stormGrains);
         groundGrains = amount(p, "ground_grains", groundGrains);
         floatingDust = amount(p, "floating_dust", floatingDust);
@@ -137,6 +140,7 @@ final class Settings {
         p.setProperty("haze_ring", Boolean.toString(hazeRing));
         p.setProperty("black_rain", Boolean.toString(blackRain));
         p.setProperty("sun_in_rain", Boolean.toString(sunInRain));
+        p.setProperty("sun_moon_halo", Boolean.toString(sunMoonHalo));
         p.setProperty("storm_grains", Integer.toString(Math.round(stormGrains * 100)));
         p.setProperty("ground_grains", Integer.toString(Math.round(groundGrains * 100)));
         p.setProperty("floating_dust", Integer.toString(Math.round(floatingDust * 100)));
@@ -147,7 +151,7 @@ final class Settings {
         try {
             Files.createDirectories(file.getParent());
             try (Writer out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                p.store(out, "Atmosphere Tweaks. sandstorm, rain_rings, sky_and_fog, end_veil, rain_look, bubbles, nether_haze, end_haze, overworld_haze, soft_clouds, cloud_light, haze_ring, black_rain and sun_in_rain: true or false. The three amounts: 0 to 100 (percent). end_veil_stars: texture or tables. gpu_upload: tick or frame. end_flash: veil or game.");
+                p.store(out, "Atmosphere Tweaks. sandstorm, rain_rings, sky_and_fog, end_veil, rain_look, bubbles, nether_haze, end_haze, overworld_haze, soft_clouds, cloud_light, haze_ring, black_rain, sun_in_rain and sun_moon_halo: true or false. The three amounts: 0 to 100 (percent). end_veil_stars: texture or tables. gpu_upload: tick or frame. end_flash: veil or game.");
             }
         } catch (IOException e) {
             AtmosphereTweaks.LOG.warn("Could not write {}", file, e);

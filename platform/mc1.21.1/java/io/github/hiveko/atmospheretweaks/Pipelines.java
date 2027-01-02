@@ -52,4 +52,9 @@ final class Pipelines {
     static RenderPipeline hazeRing() {
         return own("haze_ring", "haze_ring", null, DefaultVertexFormat.POSITION_COLOR, Blend.TRANSLUCENT, false);
     }
+
+    /** One square over the whole picture. */
+    static RenderPipeline skyHalo() {
+        return own("sky_halo", "sky_halo", null, DefaultVertexFormat.POSITION, Blend.SCREEN, false);
+    }
 }

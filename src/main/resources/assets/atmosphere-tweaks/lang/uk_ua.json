@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Кільце серпанку",
   "config.atmosphere-tweaks.sun_in_rain": "Сонце й місяць у дощ",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "У дощ сонце й місяць лишаються слабко видимими, а не зникають. У грозу вони зникають, як і раніше. Вимкнено, поки використовується пакет шейдерів.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Ореол сонця й місяця",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Широке м’яке світло довкола сонця освітлює небо і хмари, а місяць оточує значно слабше. Вимкнено, поки використовується пакет шейдерів або ввімкнено відблиски об’єктива (Lens flare) мода Atmospherics.",
   "config.atmosphere-tweaks.black_rain": "Чорний дощ",
   "config.atmosphere-tweaks.black_rain.tooltip": "У блідому саду дощ і його бризки темно-сірі, майже чорні.",
   "config.atmosphere-tweaks.soft_clouds": "М’які хмари",

@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Nevelring",
   "config.atmosphere-tweaks.sun_in_rain": "Zon en maan in de regen",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Bij regen blijven de zon en de maan zwak zichtbaar in plaats van te verdwijnen. Bij onweer verdwijnen ze nog steeds. Uit zolang er een shaderpakket in gebruik is.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Halo van zon en maan",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Een breed, zacht licht rond de zon maakt de lucht en de wolken lichter, en een veel zwakker licht omringt de maan. Uit zolang er een shaderpakket in gebruik is of de lensschittering (Lens flare) van de mod Atmospherics aan staat.",
   "config.atmosphere-tweaks.black_rain": "Zwarte regen",
   "config.atmosphere-tweaks.black_rain.tooltip": "In de bleke tuin zijn de regen en de spetters donkergrijs, bijna zwart.",
   "config.atmosphere-tweaks.soft_clouds": "Zachte wolken",

@@ -34,6 +34,7 @@ public final class TestClouds {
 
     public static final class Config {
         public Options clouds;
+        public boolean celestialLensFlare;
     }
 
     public static final class Options {
@@ -47,7 +48,7 @@ public final class TestClouds {
         for (String game : new String[]{"1.21.1", "26.3", "26.4", "26.4.1"}) {
             assert !AtmosphericsCompat.sharesCloudRenderer(game) : game;
         }
-        var reader = new AtmosphericsCompat.Reader(Client.class);
+        var reader = new AtmosphericsCompat.Reader(Client.class, "clouds", "enabled");
         Client.current = null;
         assert !reader.enabled();
         Client.current = new Config();
@@ -64,6 +65,18 @@ public final class TestClouds {
         Client.current.clouds.enabled = true;
         Client.current = new Config();
         assert !reader.enabled();
+        var flare = new AtmosphericsCompat.Reader(Client.class, "celestialLensFlare");
+        assert !flare.enabled();
+        Client.current.celestialLensFlare = true;
+        assert flare.enabled() && !reader.enabled();
+        Client.current = new Config();
+        assert !flare.enabled();
+        Client.current = null;
+        assert !flare.enabled();
+        // Atmospherics 2.6.8 and older have no lens flare: nothing to read, nothing to warn about.
+        assert AtmosphericsCompat.has(Client.class.getName(), "celestialLensFlare");
+        assert !AtmosphericsCompat.has(Client.class.getName(), "noSuchSetting");
+        assert AtmosphericsCompat.has("no.such.Client", "celestialLensFlare");
     }
 
     /** Everything but the shaders, the name and the mod's own block of values is the game's. */

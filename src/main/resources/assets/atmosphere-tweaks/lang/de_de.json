@@ -5,6 +5,8 @@
   "config.atmosphere-tweaks.haze_ring": "Dunstring",
   "config.atmosphere-tweaks.sun_in_rain": "Sonne und Mond im Regen",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Bei Regen bleiben Sonne und Mond schwach sichtbar, statt zu verschwinden. Bei Gewitter verschwinden sie weiterhin. Aus, solange ein Shaderpaket verwendet wird.",
+  "config.atmosphere-tweaks.sun_moon_halo": "Lichthof um Sonne und Mond",
+  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Ein weites, weiches Licht um die Sonne hellt Himmel und Wolken auf, ein viel schwächeres umgibt den Mond. Aus, solange ein Shaderpaket verwendet wird oder der Linseneffekt (Lens flare) der Mod Atmospherics eingeschaltet ist.",
   "config.atmosphere-tweaks.black_rain": "Schwarzer Regen",
   "config.atmosphere-tweaks.black_rain.tooltip": "Im Blassen Garten sind der Regen und seine Spritzer dunkelgrau, fast schwarz.",
   "config.atmosphere-tweaks.soft_clouds": "Weiche Wolken",

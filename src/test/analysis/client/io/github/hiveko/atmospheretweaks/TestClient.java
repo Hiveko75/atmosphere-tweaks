@@ -62,6 +62,7 @@ public final class TestClient {
             AtmosphericsClient.clouds(false);
             tick.invoke(mod, client);
             assert Clouds.inUse();
+            lensFlare(mod, tick, client);
 
             for (boolean pack : new boolean[]{true, false}) {
                 field("packDraws").setBoolean(mod, pack);
@@ -98,10 +99,23 @@ public final class TestClient {
             calmBush(client.level, sprite);
             acceptResults(mod, client);
             AtmosphericsClient.failReads(true);
-            assert !AtmosphericsCompat.cloudsEnabled();
+            assert !AtmosphericsCompat.cloudsEnabled() && !AtmosphericsCompat.lensFlareOn();
             AtmosphericsClient.failReads(false);
             AtmosphericsClient.clouds(true);
             assert !AtmosphericsCompat.cloudsEnabled() : "broken accessor should stay disabled";
+        }
+    }
+
+    /** The halo follows Atmospherics' lens flare from one tick to the next, and the mod's own switch. */
+    private static void lensFlare(AtmosphereTweaks mod, java.lang.reflect.Method tick, Minecraft client) throws Exception {
+        var settings = AtmosphereTweaks.settings();
+        for (boolean own : new boolean[]{true, false, true}) {
+            settings.sunMoonHalo = own;
+            for (boolean flare : new boolean[]{false, true, false}) {
+                AtmosphericsClient.lensFlare(flare);
+                tick.invoke(mod, client);
+                assert SkyHalo.wanted() == (own && !flare) : own + " " + flare;
+            }
         }
     }
 
