@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "霧靄環",
   "config.atmosphere-tweaks.sun_in_rain": "雨中的太陽和月亮",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "下雨時太陽和月亮不會消失，而是保持淡淡可見。雷雨時仍會消失。使用光影包時關閉。",
-  "config.atmosphere-tweaks.sun_moon_halo": "日月光暈",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "太陽周圍寬廣柔和的光會照亮天空和雲，月亮周圍則有淡得多的光。使用光影包時，或模組 Atmospherics 的鏡頭光暈（Lens flare）開啟時關閉。",
   "config.atmosphere-tweaks.black_rain": "黑雨",
   "config.atmosphere-tweaks.black_rain.tooltip": "在蒼白之園，雨和濺起的水花呈深灰色，接近黑色。",
   "config.atmosphere-tweaks.soft_clouds": "柔和的雲",

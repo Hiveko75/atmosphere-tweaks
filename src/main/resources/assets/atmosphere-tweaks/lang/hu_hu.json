@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "Légköri pára",
   "config.atmosphere-tweaks.sun_in_rain": "Nap és hold az esőben",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Esőben a nap és a hold halványan látszik, nem tűnik el teljesen. Viharban továbbra is eltűnnek. Shadercsomag használata közben nem működik.",
-  "config.atmosphere-tweaks.sun_moon_halo": "Nap és hold fényudvara",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "A nap körül széles, lágy fény világosítja meg az eget és a felhőket, a hold körül pedig egy sokkal halványabb látszik. Nem működik shadercsomag használata közben, és akkor sem, ha az Atmospherics mod lencsefénye (Lens flare) be van kapcsolva.",
   "config.atmosphere-tweaks.black_rain": "Fekete eső",
   "config.atmosphere-tweaks.black_rain.tooltip": "A fakó ligetben az eső és a földre hulló cseppek sötétszürkék, majdnem feketék.",
   "config.atmosphere-tweaks.soft_clouds": "Lágy felhők",

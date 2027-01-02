@@ -22,11 +22,8 @@ import java.util.regex.Pattern;
 
 /** Two shaders and the state they are drawn with. Compiled when it is first drawn with. */
 public final class RenderPipeline {
-    /**
-     * How the drawn colour is put onto what is there: the game's names for it, and SCREEN, picture * (1 - colour) +
-     * colour, which leaves the picture's alpha as it is.
-     */
-    public enum Blend { NONE, TRANSLUCENT, LIGHTNING, SCREEN }
+    /** How the drawn colour is put onto what is there: the game's names for it. */
+    public enum Blend { NONE, TRANSLUCENT, LIGHTNING }
 
     /** Where the blocks of values are bound, above the places other mods use. */
     private static final int FIRST_BLOCK = 16;

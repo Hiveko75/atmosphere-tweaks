@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "Pus halkası",
   "config.atmosphere-tweaks.sun_in_rain": "Yağmurda güneş ve ay",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Yağmurda güneş ve ay kaybolmak yerine hafifçe görünür kalır. Fırtınada yine kaybolurlar. Bir shader paketi kullanılırken kapalıdır.",
-  "config.atmosphere-tweaks.sun_moon_halo": "Güneş ve ay halesi",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Güneşin çevresindeki geniş, yumuşak ışık gökyüzünü ve bulutları aydınlatır, ayın çevresinde de çok daha soluk bir ışık olur. Bir shader paketi kullanılırken ve Atmospherics modunun mercek parlaması (Lens flare) açıkken kapalıdır.",
   "config.atmosphere-tweaks.black_rain": "Siyah yağmur",
   "config.atmosphere-tweaks.black_rain.tooltip": "Solgun Bahçe'de yağmur ve yere düşen damlaları koyu gri, neredeyse siyahtır.",
   "config.atmosphere-tweaks.soft_clouds": "Yumuşak bulutlar",

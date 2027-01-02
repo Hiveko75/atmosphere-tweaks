@@ -124,7 +124,6 @@ public final class AtmosphereTweaks implements ClientModInitializer {
             Compat.pack(mod, Identifier.parse(ATMOSPHERICS_PRESET), Component.translatable("config.atmosphere-tweaks.atmospherics_preset")));
         Compat.reloads(Identifier.parse("atmosphere-tweaks:settings"), manager -> {
             EndVeilRenderer.reload(manager);
-            SkyHalo.tryAgain();
             HazeRenderer.RENDERER.reload(manager);
             RainRingRenderer.RENDERER.reload(manager);
             Sky.reload(manager);
@@ -203,11 +202,6 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         Compat.withKeptFog(() -> draw(scene));
     }
 
-    /** The end of a level's frame, after the clouds and the rain and before the hand, with the level's projection still set. */
-    public static void levelEnds() {
-        SkyHalo.draw();
-    }
-
     /** True in the versions where the dust, the haze and the rain rings are drawn after an Iris shader pack's last pass. */
     public static boolean drawsAfterShaderPack() {
         return Compat.AFTER_SHADER_PACK;
@@ -233,7 +227,6 @@ public final class AtmosphereTweaks implements ClientModInitializer {
     static void settingsChanged() {
         packsLoaded = true;
         HazeRing.settingsChanged();
-        SkyHalo.tryAgain();
     }
 
     private Component status() {
@@ -265,10 +258,7 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         if (level != world) changeWorld(client, level);
         boolean refresh = refreshEffects(level);
         // In a world only: before the first resource load has finished there is no particle atlas to ask.
-        if (level != null) {
-            Water.tick(client);
-            SkyHalo.tick();
-        }
+        if (level != null) Water.tick(client);
         if (level == null || client.player == null || failed) {
             frame = null;
             return;
@@ -291,7 +281,6 @@ public final class AtmosphereTweaks implements ClientModInitializer {
         work.reset();
         Sky.forget();
         HazeRing.worldChanged();
-        SkyHalo.worldChanged();
         BlackRain.worldChanged();
         Tumbleweed.worldChanged();
         // The buffers that keep the dust, the haze and the rings on the graphics card are made again when needed.

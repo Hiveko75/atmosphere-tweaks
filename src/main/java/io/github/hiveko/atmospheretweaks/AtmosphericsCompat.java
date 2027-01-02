@@ -4,13 +4,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * Two switches of the mod Atmospherics. Its clouds: 2.6.6 encodes cloud data for its own vertex shader, and our
- * replacement would bypass it. Its lens flare, new in 2.6.9, has a halo of its own, so ours gives way to it.
- */
+/** Atmospherics 2.6.6 encodes cloud data for its own vertex shader. Our replacement would bypass it. */
 final class AtmosphericsCompat {
-    private static final String CLIENT = "com.beash.atmospherics.AtmosphericsClient";
-
     private AtmosphericsCompat() {}
 
     static boolean sharesCloudRenderer(String minecraft) {
@@ -21,89 +16,54 @@ final class AtmosphericsCompat {
     }
 
     // Keep Fabric lookup out of the standalone cloud tests. On 26.3+ Atmospherics draws its own clouds.
-    private static final class Clouds {
-        static final Switch LIVE = new Switch("cloud settings; keeping Atmosphere Tweaks cloud preferences",
-            AtmosphereTweaks.atmosphericsInstalled() && FabricLoader.getInstance().getModContainer("minecraft")
-                .map(game -> sharesCloudRenderer(game.getMetadata().getVersion().getFriendlyString())).orElse(false), "clouds", "enabled");
+    private static final class Live {
+        private static final boolean PRESENT = AtmosphereTweaks.atmosphericsInstalled()
+            && FabricLoader.getInstance().getModContainer("minecraft")
+                .map(game -> sharesCloudRenderer(game.getMetadata().getVersion().getFriendlyString())).orElse(false);
+        static final Reader READER = lookup();
+        static boolean unavailable = false;
+
+        private static Reader lookup() {
+            if (!PRESENT) return null;
+            try {
+                return new Reader(Class.forName("com.beash.atmospherics.AtmosphericsClient"));
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                warn(e);
+                return null;
+            }
+        }
     }
 
-    private static final class LensFlare {
-        static final Switch LIVE = new Switch("lens flare setting; keeping the sun and moon halo",
-            AtmosphereTweaks.atmosphericsInstalled() && has(CLIENT, "celestialLensFlare"), "celestialLensFlare");
-    }
-
-    /** Client tick only. */
+    /** Client tick only. Cache the accessors, never the config or its cloud settings (presets can replace both). */
     static boolean cloudsEnabled() {
-        return Clouds.LIVE.on();
-    }
-
-    /** Client tick only. False with a version of Atmospherics that has no lens flare. */
-    static boolean lensFlareOn() {
-        return LensFlare.LIVE.on();
-    }
-
-    /** Whether the settings of that mod have this one. Anything else that is wrong is left for the reader to say. */
-    static boolean has(String client, String setting) {
+        if (Live.READER == null || Live.unavailable) return false;
         try {
-            Class.forName(client).getMethod("getConfig").getReturnType().getField(setting);
-            return true;
-        } catch (NoSuchFieldException e) {
+            return Live.READER.enabled();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            Live.unavailable = true;
+            warn(e);
             return false;
-        } catch (ReflectiveOperationException | LinkageError e) {
-            return true;
         }
     }
 
-    /** One of the switches in the running game. After the first failure it counts as off. */
-    private static final class Switch {
-        private final String what;
-        private Reader reader;
-
-        Switch(String what, boolean present, String... path) {
-            this.what = what;
-            if (!present) return;
-            try {
-                reader = new Reader(Class.forName(CLIENT), path);
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                warn(e);
-            }
-        }
-
-        boolean on() {
-            if (reader == null) return false;
-            try {
-                return reader.enabled();
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                reader = null;
-                warn(e);
-                return false;
-            }
-        }
-
-        private void warn(Throwable e) {
-            AtmosphereTweaks.LOG.warn("Could not read Atmospherics {}", what, e);
-        }
+    private static void warn(Throwable e) {
+        AtmosphereTweaks.LOG.warn("Could not read Atmospherics cloud settings; keeping Atmosphere Tweaks cloud preferences", e);
     }
 
-    /** Keeps the accessors, never the config or what is in it (presets can replace both). path: field in field, the last one the switch. */
     static final class Reader {
         private final Method config;
-        private final Field[] fields;
+        private final Field clouds, enabled;
 
-        Reader(Class<?> client, String... path) throws ReflectiveOperationException {
+        Reader(Class<?> client) throws ReflectiveOperationException {
             config = client.getMethod("getConfig");
-            fields = new Field[path.length];
-            Class<?> in = config.getReturnType();
-            for (int i = 0; i < path.length; i++) {
-                fields[i] = in.getField(path[i]);
-                in = fields[i].getType();
-            }
+            clouds = config.getReturnType().getField("clouds");
+            enabled = clouds.getType().getField("enabled");
         }
 
         boolean enabled() throws ReflectiveOperationException {
             Object current = config.invoke(null);
-            for (int i = 0; current != null && i < fields.length - 1; i++) current = fields[i].get(current);
-            return current != null && fields[fields.length - 1].getBoolean(current);
+            Object options = current == null ? null : clouds.get(current);
+            return options != null && enabled.getBoolean(options);
         }
     }
 }

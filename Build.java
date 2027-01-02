@@ -117,7 +117,6 @@ public class Build {
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestClouds"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestWater"));
         run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestStorm"));
-        run(List.of("java","-ea","-cp",tests+File.pathSeparator+classes+File.pathSeparator+cp,"io.github.hiveko.atmospheretweaks.TestHalo"));
         Path jar=out.resolve("atmosphere-tweaks-1.0.0+26.4.1.jar");
         try(var z=new JarOutputStream(Files.newOutputStream(jar))){
             for(Path root:List.of(classes,Path.of("src/main/resources")))try(var files=Files.walk(root)){

@@ -53,10 +53,6 @@ public final class RenderPass implements AutoCloseable {
                 com.mojang.blaze3d.systems.RenderSystem.enableBlend();
                 com.mojang.blaze3d.systems.RenderSystem.blendFunc(GL11C.GL_SRC_ALPHA, GL11C.GL_ONE);
             }
-            case SCREEN -> {
-                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(GL11C.GL_ONE, GL11C.GL_ONE_MINUS_SRC_COLOR, GL11C.GL_ZERO, GL11C.GL_ONE);
-            }
         }
         if (pipeline.depthTest) {
             com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();

@@ -52,7 +52,6 @@ public final class TestHaze {
             for (boolean zeroToOne : new boolean[]{false, true}) {
                 GameSide.compile(DustRenderer.PIPELINE, resources, zeroToOne,
                     Set.of("Fog", "Sampler2", "DustView", "DustGrains", "DustHeights"));
-                GameSide.compile(SkyHalo.pipeline(), resources, zeroToOne, Set.of("Projection", "SkyHalo"));
                 // The pipelines that read their spawns from a buffer on the graphics card: no blocks of spawns.
                 Set<String> dust = GameSide.compile(DustRenderer.RESIDENT_PIPELINE, resources, zeroToOne,
                     Set.of("Fog", "Sampler2", "DustView", "DustData"));

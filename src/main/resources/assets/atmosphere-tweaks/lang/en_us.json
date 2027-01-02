@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "Haze ring",
   "config.atmosphere-tweaks.sun_in_rain": "Sun and moon in the rain",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "In rain the sun and the moon stay faintly visible instead of disappearing. In a thunderstorm they still go out. Off while a shader pack is in use.",
-  "config.atmosphere-tweaks.sun_moon_halo": "Sun and moon halo",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "A wide, soft light around the sun brightens the sky and the clouds, and a much fainter one surrounds the moon. Off while a shader pack is in use, and while the lens flare of the mod Atmospherics is on.",
   "config.atmosphere-tweaks.black_rain": "Black rain",
   "config.atmosphere-tweaks.black_rain.tooltip": "In the pale garden the rain and its splashes are dark grey, almost black.",
   "config.atmosphere-tweaks.soft_clouds": "Soft clouds",

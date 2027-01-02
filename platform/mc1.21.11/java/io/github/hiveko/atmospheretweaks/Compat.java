@@ -25,13 +25,11 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.particle.SingleQuadParticle;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.state.LevelRenderState;
-import net.minecraft.client.renderer.state.SkyRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -157,14 +155,6 @@ public final class Compat {
     static Vector3fc looking(Camera camera) {
         var panorama = Minecraft.getInstance().gameRenderer.getPanoramicScreenshotParameters();
         return panorama != null ? panorama.forwardVector() : camera.forwardVector();
-    }
-
-    /** This frame's sky for the halo, or null where the game draws no sun and no moon. */
-    static HaloSky haloSky(ClientLevel level) {
-        LevelRenderState state = Minecraft.getInstance().gameRenderer.getLevelRenderState();
-        SkyRenderState sky = state.skyRenderState;
-        if (sky.skybox != DimensionType.Skybox.OVERWORLD || !fogOfTheAir()) return null;
-        return new HaloSky(sky.sunAngle, sky.moonAngle, sky.rainBrightness, sky.moonPhase.index(), view, state.cameraRenderState.pos);
     }
 
     static RenderTarget target() {

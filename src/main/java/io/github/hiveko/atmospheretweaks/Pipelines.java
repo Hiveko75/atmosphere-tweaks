@@ -4,7 +4,6 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
@@ -112,20 +111,6 @@ final class Pipelines {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .build();
-    }
-
-    /** One square over the whole picture, blended as picture * (1 - light) + light; the picture's alpha stays. */
-    static RenderPipeline skyHalo() {
-        return RenderPipeline.builder()
-            .withLocation(id("pipeline/sky_halo"))
-            .withVertexShader(id("core/sky_halo"))
-            .withFragmentShader(id("core/sky_halo"))
-            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-            .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyHalo", UniformType.UNIFORM_BUFFER).build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLE_STRIP)
-            .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_COLOR, BlendFactor.ZERO, BlendFactor.ONE)))
-            .withCull(false)
             .build();
     }
 }

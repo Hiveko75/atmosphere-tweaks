@@ -4,8 +4,6 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -92,16 +90,6 @@ final class Pipelines {
         return builder("haze_ring", "atmosphere-tweaks:core/haze_ring", "minecraft:core/position_color", "DynamicTransforms", "Projection")
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-            .build();
-    }
-
-    /** One square over the whole picture, blended as picture * (1 - light) + light; the picture's alpha stays. */
-    static RenderPipeline skyHalo() {
-        BlendFunction blend = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_COLOR, SourceFactor.ZERO, DestFactor.ONE);
-        return builder("sky_halo", "atmosphere-tweaks:core/sky_halo", "atmosphere-tweaks:core/sky_halo", "Projection", "SkyHalo")
-            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
-            .withColorTargetState(new ColorTargetState(blend))
-            .withCull(false)
             .build();
     }
 }

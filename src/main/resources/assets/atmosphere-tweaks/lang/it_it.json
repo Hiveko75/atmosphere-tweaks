@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "Anello di foschia",
   "config.atmosphere-tweaks.sun_in_rain": "Sole e luna sotto la pioggia",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "Con la pioggia il sole e la luna restano debolmente visibili invece di sparire. Durante un temporale spariscono ancora. Disattivato mentre è in uso un pacchetto di shader.",
-  "config.atmosphere-tweaks.sun_moon_halo": "Alone di sole e luna",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "Una luce ampia e morbida attorno al sole schiarisce il cielo e le nuvole, e una molto più tenue circonda la luna. Disattivato mentre è in uso un pacchetto di shader o mentre è attivo il riflesso dell'obiettivo (Lens flare) della mod Atmospherics.",
   "config.atmosphere-tweaks.black_rain": "Pioggia nera",
   "config.atmosphere-tweaks.black_rain.tooltip": "Nel giardino pallido la pioggia e i suoi schizzi sono grigio scuro, quasi neri.",
   "config.atmosphere-tweaks.soft_clouds": "Nuvole morbide",

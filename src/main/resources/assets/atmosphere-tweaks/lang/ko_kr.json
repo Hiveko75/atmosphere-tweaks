@@ -5,8 +5,6 @@
   "config.atmosphere-tweaks.haze_ring": "연무 고리",
   "config.atmosphere-tweaks.sun_in_rain": "빗속의 태양과 달",
   "config.atmosphere-tweaks.sun_in_rain.tooltip": "비가 올 때 태양과 달이 사라지지 않고 희미하게 보입니다. 폭풍우 때는 그대로 사라집니다. 셰이더 팩을 사용하는 동안에는 꺼집니다.",
-  "config.atmosphere-tweaks.sun_moon_halo": "해와 달의 빛무리",
-  "config.atmosphere-tweaks.sun_moon_halo.tooltip": "해 주위의 넓고 부드러운 빛이 하늘과 구름을 밝히고, 달 주위에는 훨씬 옅은 빛이 둘러집니다. 셰이더 팩을 사용하는 동안과 Atmospherics 모드의 렌즈 플레어(Lens flare)가 켜져 있는 동안에는 꺼집니다.",
   "config.atmosphere-tweaks.black_rain": "검은 비",
   "config.atmosphere-tweaks.black_rain.tooltip": "창백한 정원에서는 비와 땅에 튀는 물방울이 검은색에 가까운 짙은 회색으로 보입니다.",
   "config.atmosphere-tweaks.soft_clouds": "부드러운 구름",

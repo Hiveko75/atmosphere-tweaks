@@ -78,13 +78,8 @@ over on the first start.
   on the sunset glow the game mixes into the fog towards the sun, until that is gone (about 14200); otherwise the ring's
   night colour would stand in the red fog as a stripe. With the ring switched off the sky is the pack's.
 - **Sun and moon in the rain.** In rain the sun and the moon stay faintly visible; in a thunderstorm they go out.
-- **Sun and moon halo.** A wide, soft light around the sun brightens the sky and the clouds in front of it, and a much
-  fainter one surrounds the moon. It never makes anything brighter than white, so the sun's square stays visible. It fades
-  behind blocks, in rain and while the sun sets; the moon's follows its phase. There is none under water, with Blindness or
-  Darkness, with a shader pack, and while the lens flare of Atmospherics (2.6.9 and newer) is on, which has a halo of its
-  own. It started in a test build of Presentation Tweaks.
-- **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. This and the sun and the moon in
-  the rain came from Presentation Tweaks as well and work beside Atmospherics.
+- **Black rain.** In the pale garden the rain and its splashes are dark grey, almost black. These two came from
+  Presentation Tweaks as well and work beside Atmospherics.
 - **Soft clouds.** The game's clouds with soft edges and smooth sides. They are 20 % less opaque than in the
   resource pack. In the desert, the badlands and the eroded badlands they are faint, a quarter as dense as elsewhere,
   in every weather (in the pack only in clear weather). The wooded badlands have ordinary clouds.
@@ -109,7 +104,6 @@ The storm is on after installing. The settings screen opens from Mod Menu's Conf
 | Sky, fog and colours | on, off | `sky_and_fog` in `config/atmosphere-tweaks.properties` |
 | Haze ring | on, off | `haze_ring` in the file |
 | Sun and moon in the rain | on, off | `sun_in_rain` in the file |
-| Sun and moon halo | on, off | `sun_moon_halo` in the file |
 | Black rain | on, off | `black_rain` in the file |
 | Soft clouds | on, off | `soft_clouds` in the file |
 | Sun and moon light on the clouds | on, off | `cloud_light` in the file |
@@ -311,7 +305,7 @@ The game and distributed mod do not need this library.
 Run `java Build.java` at the repository root with the JDK 25 tools on PATH. The offline builder uses an existing
 ModrinthApp installation with version `26.4.1-0.20.1`, Fabric API and Mod Menu 22 (for the Configure button). It searches the standard Windows and macOS
 locations. For a custom location use `java Build.java "/path/to/ModrinthApp" "/path/to/fabric-api-0.170.0+26.4.1.jar"`.
-It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater`, `TestStorm` and `TestHalo` with assertions and creates `build/atmosphere-tweaks-1.0.0+26.4.1.jar`.
+It compiles, runs the checks in `TestDust`, `TestEndVeil`, `TestHaze`, `TestSky`, `TestClouds`, `TestWater` and `TestStorm` with assertions and creates `build/atmosphere-tweaks-1.0.0+26.4.1.jar`.
 Only the mod's code, shaders, textures, sounds, texts, its one resource pack (the settings for Atmospherics) and metadata go into that jar.
 
 ## Tables and shaders taken from the resource pack
